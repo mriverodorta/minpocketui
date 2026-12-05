@@ -1,0 +1,109 @@
+# Proposal 0003: phase 3, layers and composition
+
+Status: **draft for review (2026-12-05)**. Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
+blit/rotate path, overlay plane for system HUD and toasts), with the design in §6.3-6.7. Like 0001 and 0002, the API
+shape and the order of work are reviewed before anything is built.
+
+## Why this phase starts with the present path
+
+Phase 2's device run (proposal 0002, "Device results") showed where a frame's cost goes on the MP1: the app renders
+its damage in well under a millisecond, but each present costs the system about 20 ms of CPU. The MP1 panel is mounted
+portrait (720x960 scanout) while apps draw landscape (960x720), and a present of a non-emulator app rotates the
+whole frame into the scanout buffer one pixel at a time, whatever changed. Emulators already take a faster path (a
+NEON transpose into a staging buffer, then row copies). Every animation frame pays the full price, which is why the
+settings example used 28 % less app CPU than v1 but about 16 % more system CPU while navigating.
+
+So phase 3 measures the ways a frame can reach the panel first, picks the cheapest per case from measurement, and only
+then builds the layer cache on top of it. A layer cache that saves rasterising but still pays 20 ms to present would
+not change the result.
+
+## Goal and exit
+
+Frames reach the panel at a cost that grows with what changed, not with the screen size; cached layers move, fade and
+scroll as blits; system surfaces can sit on their own display plane.
+
+Exit, measured on the MP1:
+- the settings example's navigation power A/B against v1 (the phase 2 test, same script): system CPU at least as good
+  as v1, app CPU no worse than in phase 2;
+- an animating frame on the cached-layer path within the §6.7 budget (≤ 8 ms CPU at 30 fps), and idle unchanged;
+- pixel identity with the headless renders, as in phase 2;
+- layer memory within budget (≤ 16 MB) and reported by the perf HUD.
+
+## Order of work
+
+Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
+
+1. **Present-path cost table (device).** One small benchmark on the MP1 for a full 960x720 frame and for typical
+   damage (a focus move, a value change, a dialog fade), timing each candidate way of getting landscape pixels into the
+   portrait scanout:
+   - today's per-pixel rotate (the baseline);
+   - the NEON transpose the emulator path uses, full frame and damage only;
+   - rendering directly in portrait (the renderer writes rotated pixels, so the system only copies rows);
+   - the RGA rotating a dmabuf through its V4L2 mem2mem interface, with job setup measured separately, and with and
+     without the extra copy that the current RGA import path needs;
+   - a hardware plane that scans out the app buffer with rotation, if the display controller offers it for the plane
+     types available (to be checked, not assumed).
+   The result is a table of fixed cost and cost per pixel for each path, which sets the thresholds the engine uses.
+2. **Oriented render targets.** `mp_ui_target` gains an orientation (0/90/180/270). The renderer draws into a rotated
+   buffer directly, and `mp_ui_render()` reports damage in both logical and target coordinates. Goldens for each
+   orientation; the headless output in logical orientation stays byte-identical.
+3. **Damage-aware presents (OS, separate change).** The app client sends its damage rectangles with each present, and
+   the system composes only those (plus what it draws itself, such as the status bar) into the scanout buffer, using
+   the path milestone 1 picked. This is a change in the MinPocket OS and its SDK, not in this library: it follows the
+   OS's own SDK release rules (a new symbol-version node, the old present keeps working), and the OS speed test runs
+   before it ships.
+4. **Layer cache in the engine.** A style flag marks a repaint boundary: the subtree renders into a cached offscreen
+   buffer and is re-rasterised only when it is damaged. Offset, opacity and clip on a cached layer are compositor
+   properties, so moving, fading or scrolling it is a blit. A layer is cached only after it has been stable for a few
+   frames; memory is capped with LRU eviction; the perf HUD shows layer count, memory and hit rate. The first users
+   are the ones phase 2 animates: the rail's width change, dialog presence and the scrim.
+5. **Composition backends.** The CPU compositor comes first and is always available. The RGA backend does fills,
+   copies of cached layers, blends and rotation in batched jobs (one per layer or rectangle, never per glyph), and is
+   chosen per operation from the cost table; small operations below its setup cost stay on the CPU. The desktop SDL
+   and headless backends are unchanged and remain the reference for goldens.
+6. **Overlay plane (device).** A system surface (a toast or the HUD) on its own display plane over an app or a game,
+   so the frame below is never touched. The volume indicator already does this over games; this milestone makes it
+   a general path the system session can use, and phase 4 builds Toast and Hud on it.
+7. **Device run.** The settings example again, now with cached layers and damage-aware presents: navigation and idle
+   power A/B against v1, an animating-frame budget check, the pixel comparison, and the layer memory figure.
+
+## API sketch
+
+Names are not final; the headers are the reference once approved. C, size-first structs, no backend types in the
+public headers.
+
+```c
+/* render.h: the target's pixels are stored rotated relative to the UI's logical size. */
+typedef enum mp_ui_orientation { MP_UI_ORIENT_0 = 0, MP_UI_ORIENT_90, MP_UI_ORIENT_180, MP_UI_ORIENT_270 }
+    mp_ui_orientation;
+typedef struct mp_ui_target {
+  uint32_t size;
+  uint32_t *pixels;
+  int width, height, stride; /* of the buffer as stored */
+  unsigned age;
+  uint8_t orientation;       /* new in this phase; 0 keeps today's behaviour */
+} mp_ui_target;
+
+/* style.h: a repaint boundary. */
+.cache = MP_UI_CACHE_AUTO,   /* cached once stable; offset/opacity/clip animate as blits */
+
+/* run.h: layer figures added to the statistics the perf HUD shows. */
+typedef struct mp_ui_stats { /* ... */ uint32_t layers, layer_bytes, layer_hits, layer_misses; } mp_ui_stats;
+```
+
+The backend that does the blits is not chosen by screens or apps. The host passes the device's capabilities once
+(for example an RGA handle), and the engine picks per operation.
+
+## What stays out
+
+- Replacing the OS's own Settings or Home with UI 2 (a later decision).
+- Toast, Hud and other overlay components (phase 4); this phase only provides the plane path they use.
+- GPU composition: used only if milestone 1 shows the blitter cannot do a job or is slower, as §6.5 says.
+
+## Questions for review
+
+1. Measure the present paths first (milestone 1), before building the layer cache?
+2. Damage-aware presents need a change in the OS launcher and its SDK (milestone 3). Do it within this phase, or keep
+   phase 3 inside this library and present through the existing path?
+3. A small change outside this proposal would help all existing v1 apps now: give non-emulator apps the NEON
+   transpose that emulators already use. Should that go ahead as a separate OS task?

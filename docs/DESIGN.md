@@ -373,7 +373,8 @@ version (a floor, never a pin).
 layers and icons are in 2.0.0-pre.3 with the `mp-ui-settings` example. On the MP1 the screen matches its headless
 renders to the pixel and idles like v1; navigation costs about 16 % more system CPU on the v1 app path because
 animation frames are presented (proposal 0002, "Device results").*
-3. **Layers and composition:** layer cache, 2D-blitter blit/rotate path, overlay plane for system HUD and toasts.
+3. **Layers and composition:** layer cache, 2D-blitter blit/rotate path, overlay plane for system HUD and toasts. *Proposal
+   0003 (draft) starts with a measured cost table for getting frames to the portrait panel.*
 4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard.
 5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker.
 6. **Home screen in markup:** shelves and carousel with layers and FLIP focus.

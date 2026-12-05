@@ -1,6 +1,6 @@
 # Proposal 0003: phase 3, layers and composition
 
-Status: **approved 2026-12-05** (owner: "yes i approve it"); milestones 1-2 done (results and notes below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
+Status: **approved 2026-12-05** (owner: "yes i approve it"); milestones 1-3 done (results and notes below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
 blit/rotate path, overlay plane for system HUD and toasts), with the design in §6.3-6.7. Like 0001 and 0002, the API
 shape and the order of work are reviewed before anything is built.
 
@@ -145,3 +145,24 @@ inside the mapped damage change, and that an older struct means upright. On a de
 0.5 ms to a full 960x720 repaint and little to small damage; the MP1 figure comes with milestone 3, when the OS
 presents a portrait buffer.
 
+## Milestone 3 results (MP1, 2026-12-05)
+
+The OS side shipped in MinPocket SDK 1.14.0: `mp_client_present_damage()` sends up to eight changed rectangles and a
+portrait flag with a present (the old present keeps working), and the system copies only the changed area when
+nothing else on screen changed. The settings example on the device renders with `MP_UI_ORIENT_270` and presents its
+damage. On battery, 120 s windows, against the v1 example and against the phase 2 path (the same app presenting
+whole landscape frames):
+
+| | v1 | UI 2, portrait + damage | UI 2, phase 2 path |
+|---|---|---|---|
+| Navigation power | 2297-2309 mW | 2158-2175 mW | 2376 mW |
+| Idle power | 1947-1953 mW | 1945-1961 mW | 1970 mW |
+| System CPU busy while navigating | 8.6-9.1 % | 6.9-7.3 % | 9.2-10.4 % |
+| App CPU, 20 s of navigation | 1020-1110 ms | 1760-1830 ms | 550-640 ms |
+| System (launcher) CPU, 20 s of navigation | 4940-5170 ms | 2430-2500 ms | 5310-6080 ms |
+
+- Navigation now costs about 6 % less power than v1 and 9 % less than in phase 2; idle is unchanged. The OS speed test
+  is unchanged, and the device output stays pixel-identical to the headless renders, including after rapid input.
+- System CPU is better than v1, so that exit condition is met. App CPU is not: the rotation moved from the system
+  into the app (about 4 ms per present for this screen's damage), although the system saves more than the app
+  spends. Milestone 4 should paint oriented damage without the upright pass or rotate it in blocks, and measure again.

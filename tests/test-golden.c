@@ -25,8 +25,8 @@ static void render_fixture(mp_ui__canvas *c) {
   mp_ui__draw_text(c, 20, 12, "MinPocket UI", 2, C(FG));
   mp_ui__draw_text(c, 20, 38, "AaBb 0123 \xc3\xa9\xc3\x9f? {}", 1, C(FG_MUTED));
   for (int i = 0; i < MP_UI__COLOR_COUNT; ++i)
-    mp_ui__fill_rect(c, 20 + i * 16, 60, 12, 12, mp_ui__default_color[i]);
-  mp_ui__stroke_rect(c, 18, 58, 16, 16, 1, C(FOCUS));
+    mp_ui__fill_rect(c, 16 + i * 12, 62, 10, 10, mp_ui__default_color[i]);
+  mp_ui__stroke_rect(c, 14, 60, 14, 14, 1, C(FOCUS));
 }
 
 int main(int argc, char **argv) {

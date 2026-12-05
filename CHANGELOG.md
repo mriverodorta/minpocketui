@@ -10,7 +10,8 @@ Project skeleton.
 - Library `libminpocket-ui.so.2` (SONAME `.so.2`) with symbol version node `MINPOCKET_UI_2.0`, pkg-config
   `minpocket-ui`, headers under `<minpocket/ui/...>`.
 - Public API: `mp_ui_version()` and `mp_ui_has()` with `MP_UI_FEATURE_CORE`.
-- Default theme tokens (`themes/default/tokens.json`), validated at build time.
+- Default theme tokens (`themes/default/tokens.json`), validated at build time: Tokyo Night Storm palette with
+  19 colour roles, Monogram type scales, square corners and the sizes of the current MinPocket Default theme.
 - Monogram bitmap font (CC0) compiled in; vendored Clay 0.14 (zlib) as a private solver, not exported.
 - Internal software canvas, SDL2 desktop backend stub and headless PPM output.
 - `mp-ui-hello` example (window or `--headless`).

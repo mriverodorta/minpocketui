@@ -10,15 +10,17 @@ import json
 import re
 import sys
 
-COLOR_ROLES = ["bg", "surface", "surface-2", "overlay", "border", "fg", "fg-muted", "accent",
-               "accent-fg", "focus", "danger", "warning", "success", "selection"]
-SPACE_KEYS = ["0", "1", "2", "3", "4", "5", "6", "8", "10", "12", "16"]
+COLOR_ROLES = ["bg", "surface", "surface-2", "overlay", "border", "border-strong", "fg", "fg-muted", "fg-subtle",
+               "accent", "accent-fg", "focus", "focus-bg", "focus-fg", "selection", "info", "danger", "warning",
+               "success"]
+SPACE_KEYS = ["0", "1", "1.5", "2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16"]
 RADIUS_KEYS = ["none", "sm", "md", "lg", "full"]
 TYPE_KEYS = ["xs", "sm", "md", "lg", "xl", "2xl"]
 BORDER_KEYS = ["0", "1", "2", "3"]
 DURATION_KEYS = ["instant", "fast", "base", "slow", "page"]
 SPRING_KEYS = ["snappy", "smooth", "gentle", "bouncy"]
-SIZE_KEYS = ["icon-sm", "icon-md", "icon-lg", "row-sm", "row-md", "row-lg", "rail", "header", "legend"]
+SIZE_KEYS = ["icon-sm", "icon-md", "icon-lg", "row-sm", "row-md", "row-lg", "rail", "rail-expanded", "header",
+             "page-top", "inset", "legend"]
 BREAKPOINT_KEYS = ["sm", "md", "lg"]
 
 
@@ -43,7 +45,7 @@ def ints(group, table, keys, low=0, high=65535):
 
 
 def ident(name):
-    return re.sub(r"[^A-Z0-9]", "_", name.upper())
+    return re.sub(r"[^A-Z0-9]", "_", name.upper().replace(".", "_"))
 
 
 def load(path):
@@ -51,15 +53,19 @@ def load(path):
         tokens = json.load(handle)
     if tokens.get("$schema_version") != 1:
         fail("$schema_version must be 1")
+    palette = {k: v for k, v in tokens.get("palette", {}).items() if not k.startswith("$")}
+    for key, value in palette.items():
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            fail(f"palette.{key} must be #rrggbb")
     colors = tokens.get("color", {})
     if sorted(colors) != sorted(COLOR_ROLES):
         fail(f"color roles must be exactly {COLOR_ROLES}")
     color_values = []
     for role in COLOR_ROLES:
         value = colors[role]
-        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-            fail(f"color.{role} must be #rrggbb")
-        color_values.append(0xFF000000 | int(value[1:], 16))
+        if value not in palette:
+            fail(f"color.{role} must name a palette entry, got {value!r}")
+        color_values.append(0xFF000000 | int(palette[value][1:], 16))
     if tokens.get("type", {}).get("font") != "monogram":
         fail("type.font must be monogram")
     type_table = {k: v for k, v in tokens["type"].items() if k != "font"}
@@ -75,7 +81,7 @@ def load(path):
         fail("elevation must have levels 0, 1, 2")
     elevation_values = [ints(f"elevation.{k}", elevation[k], ["dim", "outline"], 0, 255) for k in ["0", "1", "2"]]
     known_paths = set()
-    for group in ("radius", "type", "elevation", "size", "breakpoint", "space", "border"):
+    for group in ("palette", "color", "radius", "type", "elevation", "size", "breakpoint", "space", "border"):
         for key in tokens.get(group, {}):
             known_paths.add(f"{group}.{key}")
     for path_name in tokens.get("provisional", []):

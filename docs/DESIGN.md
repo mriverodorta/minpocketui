@@ -60,18 +60,23 @@ Rules:
 ### 2.1 Tokens
 
 A theme is a token file, compiled to a binary blob. Tokens are the only thing a theme *must* provide. The default
-tokens ship in `themes/default/tokens.json`.
+tokens ship in `themes/default/tokens.json` and match the current MinPocket Default look: the
+[Tokyo Night Storm](https://github.com/tokyo-night/tokyo-night-vscode-theme) palette, Monogram text and square corners.
+
+Colours have two layers, as in Tailwind: a **palette** of named hues, and **roles** that point at palette entries.
+Components only ever use roles, so a theme can recolour everything by changing the palette or the role mapping.
 
 | Group | Tokens |
 |---|---|
-| color (roles, not hues) | `bg`, `surface`, `surface-2`, `overlay`, `border`, `fg`, `fg-muted`, `accent`, `accent-fg`, `focus`, `danger`, `warning`, `success`, `selection` |
-| space (px, integer) | `0 1 2 3 4 5 6 8 10 12 16` on a 4 px scale (3 = 12 px) |
-| radius | `none sm md lg full` |
-| type | `xs sm md lg xl 2xl`, each a font and a whole-number multiple of the bitmap font's native size |
-| border | `0 1 2 3` widths |
+| palette (default: Storm) | `background #24283b`, `recess #1f2335`, `deep #1b1e2e`, `shadow #414868`, `edge #565f89`, `foreground #c0caf5`, `muted #a9b1d6`, `blue #7aa2f7`, `cyan #7dcfff`, `mint #73daca`, `green #9ece6a`, `lavender #bb9af7`, `coral #f7768e`, `amber #e0af68`, `orange #ff9e64` |
+| color (roles, not hues) | `bg`, `surface`, `surface-2`, `overlay`, `border`, `border-strong`, `fg`, `fg-muted`, `fg-subtle`, `accent`, `accent-fg`, `focus`, `focus-bg`, `focus-fg`, `selection`, `info`, `danger`, `warning`, `success` |
+| space (px, integer) | `0 1 1.5 2 2.5 3 4 5 6 8 10 12 16` on a 4 px scale (3 = 12 px, 1.5 = 6 px) |
+| radius | `none sm md lg full`; all 0 in the default theme (square corners) |
+| type | `xs sm md lg xl 2xl` = Monogram at ×2 ×3 ×4 ×5 ×6 ×8 of its 12 px cell |
+| border | `0 1 2 3` widths (focus uses 3) |
 | elevation | `0 1 2`: backdrop dim level and outline; no soft shadows |
 | motion | durations `instant fast base slow page`, springs `snappy smooth gentle bouncy`, easings `linear out in_out step(n)`, `stagger` |
-| size | `icon-sm/md/lg`, `row-sm/md/lg`, `rail`, `header`, `legend` |
+| size | `icon-sm/md/lg` (30/42/54), `row-sm/md/lg` (52/56/72), `rail` 60, `rail-expanded` 288, `header` 48, `page-top` 80, `inset` 32, `legend` 24 |
 | breakpoints | container widths `sm md lg` (see 3.3) |
 
 The engine enforces pixel rules: every resolved length is an integer, radii and borders are integers, font sizes snap

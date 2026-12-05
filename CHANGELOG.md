@@ -7,6 +7,8 @@ are allowed during `2.0.0-pre.N`.
 
 A settings screen (roadmap phase 2), as approved in [proposal 0002](docs/proposals/0002-phase2-settings-slice.md).
 Clay stays the layout solver after the device comparison with Yoga (see the proposal).
+On the MP1 the example renders identically to its headless output and idles like a v1 app; navigation costs
+about 16 % more system CPU than v1 because animation frames are presented (proposal 0002, "Device results").
 
 - Input and focus (`<minpocket/ui/input.h>`, `MP_UI_FEATURE_INPUT`): logical actions, `mp_ui_input()` with engine-owned
   hold-to-repeat (400/80 ms by default), the controls policy (`mp_ui_set_controls()`, A/B swap), evdev mapping and

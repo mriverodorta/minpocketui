@@ -1,7 +1,7 @@
 # Proposal 0002: phase 2, a settings screen on UI 2
 
-Status: **approved 2026-12-05; built in 2.0.0-pre.3** (milestones 1-6 and the headless part of 7; the MP1 run of
-milestone 7 is pending). Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
+Status: **approved 2026-12-05; built in 2.0.0-pre.3** (milestones 1-7; the MP1 run is recorded under "Device
+results": pixels and idle power meet the exit, navigation power does not yet on the v1 app path). Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
 the API shape is reviewed before the components are built on it. The headers and `docs/COMPONENTS.md` are now the
 reference; "Implementation notes" at the end records where they differ from the sketch below.
 
@@ -186,5 +186,31 @@ channels differ by more than 24):
 | Info dialog | 2.6 % | v1 draws body text at a larger fractional size, so its panel is wider |
 
 Legend glyphs, legend text and the slot positions match v1 to the pixel; row, header, dialog and switch geometry
-match within the 1-3 px that v1's fractional text sizes move them. The device pixel comparison and the power A/B are
-still to run.
+match within the 1-3 px that v1's fractional text sizes move them.
+
+## Device results (MP1, 2026-12-05)
+
+The example screen ran as an app on the MP1 through the v1 SDK app client (shared-memory surface, double-buffered
+presents of the changed area), driven by injected button events, and was captured from the display scanout.
+
+- **Pixels:** below the status bar the device captures are identical to the headless renders (0 differing pixels in
+  all four screens), so the table above is also the device comparison.
+- **Power A/B** against a v1 SDK app with a similar screen (rail and rows, fewer categories), each measured twice from
+  `/proc` (CPU in 10 ms ticks), with the charger connected, so battery draw itself was not measured:
+
+| | UI 2 | v1 |
+|---|---|---|
+| Idle 60 s: app CPU | 50 ms | 40-50 ms |
+| Idle 60 s: app wakeups | ~240 | ~240 |
+| Idle 60 s: system busy | 0.64 % | 0.63-0.65 % |
+| Navigation 20 s (Down/Up every 0.5 s): app CPU | 520-530 ms | 720-730 ms |
+| Navigation 20 s: compositor CPU | 4970-4980 ms | 3900-3910 ms |
+| Navigation 20 s: system busy | 7.8-7.9 % | 6.7-6.8 % |
+| Presents for 160 button events | 270 | 160 |
+
+Idle is equal (the ~4 wakeups/s are the v1 client's own polling). Per update, UI 2 uses about 28 % less CPU in the
+app. In navigation the system as a whole costs about 16 % more: the springs (focus colour, rail width) present
+intermediate frames, and on the v1 app path each present costs the compositor about 20 ms of CPU. The navigation exit
+criterion is therefore not met on this path. Options, not yet decided: cap or coalesce animation presents on hosts
+where a present is expensive, use reduced motion there, or present through phase 3's layer path, where a present is
+a cheap blit.

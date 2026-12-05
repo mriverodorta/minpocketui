@@ -367,8 +367,9 @@ version (a floor, never a pin).
    and a focus move in ~0.14 ms; the first full 960x720 paint takes ~9 ms; idle for 30 s costs 1 wakeup and 0.16 ms
    of CPU.*
 2. **Vertical slice: a settings screen.** Page, PageHeader, Rail, List, ListItem, Switch, Slider, Select, Dialog,
-   derived LegendBar, focus scopes, motion (snappy focus, presence on Dialog). Includes a timed device comparison of
-   Clay and Yoga behind the solver interface.
+   derived LegendBar, focus scopes, motion (snappy focus, presence on Dialog). *The timed device comparison of Clay
+   and Yoga ran first (2026-12-05): Yoga v3.2.2 was 19-27x slower per full layout and 5x larger, so Clay stays behind
+   the solver interface (proposal 0002).*
 3. **Layers and composition:** layer cache, 2D-blitter blit/rotate path, overlay plane for system HUD and toasts.
 4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard.
 5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker.

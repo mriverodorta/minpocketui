@@ -22,11 +22,22 @@ Exit, measured on the MP1:
 
 Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
 
-1. **Layout engine decision (device).** The timed Clay vs Yoga test: the owner's RFC decision placed it in phase 1,
-   but it was not run there. Same settings tree in both, depth 10-15, 200-2000 nodes: layout time, library size, init
-   time. Yoga is C++20 and the device's Buildroot toolchain has no C++ compiler, so the timing build uses the
-   builder's g++ (static); choosing Yoga would also mean enabling C++ in the Buildroot toolchain. Components are built
-   on the internal `mp_layout_*` interface either way.
+1. **Layout engine decision (device). Done 2026-12-05: Clay stays.** The timed Clay vs Yoga test the owner's RFC
+   decision placed in phase 1 ran on the MP1 with the same settings tree in both (204-1994 nodes, depth 10-15, deep
+   `fit` nesting), Clay 0.14 against Yoga v3.2.2 (newest tag, no CSS Grid), both built with gcc/g++ 12.2 -O2:
+
+   | Median per layout | 204 nodes | 544 | 993 | 1994 |
+   |---|---|---|---|---|
+   | Clay (every frame is a full layout) | 0.29 ms | 0.78 ms | 1.5 ms | 3.5 ms |
+   | Yoga, every node changed | 5.7 ms | 19.5 ms | 40.7 ms | 83.5 ms |
+   | Yoga, one text changed | 0.45 ms | 0.87 ms | 1.6 ms | 3.6 ms |
+   | Yoga, nothing changed | 0.016 ms | 0.05 ms | 0.09 ms | 0.34 ms |
+
+   Yoga's full layout is 19-27x slower; its dirty tracking only reaches Clay's full-frame cost when a single text
+   changes, and skipping layout for an unchanged declaration is something the engine can do with any solver. Yoga
+   also costs 725 KB against Clay's 134 KB (stripped shared object, static libstdc++), C++ in the device toolchain,
+   and 7x the cold start (process start to first layout: 16 ms against 2.4 ms at 204 nodes). Components are built on
+   the internal `mp_layout_*` interface, which keeps the solver replaceable.
 2. **Input, actions, focus and scrolling.** API below. Includes the Scroll container a long list needs.
 3. **Motion.** Springs and tweens on paint properties, presence (enter/exit), and `mp_ui_step()` returning the next
    deadline while something animates (33 ms pacing), `MP_UI_IDLE` otherwise.
@@ -137,8 +148,8 @@ the launcher is a separate, later decision.
 
 ## Questions for review
 
-1. Order: Clay vs Yoga device test first (it was owed from phase 1)?
-2. Yoga timing build with the builder's g++, and C++ in the Buildroot toolchain only if Yoga wins?
+1. Answered: the Clay vs Yoga test ran first (milestone 1); Clay stays, so C++ does not enter the build.
+2. (Merged into 1.)
 3. Phase 2 runs on the device as an example app through the existing SDK presenter, without touching the launcher's
    Settings?
 4. Original button glyphs in the public repo, and Pixelarticons (MIT) vendored for icons?

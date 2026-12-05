@@ -37,7 +37,8 @@ Each milestone ends with tests and goldens, and the ones marked *device* with an
    changes, and skipping layout for an unchanged declaration is something the engine can do with any solver. Yoga
    also costs 725 KB against Clay's 134 KB (stripped shared object, static libstdc++), C++ in the device toolchain,
    and 7x the cold start (process start to first layout: 16 ms against 2.4 ms at 204 nodes). Components are built on
-   the internal `mp_layout_*` interface, which keeps the solver replaceable.
+   the internal `mp_layout_*` interface, which keeps the solver replaceable. Owner decision (2026-12-05): Yoga is set
+   aside and UI 2 continues on Clay; Yoga is revisited when it ships CSS Grid in a tagged release.
 2. **Input, actions, focus and scrolling.** API below. Includes the Scroll container a long list needs.
 3. **Motion.** Springs and tweens on paint properties, presence (enter/exit), and `mp_ui_step()` returning the next
    deadline while something animates (33 ms pacing), `MP_UI_IDLE` otherwise.

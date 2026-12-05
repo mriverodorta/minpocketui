@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## 2.0.0-pre.3 (unreleased)
+## 2.0.0-pre.3 (2026-12-05)
 
 A settings screen (roadmap phase 2), as approved in [proposal 0002](docs/proposals/0002-phase2-settings-slice.md).
 Clay stays the layout solver after the device comparison with Yoga (see the proposal).
@@ -38,7 +38,7 @@ about 16 % more system CPU than v1 because animation frames are presented (propo
 - Tests: input, focus, repeat, layers, scrolling, motion, icons, components driven by actions, goldens of a
   settings page and a choice dialog, icon generator check, example smoke tests. 59 exported symbols.
 
-## 2.0.0-pre.2 (unreleased)
+## 2.0.0-pre.2 (2026-12-05)
 
 Foundations (roadmap phase 1), as approved in [proposal 0001](docs/proposals/0001-pre2-foundations-api.md).
 

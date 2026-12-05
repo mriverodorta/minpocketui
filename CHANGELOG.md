@@ -23,11 +23,13 @@ Foundations (roadmap phase 1), as approved in [proposal 0001](docs/proposals/000
   merged rectangles, full repaint above half the screen or for unknown age).
 - New features: `MP_UI_FEATURE_TOKENS`, `_STYLE`, `_ENGINE`, `_RENDER`, `_STEP`. 29 exported symbols in
   `MINPOCKET_UI_2.0`.
-- `mp-ui-hello` declares its screen with the engine.
+- `mp-ui-hello` declares its screen with the engine; `mp-ui-bench` times create, step, render and the idle loop
+  on a settings-like screen (public API only).
 - Tests: engine (layout boxes, damage, buffer age, errors, scale), ID/state store, and headless goldens of the
   primitives.
 
-Not yet: the perf HUD and the hardware idle-wakeup measurement from the phase 1 exit criteria.
+On the MP1 (960x720): step 0.12-0.18 ms, value repaint ~0.01 ms, focus repaint ~0.14 ms, first full paint ~9 ms,
+1 wakeup in 30 s idle. Not yet: the perf HUD from the phase 1 exit criteria.
 
 ## 2.0.0-pre.1 (unreleased)
 

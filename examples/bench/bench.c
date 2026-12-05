@@ -1,0 +1,212 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* mp-ui-bench: headless timing of the engine on a settings-like screen, using
+ * only the public API.
+ *
+ *   mp-ui-bench [--quick] [--frames N] [--idle SECONDS] [--width W --height H]
+ *
+ * Reports, in microseconds: create, first step and full render; then for N
+ * frames each of "value change" (one row's text), "focus move" (two rows'
+ * colours) and "same tree" (invalidate without a change): step and render
+ * cost and the damaged area. Last, the idle loop a host would run
+ * (mp_ui_step(), then block until input when it returns MP_UI_IDLE) for the
+ * given seconds, counting loop wakeups, context switches and CPU time. */
+#define _DEFAULT_SOURCE /* ru_nvcsw on glibc and musl */
+#define _DARWIN_C_SOURCE /* and on macOS */
+#include <minpocket/ui/ui.h>
+
+#include <errno.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <time.h>
+#include <unistd.h>
+
+enum { ROWS = 8, RAIL = 6 };
+
+typedef struct model {
+  int value[ROWS];
+  int focus;
+} model;
+
+static const char *const labels[ROWS] = {"Brightness", "Volume",     "Sleep after", "Fast forward",
+                                         "Shader",     "Frame rate", "Language",    "Clock"};
+static const char *const sections[RAIL] = {"Display", "Power", "Network", "Controls", "Sound", "System"};
+
+static void declare(mp_ui *ui, void *user) {
+  const model *m = user;
+  char text[32];
+  MP_UI_ROW(ui, "page", .bg = MP_UI_C_BG) {
+    MP_UI_COL(ui, "rail", .w = MP_UI_FIXED(MP_UI_SZ_RAIL_EXPANDED), .h = MP_UI_GROW(1), .p = MP_UI_SP_4,
+              .gap = MP_UI_SP_2, .bg = MP_UI_C_SURFACE) {
+      for (unsigned i = 0; i < RAIL; ++i) {
+        MP_UI__BLOCK(ui, mp_ui_open(ui, "section", i,
+                                    &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_GROW(1), .px = MP_UI_SP_3,
+                                                   .py = MP_UI_SP_2, .bg = i == 0 ? MP_UI_C_SELECTION : 0})) {
+          mp_ui_text(ui, "label", sections[i], &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_SM});
+        }
+      }
+    }
+    MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_8, .gap = MP_UI_SP_2) {
+      mp_ui_text(ui, "title", "Display", &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_XL});
+      for (unsigned i = 0; i < ROWS; ++i) {
+        bool focused = (int)i == m->focus;
+        MP_UI__BLOCK(ui, mp_ui_open(ui, "row", i,
+                                    &(mp_ui_style){.size = sizeof(mp_ui_style), .dir = MP_UI_DIR_ROW,
+                                                   .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM),
+                                                   .px = MP_UI_SP_4, .align = MP_UI_ALIGN_CENTER,
+                                                   .bg = focused ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE,
+                                                   .fg = focused ? MP_UI_C_FOCUS_FG : 0})) {
+          mp_ui_text(ui, "label", labels[i], &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_SM});
+          mp_ui_spacer(ui, "fill");
+          snprintf(text, sizeof(text), "%d%%", m->value[i]);
+          mp_ui_text(ui, "value", text, &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_SM});
+        }
+      }
+    }
+  }
+}
+
+static uint64_t now_us(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
+}
+
+static int cmp_u64(const void *a, const void *b) {
+  uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+  return x < y ? -1 : x > y;
+}
+
+static void report(const char *name, uint64_t *v, int n) {
+  qsort(v, (size_t)n, sizeof(*v), cmp_u64);
+  printf("%-22s median %6llu  p95 %6llu  max %6llu\n", name, (unsigned long long)v[n / 2],
+         (unsigned long long)v[(n * 95) / 100 < n ? (n * 95) / 100 : n - 1], (unsigned long long)v[n - 1]);
+}
+
+static volatile sig_atomic_t alarm_fired;
+static void on_alarm(int sig) {
+  (void)sig;
+  alarm_fired = 1;
+}
+
+int main(int argc, char **argv) {
+  int frames = 300, idle_s = 30, width = 960, height = 720;
+  for (int i = 1; i < argc; ++i) {
+    if (!strcmp(argv[i], "--quick")) {
+      frames = 20;
+      idle_s = 1;
+    } else if (!strcmp(argv[i], "--frames") && i + 1 < argc) {
+      frames = atoi(argv[++i]);
+    } else if (!strcmp(argv[i], "--idle") && i + 1 < argc) {
+      idle_s = atoi(argv[++i]);
+    } else if (!strcmp(argv[i], "--width") && i + 1 < argc) {
+      width = atoi(argv[++i]);
+    } else if (!strcmp(argv[i], "--height") && i + 1 < argc) {
+      height = atoi(argv[++i]);
+    } else {
+      fprintf(stderr, "usage: %s [--quick] [--frames N] [--idle SECONDS] [--width W --height H]\n", argv[0]);
+      return 2;
+    }
+  }
+  if (frames < 1 || idle_s < 0 || width < 1 || height < 1)
+    return 2;
+
+  uint32_t *pixels = calloc((size_t)width * (size_t)height, sizeof(uint32_t));
+  uint64_t *step_us = calloc((size_t)frames, sizeof(uint64_t));
+  uint64_t *render_us = calloc((size_t)frames, sizeof(uint64_t));
+  uint64_t *area = calloc((size_t)frames, sizeof(uint64_t));
+  if (!pixels || !step_us || !render_us || !area)
+    return 1;
+  model m = {.value = {50, 5, 10, 200, 0, 60, 1, 24}, .focus = 0};
+  mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
+  mp_ui_target target = {sizeof(mp_ui_target), pixels, width, height, width, 0};
+
+  printf("mp-ui-bench %s, %dx%d, %d frames per case\n", mp_ui_version(), width, height, frames);
+  uint64_t t0 = now_us();
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = width, .height = height});
+  uint64_t t1 = now_us();
+  if (!ui)
+    return 1;
+  mp_ui_step(ui, declare, &m, t1);
+  uint64_t t2 = now_us();
+  int n = mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+  uint64_t t3 = now_us();
+  if (mp_ui_last_error(ui) != 0 || n < 1) {
+    fprintf(stderr, "engine error %d\n", mp_ui_last_error(ui));
+    return 1;
+  }
+  printf("create %llu us, first step %llu us, first full render %llu us\n", (unsigned long long)(t1 - t0),
+         (unsigned long long)(t2 - t1), (unsigned long long)(t3 - t2));
+
+  static const char *const cases[] = {"value change", "focus move", "same tree"};
+  for (int c = 0; c < 3; ++c) {
+    target.age = 1; /* single buffer: the host presents what was just painted */
+    for (int f = 0; f < frames; ++f) {
+      if (c == 0)
+        m.value[f % ROWS] = (m.value[f % ROWS] + 1) % 100;
+      else if (c == 1)
+        m.focus = (m.focus + 1) % ROWS;
+      mp_ui_invalidate(ui);
+      uint64_t a = now_us();
+      mp_ui_step(ui, declare, &m, a);
+      uint64_t b = now_us();
+      n = mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+      uint64_t d = now_us();
+      step_us[f] = b - a;
+      render_us[f] = d - b;
+      area[f] = 0;
+      for (int r = 0; r < n; ++r)
+        area[f] += (uint64_t)rects[r].w * (uint64_t)rects[r].h;
+    }
+    char name[48];
+    printf("%s:\n", cases[c]);
+    snprintf(name, sizeof(name), "  step (us)");
+    report(name, step_us, frames);
+    snprintf(name, sizeof(name), "  render (us)");
+    report(name, render_us, frames);
+    snprintf(name, sizeof(name), "  damage (px)");
+    report(name, area, frames);
+  }
+
+  /* Idle: the host loop with no input arriving. SIGALRM stands in for the
+   * first input event after idle_s seconds. */
+  struct sigaction sa;
+  memset(&sa, 0, sizeof(sa));
+  sa.sa_handler = on_alarm;
+  sigaction(SIGALRM, &sa, NULL);
+  struct rusage before, after;
+  getrusage(RUSAGE_SELF, &before);
+  uint64_t start = now_us();
+  long wakeups = 0, steps_idle = 0;
+  if (idle_s > 0)
+    alarm((unsigned)idle_s);
+  while (idle_s > 0 && !alarm_fired) {
+    int64_t due = mp_ui_step(ui, declare, &m, now_us());
+    if (due == MP_UI_IDLE)
+      steps_idle++;
+    int timeout = due == MP_UI_IDLE ? -1 : (int)((due + 999) / 1000);
+    int r = poll(NULL, 0, timeout); /* a host polls its input fds here */
+    if (r < 0 && errno != EINTR)
+      break;
+    wakeups++;
+  }
+  uint64_t elapsed = now_us() - start;
+  getrusage(RUSAGE_SELF, &after);
+  long cpu_us = (long)((after.ru_utime.tv_sec - before.ru_utime.tv_sec) * 1000000L +
+                       (after.ru_utime.tv_usec - before.ru_utime.tv_usec) +
+                       (after.ru_stime.tv_sec - before.ru_stime.tv_sec) * 1000000L +
+                       (after.ru_stime.tv_usec - before.ru_stime.tv_usec));
+  printf("idle %.1f s: loop wakeups %ld (idle steps %ld), voluntary switches %ld, involuntary %ld, cpu %ld us\n",
+         (double)elapsed / 1e6, wakeups, steps_idle, after.ru_nvcsw - before.ru_nvcsw,
+         after.ru_nivcsw - before.ru_nivcsw, cpu_us);
+  mp_ui_destroy(ui);
+  free(pixels);
+  free(step_us);
+  free(render_us);
+  free(area);
+  return 0;
+}

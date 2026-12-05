@@ -115,6 +115,7 @@ endif
 
 if get_option('examples')
   subdir('examples/hello')
+  subdir('examples/bench')
 endif
 if get_option('tests')
   subdir('tests')

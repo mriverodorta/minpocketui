@@ -5,7 +5,34 @@
  * previous one, for example MINPOCKET_UI_2.1 { ... } MINPOCKET_UI_2.0; */
 MINPOCKET_UI_2.0 {
   global:
+    mp_ui_close;
+    mp_ui_create;
+    mp_ui_destroy;
+    mp_ui_element_box;
     mp_ui_has;
+    mp_ui_id_of;
+    mp_ui_image_element;
+    mp_ui_invalidate;
+    mp_ui_last_error;
+    mp_ui_last_id;
+    mp_ui_open;
+    mp_ui_open_stack;
+    mp_ui_output_size;
+    mp_ui_recipe_resolve;
+    mp_ui_render;
+    mp_ui_resize;
+    mp_ui_spacer;
+    mp_ui_step;
+    mp_ui_style_merge;
+    mp_ui_text;
+    mp_ui_theme_color;
+    mp_ui_theme_default;
+    mp_ui_theme_duration_ms;
+    mp_ui_theme_free;
+    mp_ui_theme_load;
+    mp_ui_theme_size;
+    mp_ui_theme_space;
+    mp_ui_theme_type_scale;
     mp_ui_version;
   local:
     *;

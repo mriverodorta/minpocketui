@@ -1,0 +1,294 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+#include "internal.h"
+
+#include <errno.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* The 2.0.0 base layout of each config struct: what size == 0 means. */
+#define STYLE_BASE_SIZE sizeof(mp_ui_style)
+#define CONFIG_BASE_SIZE sizeof(mp_ui_config)
+#define IMAGE_BASE_SIZE sizeof(mp_ui_image)
+
+static void copy_sized(void *dst, size_t dst_size, const void *src, uint32_t src_size, size_t base) {
+  size_t n = src_size ? (src_size < dst_size ? src_size : dst_size) : base;
+  memset(dst, 0, dst_size);
+  if (src)
+    memcpy(dst, src, n);
+}
+
+uint32_t mp_ui__hash_bytes(uint32_t seed, const void *data, size_t len) {
+  const unsigned char *p = data;
+  uint32_t h = seed ? seed : 2166136261u;
+  for (size_t i = 0; i < len; ++i) {
+    h ^= p[i];
+    h *= 16777619u;
+  }
+  return h;
+}
+
+mp_ui_id mp_ui__make_id(mp_ui_id parent, const char *key, unsigned index) {
+  uint32_t h = mp_ui__hash_bytes(2166136261u, &parent, sizeof(parent));
+  if (key)
+    h = mp_ui__hash_bytes(h, key, strlen(key));
+  h = mp_ui__hash_bytes(h, &index, sizeof(index));
+  return h ? h : 1; /* 0 is reserved for "no element" */
+}
+
+mp_ui *mp_ui_create(const mp_ui_config *config) {
+  mp_ui_config c;
+  copy_sized(&c, sizeof(c), config, config ? config->size : 0, CONFIG_BASE_SIZE);
+  if (!config || c.width <= 0 || c.height <= 0 || c.scale < 0 || c.scale > 8 || c.max_elements < 0)
+    return NULL;
+  int scale = c.scale ? c.scale : 1;
+  if ((long)c.width * scale > 8192 || (long)c.height * scale > 8192)
+    return NULL;
+  int max_elements = c.max_elements ? c.max_elements : 1024;
+  size_t text_bytes = c.text_bytes ? c.text_bytes : 64 * 1024;
+
+  mp_ui *ui = calloc(1, sizeof(*ui));
+  if (!ui)
+    return NULL;
+  ui->width = c.width;
+  ui->height = c.height;
+  ui->scale = scale;
+  ui->theme = c.theme ? c.theme : mp_ui_theme_default();
+  ui->node_capacity = max_elements;
+  ui->nodes = calloc((size_t)max_elements, sizeof(*ui->nodes));
+  ui->frame_text_capacity = text_bytes;
+  ui->frame_text = malloc(text_bytes);
+  for (int i = 0; i < 2; ++i) {
+    ui->lists[i].capacity = max_elements * 4 + 64;
+    ui->lists[i].cmds = calloc((size_t)ui->lists[i].capacity, sizeof(mp_ui__cmd));
+    ui->lists[i].text_capacity = text_bytes;
+    ui->lists[i].text = malloc(text_bytes);
+  }
+  ui->layout = mp_layout__create(ui, max_elements);
+  if (!ui->nodes || !ui->frame_text || !ui->lists[0].cmds || !ui->lists[1].cmds || !ui->lists[0].text ||
+      !ui->lists[1].text || !ui->layout) {
+    mp_ui_destroy(ui);
+    return NULL;
+  }
+  ui->invalidated = true;
+  ui->force_full = true;
+  return ui;
+}
+
+void mp_ui_destroy(mp_ui *ui) {
+  if (!ui)
+    return;
+  mp_layout__destroy(ui->layout);
+  for (int i = 0; i < 2; ++i) {
+    free(ui->lists[i].cmds);
+    free(ui->lists[i].text);
+  }
+  free(ui->frame_text);
+  free(ui->nodes);
+  free(ui);
+}
+
+void mp_ui_invalidate(mp_ui *ui) {
+  if (ui)
+    ui->invalidated = true;
+}
+
+void mp_ui_resize(mp_ui *ui, int width, int height) {
+  if (!ui || width <= 0 || height <= 0 || (long)width * ui->scale > 8192 || (long)height * ui->scale > 8192)
+    return;
+  if (width != ui->width || height != ui->height) {
+    ui->width = width;
+    ui->height = height;
+    ui->invalidated = true;
+    ui->force_full = true;
+  }
+}
+
+void mp_ui_output_size(const mp_ui *ui, int *width, int *height) {
+  if (width)
+    *width = ui ? ui->width * ui->scale : 0;
+  if (height)
+    *height = ui ? ui->height * ui->scale : 0;
+}
+
+int mp_ui_last_error(const mp_ui *ui) { return ui ? ui->error : EINVAL; }
+
+/* ---- Declaration ---- */
+
+static mp_ui_id current_parent_id(const mp_ui *ui) {
+  int32_t top = ui->open_depth ? ui->open_stack[ui->open_depth - 1] : -1;
+  return top >= 0 ? ui->nodes[top].id : 0;
+}
+
+mp_ui_id mp_ui_id_of(const mp_ui *ui, const char *key, unsigned index) {
+  return ui ? mp_ui__make_id(current_parent_id(ui), key, index) : 0;
+}
+
+mp_ui_id mp_ui_last_id(const mp_ui *ui) { return ui ? ui->last_id : 0; }
+
+static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned index, const mp_ui_style *style) {
+  if (!ui || !ui->declaring) {
+    if (ui)
+      ui->error = EINVAL;
+    return NULL;
+  }
+  if (ui->node_count >= ui->node_capacity) {
+    ui->error = ENOSPC;
+    return NULL;
+  }
+  if (ui->overflow_depth > 0 || (ui->open_depth > 0 && ui->open_stack[ui->open_depth - 1] < 0)) {
+    ui->error = ui->error ? ui->error : EINVAL; /* inside an element that failed */
+    return NULL;
+  }
+  int32_t parent = ui->open_depth ? ui->open_stack[ui->open_depth - 1] : -1;
+  mp_ui_id id = mp_ui__make_id(parent >= 0 ? ui->nodes[parent].id : 0, key, index);
+  /* Siblings must have distinct keys. */
+  if (parent >= 0) {
+    for (int32_t s = ui->nodes[parent].first; s >= 0; s = ui->nodes[s].next) {
+      if (ui->nodes[s].id == id) {
+        ui->error = EINVAL;
+        return NULL;
+      }
+    }
+  } else if (ui->node_count > 0) {
+    ui->error = EINVAL; /* only one root */
+    return NULL;
+  }
+  int32_t index_new = ui->node_count++;
+  mp_ui__node *n = &ui->nodes[index_new];
+  memset(n, 0, sizeof(*n));
+  n->id = id;
+  n->parent = parent;
+  n->first = n->last = n->next = -1;
+  n->kind = kind;
+  copy_sized(&n->style, sizeof(n->style), style, style ? style->size : 0, STYLE_BASE_SIZE);
+  /* Inherited text props. */
+  const mp_ui__node *p = parent >= 0 ? &ui->nodes[parent] : NULL;
+  n->fg = n->style.fg ? n->style.fg : (p ? p->fg : MP_UI_C_FG);
+  n->type = n->style.type ? n->style.type : (p ? p->type : MP_UI_T_MD);
+  if (p) {
+    mp_ui__node *pm = &ui->nodes[parent];
+    if (pm->last >= 0)
+      ui->nodes[pm->last].next = index_new;
+    else
+      pm->first = index_new;
+    pm->last = index_new;
+  }
+  ui->last_id = id;
+  return n;
+}
+
+static void open_node(mp_ui *ui, uint8_t kind, const char *key, unsigned index, const mp_ui_style *style) {
+  mp_ui__node *n = add_node(ui, kind, key, index, style);
+  if (!ui)
+    return;
+  if (ui->open_depth >= (int)(sizeof(ui->open_stack) / sizeof(ui->open_stack[0]))) {
+    ui->error = ENOSPC;
+    ui->overflow_depth++; /* keep close() balanced */
+    return;
+  }
+  /* A failed node still takes a slot (-1) so that close() stays balanced. */
+  ui->open_stack[ui->open_depth++] = n ? (int32_t)(n - ui->nodes) : -1;
+}
+
+void mp_ui_open(mp_ui *ui, const char *key, unsigned index, const mp_ui_style *style) {
+  open_node(ui, MP_UI__NODE_BOX, key, index, style);
+}
+
+void mp_ui_open_stack(mp_ui *ui, const char *key, unsigned index, const mp_ui_style *style) {
+  open_node(ui, MP_UI__NODE_STACK, key, index, style);
+}
+
+void mp_ui_close(mp_ui *ui) {
+  if (!ui)
+    return;
+  if (ui->overflow_depth > 0) {
+    ui->overflow_depth--;
+    return;
+  }
+  if (!ui->declaring || ui->open_depth == 0) {
+    ui->error = EINVAL;
+    return;
+  }
+  ui->open_depth--;
+}
+
+void mp_ui_text(mp_ui *ui, const char *key, const char *utf8, const mp_ui_style *style) {
+  mp_ui__node *n = add_node(ui, MP_UI__NODE_TEXT, key, 0, style);
+  if (!n)
+    return;
+  size_t len = utf8 ? strlen(utf8) : 0;
+  if (len > INT32_MAX || ui->frame_text_used + len + 1 > ui->frame_text_capacity) {
+    ui->error = ENOSPC;
+    len = 0;
+  }
+  char *dst = ui->frame_text + ui->frame_text_used;
+  if (len)
+    memcpy(dst, utf8, len);
+  dst[len] = 0;
+  ui->frame_text_used += len + 1;
+  n->text = dst;
+  n->text_len = (int32_t)len;
+}
+
+void mp_ui_image_element(mp_ui *ui, const char *key, const mp_ui_image *image, mp_ui_fit fit,
+                         const mp_ui_style *style) {
+  mp_ui__node *n = add_node(ui, MP_UI__NODE_IMAGE, key, 0, style);
+  if (!n)
+    return;
+  copy_sized(&n->image, sizeof(n->image), image, image ? image->size : 0, IMAGE_BASE_SIZE);
+  if (!n->image.stride)
+    n->image.stride = n->image.width;
+  if (!n->image.pixels || n->image.width <= 0 || n->image.height <= 0 || n->image.stride < n->image.width)
+    memset(&n->image, 0, sizeof(n->image));
+  n->fit = (uint8_t)fit;
+}
+
+void mp_ui_spacer(mp_ui *ui, const char *key) {
+  mp_ui__node *n = add_node(ui, MP_UI__NODE_SPACER, key, 0, NULL);
+  if (n)
+    n->style.w = n->style.h = MP_UI_GROW(1); /* the layout keeps only the main axis */
+}
+
+int mp_ui_element_box(const mp_ui *ui, mp_ui_id id, mp_ui_rect *out) {
+  if (!ui || !out || !id)
+    return -1;
+  return mp_layout__element_box(ui->layout, id, out);
+}
+
+/* ---- State store ---- */
+
+void *mp_ui__state_get(mp_ui *ui, mp_ui_id id, size_t bytes, bool *created) {
+  if (created)
+    *created = false;
+  if (!ui || !id || bytes > sizeof(ui->state[0].data))
+    return NULL;
+  uint32_t start = id % MP_UI__STATE_SLOTS;
+  mp_ui__state_slot *free_slot = NULL;
+  for (uint32_t i = 0; i < MP_UI__STATE_SLOTS; ++i) {
+    mp_ui__state_slot *s = &ui->state[(start + i) % MP_UI__STATE_SLOTS];
+    if (s->id == id) {
+      s->last_seen = ui->declares;
+      return s->data;
+    }
+    if (!s->id && !free_slot)
+      free_slot = s;
+  }
+  if (!free_slot)
+    return NULL;
+  memset(free_slot, 0, sizeof(*free_slot));
+  free_slot->id = id;
+  free_slot->bytes = (uint16_t)bytes;
+  free_slot->last_seen = ui->declares;
+  if (created)
+    *created = true;
+  return free_slot->data;
+}
+
+void mp_ui__state_sweep(mp_ui *ui) {
+  for (int i = 0; i < MP_UI__STATE_SLOTS; ++i) {
+    mp_ui__state_slot *s = &ui->state[i];
+    if (s->id && ui->declares - s->last_seen > 2)
+      memset(s, 0, sizeof(*s));
+  }
+}

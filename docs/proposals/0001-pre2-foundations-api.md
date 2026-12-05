@@ -1,7 +1,15 @@
 # Proposal 0001: public API for 2.0.0-pre.2 (foundations)
 
-Status: **draft for review**. Scope: roadmap phase 1 in `docs/DESIGN.md` §12. Breaking changes stay allowed until
-2.0.0, but this is the shape every later component builds on, so it is reviewed first.
+Status: **accepted** (2026-12-04), implemented in 2.0.0-pre.2. Scope: roadmap phase 1 in `docs/DESIGN.md` §12.
+Breaking changes stay allowed until 2.0.0, but this is the shape every later component builds on, so it was reviewed
+first. The headers in `include/minpocket/ui/` are the reference; the implementation differs from this draft in:
+
+- `mp_ui_config` has `max_elements` and `text_bytes` instead of `arena_bytes` (still no per-frame allocation);
+- the image primitive is `mp_ui_image_element()`, because `mp_ui_image` names the image struct;
+- `mp_ui_style` has `clip` but not yet `wrap`, `opacity`, `elevation` or `layer`, which arrive with the features that
+  use them (appended fields);
+- additions: `mp_ui_spacer()`, `mp_ui_id_of()`, `mp_ui_element_box()`, `mp_ui_last_error()`, `mp_ui_resize()`,
+  `mp_ui_output_size()` and the theme lookups for sizes, type scales and durations.
 
 ## Principles
 
@@ -158,7 +166,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
 Components (L5), focus and actions, motion, layers/RGA, markup and the theme compiler for `.mpt` blobs (pre.2 loads
 only the built-in default theme; `mp_ui_theme_load` returns an error until the compiler lands).
 
-## Questions for review
+## Questions for review (answered: yes to all four)
 
 1. Block macros over `mp_ui_open/close` as the main authoring style (as above)?
 2. `uint32_t size` first in every config struct for forward/backward compatibility?

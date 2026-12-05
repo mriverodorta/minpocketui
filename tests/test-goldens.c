@@ -1,0 +1,206 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* One synthetic golden image per layout primitive, rendered through the
+ * public API (declare, step, render) with the default tokens.
+ *
+ *   test-goldens SCENE GOLDEN.ppm ACTUAL.ppm
+ *
+ * MP_UI_UPDATE_GOLDEN=1 rewrites GOLDEN.ppm; then update tests/golden/SHA256SUMS. */
+#include <minpocket/ui/ui.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "core/canvas.h"
+
+enum { W = 192 };
+static int H = 128; /* per scene */
+
+/* A synthetic 8x6 image: four colour quadrants and a white diagonal. */
+static uint32_t image_pixels[6 * 8];
+static const mp_ui_image test_image = {sizeof(mp_ui_image), image_pixels, 8, 6, 8, 1};
+
+static void make_image(void) {
+  static const uint32_t quad[4] = {0xfff7768eu, 0xff9ece6au, 0xff7aa2f7u, 0xffe0af68u};
+  for (int y = 0; y < 6; ++y)
+    for (int x = 0; x < 8; ++x)
+      image_pixels[y * 8 + x] = x == y ? 0xffffffffu : quad[(y >= 3) * 2 + (x >= 4)];
+}
+
+static void scene_box(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .p = MP_UI_SP_2, .gap = MP_UI_SP_2, .bg = MP_UI_C_BG) {
+    MP_UI_BOX(ui, "outer", .w = MP_UI_GROW(1), .p = MP_UI_SP_2, .bg = MP_UI_C_SURFACE, .border = MP_UI_B_1) {
+      MP_UI_BOX(ui, "inner", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ICON_SM), .bg = MP_UI_C_SURFACE_2,
+                .border = MP_UI_B_3, .border_color = MP_UI_C_FOCUS) {}
+    }
+    MP_UI_ROW(ui, "swatches", .gap = MP_UI_SP_1) {
+      static const uint8_t roles[] = {MP_UI_C_ACCENT, MP_UI_C_SELECTION, MP_UI_C_INFO, MP_UI_C_DANGER,
+                                      MP_UI_C_WARNING, MP_UI_C_SUCCESS};
+      for (unsigned i = 0; i < sizeof(roles); ++i) {
+        mp_ui_open(ui, "swatch", i, &(mp_ui_style){.w = MP_UI_FIXED(MP_UI_SZ_LEGEND), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND),
+                                                   .bg = roles[i]});
+        mp_ui_close(ui);
+      }
+    }
+  }
+}
+
+static void scene_row(mp_ui *ui, void *user) {
+  (void)user;
+  static const uint8_t justify[] = {MP_UI_ALIGN_START, MP_UI_ALIGN_CENTER, MP_UI_ALIGN_END};
+  MP_UI_COL(ui, "root", .p = MP_UI_SP_1, .gap = MP_UI_SP_1, .bg = MP_UI_C_BG) {
+    for (unsigned i = 0; i < 3; ++i) {
+      mp_ui_open(ui, "row", i, &(mp_ui_style){.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ICON_SM),
+                                              .gap = MP_UI_SP_1, .justify = justify[i], .align = justify[i],
+                                              .bg = MP_UI_C_SURFACE});
+      mp_ui_text(ui, "a", "Row", &(mp_ui_style){.type = MP_UI_T_XS, .bg = MP_UI_C_SELECTION});
+      MP_UI_BOX(ui, "dot", .w = MP_UI_FIXED(MP_UI_SZ_LEGEND), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND), .bg = MP_UI_C_ACCENT) {}
+      mp_ui_close(ui);
+    }
+    MP_UI_ROW(ui, "grow", .w = MP_UI_GROW(1), .gap = MP_UI_SP_1) {
+      MP_UI_BOX(ui, "left", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND), .bg = MP_UI_C_INFO) {}
+      MP_UI_BOX(ui, "fixed", .w = MP_UI_FIXED(MP_UI_SZ_ICON_SM), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND), .bg = MP_UI_C_FG) {}
+      MP_UI_BOX(ui, "right", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND), .bg = MP_UI_C_SUCCESS) {}
+    }
+  }
+}
+
+static void scene_col(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_ROW(ui, "root", .p = MP_UI_SP_1, .gap = MP_UI_SP_1, .bg = MP_UI_C_BG) {
+    MP_UI_COL(ui, "pct", .w = MP_UI_PCT(50), .h = MP_UI_GROW(1), .gap = MP_UI_SP_1, .p = MP_UI_SP_1,
+              .bg = MP_UI_C_SURFACE) {
+      for (unsigned i = 0; i < 4; ++i) {
+        mp_ui_open(ui, "bar", i, &(mp_ui_style){.w = MP_UI_PCT((uint16_t)(25 * (i + 1))), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND),
+                                                .bg = MP_UI_C_ACCENT});
+        mp_ui_close(ui);
+      }
+    }
+    MP_UI_COL(ui, "aligned", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
+              .justify = MP_UI_ALIGN_END, .gap = MP_UI_SP_1, .bg = MP_UI_C_SURFACE_2) {
+      mp_ui_text(ui, "one", "Col", &(mp_ui_style){.type = MP_UI_T_SM});
+      mp_ui_text(ui, "two", "end", &(mp_ui_style){.type = MP_UI_T_XS, .fg = MP_UI_C_FG_SUBTLE});
+    }
+  }
+}
+
+static void scene_stack(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .p = MP_UI_SP_2, .bg = MP_UI_C_BG) {
+    MP_UI_STACK(ui, "card", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      mp_ui_image_element(ui, "art", &test_image, MP_UI_FIT_COVER,
+                          &(mp_ui_style){.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)});
+      MP_UI_COL(ui, "shade", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_END, .p = MP_UI_SP_2) {
+        MP_UI_BOX(ui, "caption", .w = MP_UI_GROW(1), .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_SURFACE_2) {
+          mp_ui_text(ui, "title", "On top", &(mp_ui_style){.type = MP_UI_T_SM});
+        }
+      }
+      MP_UI_BOX(ui, "badge", .p = MP_UI_SP_1, .bg = MP_UI_C_ACCENT) {
+        mp_ui_text(ui, "n", "3", &(mp_ui_style){.type = MP_UI_T_XS, .fg = MP_UI_C_FOCUS_FG});
+      }
+    }
+  }
+}
+
+static void scene_text(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .p = MP_UI_SP_1, .gap = MP_UI_SP_1, .bg = MP_UI_C_BG, .type = MP_UI_T_XS) {
+    MP_UI_BOX(ui, "wrap", .w = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE) {
+      mp_ui_text(ui, "t", "Words wrap inside the box", NULL);
+    }
+    MP_UI_ROW(ui, "single", .w = MP_UI_PCT(60), .bg = MP_UI_C_SURFACE, .clip = 1) {
+      mp_ui_text(ui, "t", "Ellipsis cuts this long line",
+                 &(mp_ui_style){.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .fg = MP_UI_C_FG_MUTED});
+    }
+    MP_UI_BOX(ui, "capped", .w = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE) {
+      mp_ui_text(ui, "t", "At most two lines of text here", &(mp_ui_style){.lines = 2, .fg = MP_UI_C_INFO});
+    }
+    MP_UI_BOX(ui, "center", .w = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_FOCUS_BG) {
+      mp_ui_text(ui, "t", "\xc3\xa9t\xc3\xa9 SM", &(mp_ui_style){.type = MP_UI_T_SM, .fg = MP_UI_C_FOCUS_FG});
+    }
+  }
+}
+
+static void scene_image(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_fit fits[] = {MP_UI_FIT_STRETCH, MP_UI_FIT_CONTAIN, MP_UI_FIT_COVER};
+  MP_UI_COL(ui, "root", .p = MP_UI_SP_1, .gap = MP_UI_SP_1, .bg = MP_UI_C_BG) {
+    MP_UI_ROW(ui, "fits", .w = MP_UI_GROW(1), .gap = MP_UI_SP_1) {
+      for (unsigned i = 0; i < 3; ++i) {
+        mp_ui_open(ui, "cell", i, &(mp_ui_style){.w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_LG),
+                                                 .bg = MP_UI_C_SURFACE});
+        mp_ui_image_element(ui, "img", &test_image, fits[i], &(mp_ui_style){.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)});
+        mp_ui_close(ui);
+      }
+    }
+    MP_UI_ROW(ui, "natural", .gap = MP_UI_SP_1) {
+      mp_ui_image_element(ui, "img", &test_image, MP_UI_FIT_STRETCH, NULL); /* own size */
+      mp_ui_image_element(ui, "big", &test_image, MP_UI_FIT_STRETCH,
+                          &(mp_ui_style){.w = MP_UI_FIXED(MP_UI_SZ_ICON_SM), .h = MP_UI_FIXED(MP_UI_SZ_LEGEND)});
+    }
+  }
+}
+
+static const struct {
+  const char *name;
+  mp_ui_declare_fn declare;
+  int height;
+} scenes[] = {{"box", scene_box, 128},     {"row", scene_row, 128},   {"col", scene_col, 128},
+              {"stack", scene_stack, 128}, {"text", scene_text, 176}, {"image", scene_image, 128}};
+
+int main(int argc, char **argv) {
+  if (argc != 4) {
+    fprintf(stderr, "usage: %s SCENE GOLDEN.ppm ACTUAL.ppm\n", argv[0]);
+    return 2;
+  }
+  mp_ui_declare_fn declare = NULL;
+  for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i)
+    if (!strcmp(argv[1], scenes[i].name)) {
+      declare = scenes[i].declare;
+      H = scenes[i].height;
+    }
+  if (!declare) {
+    fprintf(stderr, "unknown scene %s\n", argv[1]);
+    return 2;
+  }
+  make_image();
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  mp_ui__canvas actual, golden;
+  if (!ui || mp_ui__canvas_init(&actual, W, H) != 0)
+    return 1;
+  mp_ui_step(ui, declare, NULL, 0);
+  if (mp_ui_last_error(ui) != 0) {
+    fprintf(stderr, "scene %s: engine error %d\n", argv[1], mp_ui_last_error(ui));
+    return 1;
+  }
+  mp_ui_target target = {sizeof(mp_ui_target), actual.pixels, W, H, W, 0};
+  if (mp_ui_render(ui, &target, NULL, 0) != 1)
+    return 1;
+  mp_ui_destroy(ui);
+  const char *update = getenv("MP_UI_UPDATE_GOLDEN");
+  if (update && *update == '1') {
+    int status = mp_ui__ppm_write(&actual, argv[2]);
+    fprintf(stderr, "updated %s\n", argv[2]);
+    return status == 0 ? 0 : 1;
+  }
+  if (mp_ui__ppm_read(&golden, argv[2]) != 0) {
+    fprintf(stderr, "cannot read golden %s\n", argv[2]);
+    mp_ui__ppm_write(&actual, argv[3]);
+    return 1;
+  }
+  long diff = 0;
+  if (golden.width != W || golden.height != H)
+    diff = -1;
+  else
+    for (int i = 0; i < W * H; ++i)
+      diff += golden.pixels[i] != (actual.pixels[i] | 0xff000000u);
+  if (diff != 0) {
+    fprintf(stderr, "scene %s: %ld pixels differ (-1 = size); wrote %s\n", argv[1], diff, argv[3]);
+    mp_ui__ppm_write(&actual, argv[3]);
+  }
+  mp_ui__canvas_free(&golden);
+  mp_ui__canvas_free(&actual);
+  return diff == 0 ? 0 : 1;
+}

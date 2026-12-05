@@ -23,7 +23,12 @@ MP_UI_BEGIN_DECLS
  *   application built against newer headers can fall back cleanly. */
 typedef enum mp_ui_feature {
   MP_UI_FEATURE_NONE = 0, /* never available */
-  MP_UI_FEATURE_CORE = 1, /* mp_ui_version() and mp_ui_has() */
+  MP_UI_FEATURE_CORE = 1,   /* mp_ui_version() and mp_ui_has() */
+  MP_UI_FEATURE_TOKENS = 2, /* tokens.h: default theme and token lookups */
+  MP_UI_FEATURE_STYLE = 3,  /* style.h: styles, recipes */
+  MP_UI_FEATURE_ENGINE = 4, /* engine.h: declaration, Box/Row/Col/Stack/Text/Image/Spacer, layout */
+  MP_UI_FEATURE_RENDER = 5, /* render.h: damage-tracked rendering into caller buffers */
+  MP_UI_FEATURE_STEP = 6,   /* run.h: mp_ui_step() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

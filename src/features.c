@@ -5,6 +5,11 @@
 bool mp_ui_has(uint32_t feature) {
   switch (feature) {
   case MP_UI_FEATURE_CORE:
+  case MP_UI_FEATURE_TOKENS:
+  case MP_UI_FEATURE_STYLE:
+  case MP_UI_FEATURE_ENGINE:
+  case MP_UI_FEATURE_RENDER:
+  case MP_UI_FEATURE_STEP:
     return true;
   default:
     return false;

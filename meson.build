@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.1',
+  version: '2.0.0-pre.2',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -49,12 +49,16 @@ clay_lib = static_library('mp-ui-clay', 'src/layout/clay-impl.c',
   include_directories: clay_inc, c_args: clay_c_args,
   gnu_symbol_visibility: 'hidden', pic: true, install: false)
 root_inc = include_directories('.')
+m_dep = cc.find_library('m', required: false)
 core_lib = static_library('mp-ui-core',
-  'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c', default_tokens_h,
-  include_directories: [root_inc, public_inc, src_inc, font_inc],
+  'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c',
+  'src/theme.c', 'src/style.c', 'src/engine.c', 'src/render.c', 'src/layout/layout-clay.c',
+  version_h, default_tokens_h,
+  include_directories: [root_inc, public_inc, src_inc, font_inc, clay_inc],
+  dependencies: m_dep,
   gnu_symbol_visibility: 'hidden', pic: true, install: false)
-core_dep = declare_dependency(link_with: core_lib, sources: default_tokens_h,
-  include_directories: [root_inc, src_inc])
+core_dep = declare_dependency(link_with: [core_lib, clay_lib], sources: [default_tokens_h, version_h],
+  include_directories: [root_inc, public_inc, src_inc], dependencies: m_dep)
 
 # Public shared library ----------------------------------------------------
 map_file = files('src/libminpocket-ui.map')
@@ -75,6 +79,7 @@ libminpocket_ui = shared_library('minpocket-ui',
   'src/version.c', 'src/features.c', version_h,
   include_directories: public_inc,
   link_whole: [core_lib, clay_lib],
+  dependencies: m_dep,
   gnu_symbol_visibility: 'hidden',
   link_args: lib_link_args, link_depends: lib_link_depends,
   version: version_parts[0], soversion: soversion,

@@ -1,6 +1,7 @@
 # MinPocket UI 2: design
 
-Status: **2.0.0-pre.1**. This document describes the target architecture. Only the project skeleton exists so far;
+Status: **2.0.0-pre.2**. This document describes the target architecture. The foundations exist (tokens, recipes,
+engine, primitives, damage, headless goldens; API in [proposal 0001](proposals/0001-pre2-foundations-api.md)); other
 sections describe planned behaviour unless they say otherwise.
 
 MinPocket UI is a native C UI framework for handheld game devices and their apps. Think of it as Tailwind CSS
@@ -361,7 +362,8 @@ version (a floor, never a pin).
 
 1. **Foundations:** tokens and recipes; Box, Row, Col, Stack, Text, Image; IDs and state store; damage diff; frame
    scheduler with uncapped idle; perf HUD; headless golden renderer. Exit: component goldens pass, idle wakeups
-   measured.
+   measured. *2.0.0-pre.2 delivers this phase except the perf HUD and the hardware idle-wakeup measurement, which
+   need device time.*
 2. **Vertical slice: a settings screen.** Page, PageHeader, Rail, List, ListItem, Switch, Slider, Select, Dialog,
    derived LegendBar, focus scopes, motion (snappy focus, presence on Dialog). Includes a timed device comparison of
    Clay and Yoga behind the solver interface.

@@ -1,6 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 test('api', executable('test-api', 'test-api.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('text', executable('test-text', 'test-text.c', dependencies: core_dep), suite: 'unit')
+test('engine', executable('test-engine', 'test-engine.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('state', executable('test-state', 'test-state.c', dependencies: core_dep), suite: 'unit')
+
+test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image']
+  test('golden-' + scene, test_goldens,
+    args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
+    suite: 'golden')
+endforeach
 
 golden = files('golden/synthetic-fixture.ppm')
 test('golden-synthetic',

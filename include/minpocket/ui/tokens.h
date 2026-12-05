@@ -1,0 +1,148 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+#ifndef MINPOCKET_UI_TOKENS_H
+#define MINPOCKET_UI_TOKENS_H
+
+#include <stdint.h>
+
+#include <minpocket/ui/export.h>
+
+MP_UI_BEGIN_DECLS
+
+/* Design tokens. Every enum reserves 0 for "unset": a zero-initialised style
+ * inherits or uses the default. Values are never renumbered; new tokens are
+ * appended. Tokens resolve to pixels through the active theme and the
+ * engine's integer UI scale. */
+
+typedef enum mp_ui_color {
+  MP_UI_C_NONE = 0, /* unset / transparent */
+  MP_UI_C_BG,
+  MP_UI_C_SURFACE,
+  MP_UI_C_SURFACE_2,
+  MP_UI_C_OVERLAY,
+  MP_UI_C_BORDER,
+  MP_UI_C_BORDER_STRONG,
+  MP_UI_C_FG,
+  MP_UI_C_FG_MUTED,
+  MP_UI_C_FG_SUBTLE,
+  MP_UI_C_ACCENT,
+  MP_UI_C_ACCENT_FG,
+  MP_UI_C_FOCUS,
+  MP_UI_C_FOCUS_BG,
+  MP_UI_C_FOCUS_FG,
+  MP_UI_C_SELECTION,
+  MP_UI_C_INFO,
+  MP_UI_C_DANGER,
+  MP_UI_C_WARNING,
+  MP_UI_C_SUCCESS,
+  MP_UI_C_COUNT_ /* not a colour; may grow */
+} mp_ui_color;
+
+typedef enum mp_ui_space {
+  MP_UI_SP_UNSET = 0,
+  MP_UI_SP_0,
+  MP_UI_SP_1,
+  MP_UI_SP_1_5,
+  MP_UI_SP_2,
+  MP_UI_SP_2_5,
+  MP_UI_SP_3,
+  MP_UI_SP_4,
+  MP_UI_SP_5,
+  MP_UI_SP_6,
+  MP_UI_SP_8,
+  MP_UI_SP_10,
+  MP_UI_SP_12,
+  MP_UI_SP_16,
+  MP_UI_SP_COUNT_
+} mp_ui_space;
+
+typedef enum mp_ui_type {
+  MP_UI_T_UNSET = 0, /* inherit; the root default is MD */
+  MP_UI_T_XS,
+  MP_UI_T_SM,
+  MP_UI_T_MD,
+  MP_UI_T_LG,
+  MP_UI_T_XL,
+  MP_UI_T_2XL,
+  MP_UI_T_COUNT_
+} mp_ui_type;
+
+typedef enum mp_ui_radius {
+  MP_UI_R_UNSET = 0,
+  MP_UI_R_NONE,
+  MP_UI_R_SM,
+  MP_UI_R_MD,
+  MP_UI_R_LG,
+  MP_UI_R_FULL,
+  MP_UI_R_COUNT_
+} mp_ui_radius;
+
+typedef enum mp_ui_border {
+  MP_UI_B_UNSET = 0,
+  MP_UI_B_0,
+  MP_UI_B_1,
+  MP_UI_B_2,
+  MP_UI_B_3,
+  MP_UI_B_COUNT_
+} mp_ui_border;
+
+typedef enum mp_ui_size {
+  MP_UI_SZ_UNSET = 0,
+  MP_UI_SZ_ICON_SM,
+  MP_UI_SZ_ICON_MD,
+  MP_UI_SZ_ICON_LG,
+  MP_UI_SZ_ROW_SM,
+  MP_UI_SZ_ROW_MD,
+  MP_UI_SZ_ROW_LG,
+  MP_UI_SZ_RAIL,
+  MP_UI_SZ_RAIL_EXPANDED,
+  MP_UI_SZ_HEADER,
+  MP_UI_SZ_PAGE_TOP,
+  MP_UI_SZ_INSET,
+  MP_UI_SZ_LEGEND,
+  MP_UI_SZ_COUNT_
+} mp_ui_size;
+
+typedef enum mp_ui_duration {
+  MP_UI_DUR_UNSET = 0,
+  MP_UI_DUR_INSTANT,
+  MP_UI_DUR_FAST,
+  MP_UI_DUR_BASE,
+  MP_UI_DUR_SLOW,
+  MP_UI_DUR_PAGE,
+  MP_UI_DUR_COUNT_
+} mp_ui_duration;
+
+typedef enum mp_ui_spring {
+  MP_UI_SPRING_UNSET = 0,
+  MP_UI_SPRING_SNAPPY,
+  MP_UI_SPRING_SMOOTH,
+  MP_UI_SPRING_GENTLE,
+  MP_UI_SPRING_BOUNCY,
+  MP_UI_SPRING_COUNT_
+} mp_ui_spring;
+
+/* An immutable set of resolved token values. */
+typedef struct mp_ui_theme mp_ui_theme;
+
+/* The built-in default theme (MinPocket Default, Tokyo Night Storm). No I/O,
+ * never NULL, never freed. */
+MP_UI_API const mp_ui_theme *mp_ui_theme_default(void);
+
+/* Loads a compiled token file. Returns NULL and sets *error (if not NULL) to
+ * an errno value on failure. 2.0.0-pre.2 has no token compiler yet and
+ * always fails with ENOSYS. */
+MP_UI_API mp_ui_theme *mp_ui_theme_load(const char *path, int *error);
+/* Frees a theme from mp_ui_theme_load(). Ignores NULL and the default theme. */
+MP_UI_API void mp_ui_theme_free(mp_ui_theme *theme);
+
+/* Token lookups at scale 1. Unknown or unset tokens return 0. */
+MP_UI_API uint32_t mp_ui_theme_color(const mp_ui_theme *theme, mp_ui_color role); /* 0xAARRGGBB */
+MP_UI_API int mp_ui_theme_space(const mp_ui_theme *theme, mp_ui_space step);
+MP_UI_API int mp_ui_theme_size(const mp_ui_theme *theme, mp_ui_size size);
+MP_UI_API int mp_ui_theme_type_scale(const mp_ui_theme *theme, mp_ui_type type); /* font pixel multiplier */
+MP_UI_API int mp_ui_theme_duration_ms(const mp_ui_theme *theme, mp_ui_duration duration);
+
+MP_UI_END_DECLS
+
+#endif

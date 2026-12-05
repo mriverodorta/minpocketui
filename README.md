@@ -5,15 +5,16 @@ shadcn/Radix-style layered components (headless behaviours plus styled parts), f
 [Clay](https://github.com/nicbarker/clay) solver, gamepad focus and actions, springs and FLIP animation, and a retained
 engine that repaints only what changed.
 
-**Status: 2.0.0-pre.1, project skeleton.** This release sets up the library, ABI, build, tests and CI. The public API
-is only `mp_ui_version()` and `mp_ui_has()`; the framework itself lands in the following pre-releases. Breaking
-changes are allowed until 2.0.0. See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and roadmap.
+**Status: 2.0.0-pre.2, foundations.** Tokens and recipes, the retained engine (IDs, state store, layout, render list,
+damage), the primitives Box, Row, Col, Stack, Text, Image and Spacer, and headless rendering with golden tests.
+Components, focus, input and motion land in the following pre-releases. Breaking changes are allowed until 2.0.0.
+See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and roadmap.
 
 ## What you get
 
 | | |
 |---|---|
-| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.1, exports versioned with a symbol map |
+| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.2, exports versioned with a symbol map |
 | Headers | `#include <minpocket/ui/ui.h>`; every public name starts with `mp_ui_` / `MP_UI_` |
 | pkg-config | `minpocket-ui` |
 | Default theme | `themes/default/tokens.json`: colour roles, spacing, radius, type, motion, sizes, breakpoints |
@@ -43,6 +44,36 @@ cc app.c $(pkg-config --cflags --libs minpocket-ui)
 
 Feature identifiers are never reused, and an unknown identifier simply returns `false`.
 
+## Declaring a screen
+
+A screen declares its tree from a callback with token-only styles. The engine keeps IDs, state, layout and the render
+list, and repaints only the rectangles that changed:
+
+```c
+static void declare(mp_ui *ui, void *user) {
+  const model *m = user;
+  MP_UI_COL(ui, "page", .p = MP_UI_SP_8, .gap = MP_UI_SP_3, .bg = MP_UI_C_BG) {
+    mp_ui_text(ui, "title", "Display", &(mp_ui_style){.type = MP_UI_T_XL});
+    MP_UI_ROW(ui, "row", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM), .px = MP_UI_SP_4,
+              .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SURFACE) {
+      mp_ui_text(ui, "label", "Brightness", NULL);
+      mp_ui_spacer(ui, "fill");
+      mp_ui_text(ui, "value", m->brightness_text, &(mp_ui_style){.fg = MP_UI_C_FG_MUTED});
+    }
+  }
+}
+
+mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 640, .height = 480});
+/* each frame: */
+mp_ui_step(ui, declare, &model, now_us);  /* declares only after mp_ui_invalidate() */
+mp_ui_rect damage[MP_UI_MAX_DAMAGE_RECTS];
+int n = mp_ui_render(ui, &(mp_ui_target){sizeof(mp_ui_target), pixels, 640, 480, 640, buffer_age}, damage,
+                     MP_UI_MAX_DAMAGE_RECTS);
+/* present the n damage rectangles */
+```
+
+`examples/hello/hello.c` is a complete program.
+
 ## Building
 
 Requirements: a C11 compiler, [Meson](https://mesonbuild.com) 1.3 or newer, Ninja and Python 3. SDL2 is optional
@@ -71,8 +102,10 @@ Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `t
 
 `meson test` runs:
 
-- unit tests for the API and the text renderer;
-- a headless golden-image test against a synthetic fixture (`tests/golden/`);
+- unit tests for the API, the text renderer, tokens and recipes, the engine (layout boxes, damage, buffer age,
+  errors) and the ID/state store;
+- headless golden images of the primitives (box, row, col, stack, text, image) and a synthetic fixture
+  (`tests/golden/`, pinned in `SHA256SUMS`; regenerate with `MP_UI_UPDATE_GOLDEN=1`);
 - the ABI check: exported symbols must match `src/libminpocket-ui.map`, carry its version node, use the `mp_ui_`
   prefix, and include nothing from Clay; public headers never mention Clay;
 - token and font table validation;
@@ -97,7 +130,7 @@ The pre-commit hook scans the staged files, the pre-push hook every commit being
 
 ```
 include/minpocket/ui/   public headers
-src/                    library sources (core canvas, layout glue, backends) and the symbol map
+src/                    library sources (engine, render, Clay layout glue, canvas, backends) and the symbol map
 vendor/clay/            Clay 0.14, zlib, private solver (modified, see its README)
 fonts/monogram/         Monogram font, CC0
 themes/default/         default design tokens
@@ -105,7 +138,7 @@ examples/hello/         desktop / headless example
 tests/                  unit, golden, audit tests
 tools/                  token generator, ABI check, audit and git hooks
 cross/                  Meson cross files
-docs/                   design document
+docs/                   design document and API proposals
 ```
 
 ## Licence

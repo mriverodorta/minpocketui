@@ -1,0 +1,392 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* mp_layout_* on top of Clay 0.14. This is the only file that sees Clay
+ * types; everything else talks to mp_layout__run() and the render list. */
+#include "../internal.h"
+
+#include <errno.h>
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "clay.h"
+
+struct mp_layout {
+  mp_ui *ui;
+  Clay_Context *ctx;
+  void *memory;
+};
+
+enum { GLYPH_ADVANCE = 6, GLYPH_HEIGHT = 12 }; /* Monogram cell */
+
+static void on_clay_error(Clay_ErrorData error) {
+  mp_ui *ui = error.userData;
+  if (!ui || ui->error)
+    return;
+  switch (error.errorType) {
+  case CLAY_ERROR_TYPE_ARENA_CAPACITY_EXCEEDED:
+  case CLAY_ERROR_TYPE_ELEMENTS_CAPACITY_EXCEEDED:
+  case CLAY_ERROR_TYPE_TEXT_MEASUREMENT_CAPACITY_EXCEEDED:
+    ui->error = ENOSPC;
+    break;
+  default:
+    ui->error = EINVAL;
+    break;
+  }
+}
+
+static int count_codepoints(const char *s, int32_t len) {
+  int n = 0;
+  for (int32_t i = 0; i < len; ++i)
+    n += ((unsigned char)s[i] & 0xc0) != 0x80;
+  return n;
+}
+
+/* Monogram is monospaced, so measuring is a code point count. Clay caches
+ * the result per word, keyed by a hash of the text contents (strings are
+ * never marked static here) and the font size. */
+static Clay_Dimensions measure_text(Clay_StringSlice text, Clay_TextElementConfig *config, void *user) {
+  (void)user;
+  float scale = config->fontSize ? config->fontSize : 1;
+  return (Clay_Dimensions){(float)(count_codepoints(text.chars, text.length) * GLYPH_ADVANCE) * scale,
+                           (float)GLYPH_HEIGHT * scale};
+}
+
+mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
+  mp_layout *layout = calloc(1, sizeof(*layout));
+  if (!layout)
+    return NULL;
+  layout->ui = ui;
+  Clay_Context *previous = Clay_GetCurrentContext();
+  Clay_SetCurrentContext(NULL);
+  /* Text nodes become a wrapper plus a text element; keep headroom. */
+  Clay_SetMaxElementCount(max_elements * 2 + 16);
+  uint32_t bytes = Clay_MinMemorySize();
+  layout->memory = malloc(bytes);
+  if (!layout->memory) {
+    Clay_SetCurrentContext(previous);
+    free(layout);
+    return NULL;
+  }
+  Clay_Arena arena = Clay_CreateArenaWithCapacityAndMemory(bytes, layout->memory);
+  layout->ctx = Clay_Initialize(arena, (Clay_Dimensions){(float)(ui->width * ui->scale), (float)(ui->height * ui->scale)},
+                                (Clay_ErrorHandler){on_clay_error, ui});
+  if (layout->ctx) {
+    Clay_SetMeasureTextFunction(measure_text, ui);
+    Clay_SetCullingEnabled(false); /* the damage diff needs every command */
+  }
+  Clay_SetCurrentContext(previous);
+  if (!layout->ctx) {
+    free(layout->memory);
+    free(layout);
+    return NULL;
+  }
+  return layout;
+}
+
+void mp_layout__destroy(mp_layout *layout) {
+  if (!layout)
+    return;
+  if (Clay_GetCurrentContext() == layout->ctx)
+    Clay_SetCurrentContext(NULL);
+  free(layout->memory);
+  free(layout);
+}
+
+static Clay_Color clay_color(uint32_t argb) {
+  return (Clay_Color){(float)((argb >> 16) & 0xff), (float)((argb >> 8) & 0xff), (float)(argb & 0xff),
+                      (float)(argb >> 24)};
+}
+
+static uint32_t argb_from(Clay_Color c) {
+  return ((uint32_t)lroundf(c.a) << 24) | ((uint32_t)lroundf(c.r) << 16) | ((uint32_t)lroundf(c.g) << 8) |
+         (uint32_t)lroundf(c.b);
+}
+
+static Clay_SizingAxis sizing_axis(const mp_ui *ui, mp_ui_len len, uint8_t min_token, uint8_t max_token) {
+  float lo = (float)mp_ui__size_px(ui, min_token);
+  float hi = max_token ? (float)mp_ui__size_px(ui, max_token) : 1e9f;
+  switch (len.kind) {
+  case MP_UI_LEN_GROW:
+    return (Clay_SizingAxis){.size = {.minMax = {lo, hi}}, .type = CLAY__SIZING_TYPE_GROW};
+  case MP_UI_LEN_FIXED: {
+    float px = (float)mp_ui__size_px(ui, len.token);
+    return (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+  }
+  case MP_UI_LEN_PCT:
+    return (Clay_SizingAxis){.size = {.percent = (float)(len.value > 100 ? 100 : len.value) / 100.0f},
+                             .type = CLAY__SIZING_TYPE_PERCENT};
+  default:
+    return (Clay_SizingAxis){.size = {.minMax = {lo, hi}}, .type = CLAY__SIZING_TYPE_FIT};
+  }
+}
+
+static void padding_of(const mp_ui *ui, const mp_ui_style *s, int pad[4] /* l r t b */) {
+  int all = mp_ui__space_px(ui, s->p);
+  int x = s->px ? mp_ui__space_px(ui, s->px) : all;
+  int y = s->py ? mp_ui__space_px(ui, s->py) : all;
+  pad[0] = s->pl ? mp_ui__space_px(ui, s->pl) : x;
+  pad[1] = s->pr ? mp_ui__space_px(ui, s->pr) : x;
+  pad[2] = s->pt ? mp_ui__space_px(ui, s->pt) : y;
+  pad[3] = s->pb ? mp_ui__space_px(ui, s->pb) : y;
+}
+
+static Clay_ElementDeclaration declaration_for(const mp_ui *ui, const mp_ui__node *n, int32_t index) {
+  const mp_ui_style *s = &n->style;
+  Clay_ElementDeclaration d;
+  memset(&d, 0, sizeof(d));
+  d.id = (Clay_ElementId){.id = n->id};
+  mp_ui_len w = s->w, h = s->h;
+  if (n->parent < 0) { /* the root fills the output unless sized */
+    if (w.kind == MP_UI_LEN_FIT && !w.token && !w.value)
+      w = MP_UI_GROW(1);
+    if (h.kind == MP_UI_LEN_FIT && !h.token && !h.value)
+      h = MP_UI_GROW(1);
+  }
+  if (n->kind == MP_UI__NODE_SPACER) {
+    const mp_ui__node *p = n->parent >= 0 ? &ui->nodes[n->parent] : NULL;
+    bool row = p && p->style.dir == MP_UI_DIR_ROW;
+    w = row ? MP_UI_GROW(1) : MP_UI_FIT;
+    h = row ? MP_UI_FIT : MP_UI_GROW(1);
+  }
+  d.layout.sizing.width = sizing_axis(ui, w, s->min_w, s->max_w);
+  d.layout.sizing.height = sizing_axis(ui, h, s->min_h, s->max_h);
+  if (n->kind == MP_UI__NODE_IMAGE && n->image.pixels) {
+    if (w.kind == MP_UI_LEN_FIT) {
+      float px = (float)(n->image.width * ui->scale);
+      d.layout.sizing.width = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+    }
+    if (h.kind == MP_UI_LEN_FIT) {
+      float px = (float)(n->image.height * ui->scale);
+      d.layout.sizing.height = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+    }
+    d.image.imageData = (void *)&n->image;
+  }
+  int pad[4];
+  padding_of(ui, s, pad);
+  d.layout.padding = (Clay_Padding){(uint16_t)pad[0], (uint16_t)pad[1], (uint16_t)pad[2], (uint16_t)pad[3]};
+  /* Clay sizes an empty element by its padding only along its own direction;
+   * padding is the minimum on both axes here, so an empty padded box keeps it. */
+  Clay_SizingAxis *axes[2] = {&d.layout.sizing.width, &d.layout.sizing.height};
+  float pads[2] = {(float)(pad[0] + pad[1]), (float)(pad[2] + pad[3])};
+  for (int a = 0; a < 2; ++a)
+    if ((axes[a]->type == CLAY__SIZING_TYPE_FIT || axes[a]->type == CLAY__SIZING_TYPE_GROW) &&
+        axes[a]->size.minMax.min < pads[a])
+      axes[a]->size.minMax.min = pads[a];
+  d.layout.childGap = (uint16_t)mp_ui__space_px(ui, s->gap);
+  bool row = s->dir == MP_UI_DIR_ROW;
+  d.layout.layoutDirection = row ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM;
+  static const Clay_LayoutAlignmentX ax[] = {CLAY_ALIGN_X_LEFT, CLAY_ALIGN_X_CENTER, CLAY_ALIGN_X_RIGHT};
+  static const Clay_LayoutAlignmentY ay[] = {CLAY_ALIGN_Y_TOP, CLAY_ALIGN_Y_CENTER, CLAY_ALIGN_Y_BOTTOM};
+  uint8_t main_axis = s->justify > 2 ? 0 : s->justify, cross = s->align > 2 ? 0 : s->align;
+  d.layout.childAlignment.x = ax[row ? main_axis : cross];
+  d.layout.childAlignment.y = ay[row ? cross : main_axis];
+  if (s->bg)
+    d.backgroundColor = clay_color(mp_ui__color(ui, s->bg));
+  int border = mp_ui__border_px(ui, s->border);
+  if (border > 0) {
+    d.border.color = clay_color(mp_ui__color(ui, s->border_color ? s->border_color : MP_UI_C_BORDER));
+    d.border.width = (Clay_BorderWidth){(uint16_t)border, (uint16_t)border, (uint16_t)border, (uint16_t)border, 0};
+  }
+  float radius = (float)mp_ui__radius_px(ui, s->radius);
+  d.cornerRadius = (Clay_CornerRadius){radius, radius, radius, radius};
+  if (s->clip)
+    d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true};
+  if (n->parent >= 0 && ui->nodes[n->parent].kind == MP_UI__NODE_STACK && ui->nodes[n->parent].first != index) {
+    d.floating = (Clay_FloatingElementConfig){
+        .attachTo = CLAY_ATTACH_TO_PARENT,
+        .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
+        .pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH,
+    };
+  }
+  d.userData = (void *)(uintptr_t)(index + 1);
+  return d;
+}
+
+static void emit(mp_ui *ui, int32_t index) {
+  const mp_ui__node *n = &ui->nodes[index];
+  Clay_ElementDeclaration d = declaration_for(ui, n, index);
+  Clay__OpenElement();
+  Clay__ConfigureOpenElementPtr(&d);
+  if (n->kind == MP_UI__NODE_TEXT && n->text_len > 0) {
+    static const Clay_TextAlignment ta[] = {CLAY_TEXT_ALIGN_LEFT, CLAY_TEXT_ALIGN_CENTER, CLAY_TEXT_ALIGN_RIGHT};
+    int scale = mp_ui__type_scale(ui, n->type);
+    Clay_TextElementConfig config = {
+        .userData = (void *)(uintptr_t)(index + 1),
+        .textColor = clay_color(mp_ui__color(ui, n->fg)),
+        .fontSize = (uint16_t)scale,
+        .lineHeight = (uint16_t)(GLYPH_HEIGHT * scale),
+        .wrapMode = n->style.lines == 1 ? CLAY_TEXT_WRAP_NONE : CLAY_TEXT_WRAP_WORDS,
+        .textAlignment = ta[n->style.text_align > 2 ? 0 : n->style.text_align],
+    };
+    Clay__OpenTextElement((Clay_String){.isStaticallyAllocated = false, .length = n->text_len, .chars = n->text},
+                          Clay__StoreTextElementConfig(config));
+  }
+  for (int32_t c = n->first; c >= 0; c = ui->nodes[c].next)
+    emit(ui, c);
+  Clay__CloseElement();
+}
+
+static mp_ui_rect to_rect(Clay_BoundingBox b) {
+  int x0 = (int)lroundf(b.x), y0 = (int)lroundf(b.y);
+  int x1 = (int)lroundf(b.x + b.width), y1 = (int)lroundf(b.y + b.height);
+  return (mp_ui_rect){x0, y0, x1 - x0, y1 - y0};
+}
+
+static uint32_t sub_key(mp_ui_id id, uint32_t sub) { return mp_ui__hash_bytes(id, &sub, sizeof(sub)); }
+
+/* Fits single-line text into width by cutting code points and adding "...". */
+static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
+  int fit = glyph_px > 0 ? width / glyph_px : 0;
+  if (count_codepoints(text, len) <= fit) {
+    memcpy(out, text, (size_t)len);
+    return len;
+  }
+  int keep = fit - 3;
+  int32_t i = 0;
+  for (int cps = 0; i < len && keep > 0; ++i) {
+    if (((unsigned char)text[i] & 0xc0) != 0x80) {
+      if (cps == keep)
+        break;
+      ++cps;
+    }
+  }
+  if (keep <= 0)
+    i = 0;
+  if (i + 3 > out_cap)
+    return 0;
+  memcpy(out, text, (size_t)i);
+  int dots = fit < 3 ? (fit > 0 ? fit : 0) : 3;
+  memcpy(out + i, "...", (size_t)dots);
+  return i + dots;
+}
+
+int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
+  Clay_Context *previous = Clay_GetCurrentContext();
+  Clay_SetCurrentContext(layout->ctx);
+  int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
+  Clay_SetLayoutDimensions((Clay_Dimensions){(float)out_w, (float)out_h});
+  Clay_BeginLayout();
+  if (ui->node_count > 0)
+    emit(ui, 0);
+  Clay_RenderCommandArray commands = Clay_EndLayout();
+
+  mp_ui_rect screen = {0, 0, out_w, out_h};
+  mp_ui_rect clip_stack[64];
+  int clip_depth = 0;
+  int32_t text_node = -1;
+  uint32_t text_line = 0;
+  for (int32_t i = 0; i < commands.length; ++i) {
+    Clay_RenderCommand *rc = Clay_RenderCommandArray_Get(&commands, i);
+    mp_ui_rect clip = clip_depth ? clip_stack[clip_depth - 1] : screen;
+    mp_ui_rect box = to_rect(rc->boundingBox);
+    int32_t node_index = (int32_t)(uintptr_t)rc->userData - 1;
+    if (rc->commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_START) {
+      if (clip_depth < 64)
+        clip_stack[clip_depth] = mp_ui__rect_intersect(clip, box);
+      clip_depth++;
+      continue;
+    }
+    if (rc->commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_END) {
+      if (clip_depth > 0)
+        clip_depth--;
+      continue;
+    }
+    if (node_index < 0 || node_index >= ui->node_count)
+      continue;
+    const mp_ui__node *n = &ui->nodes[node_index];
+    mp_ui__cmd *cmd = NULL;
+    switch (rc->commandType) {
+    case CLAY_RENDER_COMMAND_TYPE_RECTANGLE:
+      cmd = mp_ui__list_push(ui, list);
+      if (!cmd)
+        break;
+      cmd->type = MP_UI__CMD_FILL;
+      cmd->key = sub_key(n->id, 0);
+      cmd->color = argb_from(rc->renderData.rectangle.backgroundColor);
+      break;
+    case CLAY_RENDER_COMMAND_TYPE_BORDER: {
+      cmd = mp_ui__list_push(ui, list);
+      if (!cmd)
+        break;
+      Clay_BorderWidth bw = rc->renderData.border.width;
+      cmd->type = MP_UI__CMD_BORDER;
+      cmd->key = sub_key(n->id, 1);
+      cmd->color = argb_from(rc->renderData.border.color);
+      cmd->border[0] = bw.left;
+      cmd->border[1] = bw.right;
+      cmd->border[2] = bw.top;
+      cmd->border[3] = bw.bottom;
+      break;
+    }
+    case CLAY_RENDER_COMMAND_TYPE_TEXT: {
+      if (text_node != node_index) {
+        text_node = node_index;
+        text_line = 0;
+      } else {
+        text_line++;
+      }
+      if (n->style.lines > 1 && text_line >= n->style.lines)
+        break;
+      Clay_TextRenderData *td = &rc->renderData.text;
+      char buffer[1024];
+      const char *text = td->stringContents.chars;
+      int32_t len = td->stringContents.length;
+      if (n->style.lines == 1 && n->style.overflow == MP_UI_OVERFLOW_ELLIPSIS && n->parent >= 0) {
+        /* Available width: the parent's content box from the text's left edge. */
+        mp_ui_rect pbox;
+        const mp_ui__node *p = &ui->nodes[n->parent];
+        if (mp_layout__element_box(layout, p->id, &pbox) == 0) {
+          int pad[4];
+          padding_of(ui, &p->style, pad);
+          int avail = pbox.x + pbox.w - pad[1] - box.x;
+          if (box.w > avail && len < (int32_t)sizeof(buffer)) {
+            len = ellipsize(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
+            text = buffer;
+            box.w = avail > 0 ? avail : 0;
+          }
+        }
+      }
+      cmd = mp_ui__list_push(ui, list);
+      if (!cmd)
+        break;
+      cmd->type = MP_UI__CMD_TEXT;
+      cmd->key = sub_key(n->id, 2 + text_line);
+      cmd->color = argb_from(td->textColor);
+      cmd->scale = td->fontSize;
+      cmd->text = mp_ui__list_text(ui, list, text, len);
+      cmd->text_len = cmd->text ? len : 0;
+      break;
+    }
+    case CLAY_RENDER_COMMAND_TYPE_IMAGE:
+      cmd = mp_ui__list_push(ui, list);
+      if (!cmd)
+        break;
+      cmd->type = MP_UI__CMD_IMAGE;
+      cmd->key = sub_key(n->id, 0x7fffffffu);
+      cmd->image = n->image;
+      cmd->fit = n->fit;
+      break;
+    default:
+      break;
+    }
+    if (cmd) {
+      cmd->box = box;
+      cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
+      mp_ui__cmd_finish(cmd);
+    }
+  }
+  Clay_SetCurrentContext(previous);
+  return ui->error;
+}
+
+int mp_layout__element_box(const mp_layout *layout, mp_ui_id id, mp_ui_rect *out) {
+  Clay_Context *previous = Clay_GetCurrentContext();
+  Clay_SetCurrentContext(layout->ctx);
+  Clay_ElementData data = Clay_GetElementData((Clay_ElementId){.id = id});
+  Clay_SetCurrentContext(previous);
+  if (!data.found)
+    return -1;
+  *out = to_rect(data.boundingBox);
+  return 0;
+}

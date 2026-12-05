@@ -1,7 +1,7 @@
 # Proposal 0002: phase 2, a settings screen on UI 2
 
 Status: **approved 2026-12-05; built in 2.0.0-pre.3** (milestones 1-7; the MP1 run is recorded under "Device
-results": pixels and idle power meet the exit, navigation power does not yet on the v1 app path). Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
+results": pixels and idle power meet the exit, navigation power is re-measured in phase 3). Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
 the API shape is reviewed before the components are built on it. The headers and `docs/COMPONENTS.md` are now the
 reference; "Implementation notes" at the end records where they differ from the sketch below.
 
@@ -211,6 +211,5 @@ presents of the changed area), driven by injected button events, and was capture
 Idle is equal (the ~4 wakeups/s are the v1 client's own polling). Per update, UI 2 uses about 28 % less CPU in the
 app. In navigation the system as a whole costs about 16 % more: the springs (focus colour, rail width) present
 intermediate frames, and on the v1 app path each present costs the compositor about 20 ms of CPU. The navigation exit
-criterion is therefore not met on this path. Options, not yet decided: cap or coalesce animation presents on hosts
-where a present is expensive, use reduced motion there, or present through phase 3's layer path, where a present is
-a cheap blit.
+criterion is therefore not met on this path. Decision (2026-12-05): no present capping or reduced-motion workaround;
+navigation power is measured again once phase 3's layer path presents, where a present is a cheap blit.

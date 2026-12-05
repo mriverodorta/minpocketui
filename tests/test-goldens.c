@@ -14,8 +14,7 @@
 
 #include "core/canvas.h"
 
-enum { W = 192 };
-static int H = 128; /* per scene */
+static int W = 192, H = 128; /* per scene */
 
 /* A synthetic 8x6 image: four colour quadrants and a white diagonal. */
 static uint32_t image_pixels[6 * 8];
@@ -143,12 +142,56 @@ static void scene_image(mp_ui *ui, void *user) {
   }
 }
 
+/* Settings components: a rail, a page of rows and the legend bar, with the
+ * first category and the first row focused as on the first frame. */
+static void scene_settings(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_rail_item items[] = {
+      {"Display", MP_UI_ICON_MONITOR, NULL}, {"Sound", MP_UI_ICON_VOLUME, NULL}, {"Network", MP_UI_ICON_WIFI, NULL}};
+  static const mp_ui_choice rates[] = {{"60 Hz", 60}, {"120 Hz", 120}};
+  static unsigned category = 0;
+  static int brightness = 70, rate = 60;
+  static bool dim = true;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    MP_UI_ROW(ui, "main", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pt = MP_UI_SP_2) {
+      mp_ui_id page = mp_ui_id_of(ui, "page", 0);
+      mp_ui_rail(ui, "rail", &category, items, 3, page);
+      MP_UI_PAGE(ui, "page", mp_ui_id_of(ui, "rail", 0), .title = "Display", .icon = MP_UI_ICON_MONITOR) {
+        mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 0, 100, 5, NULL);
+        mp_ui_select_row(ui, "rate", "Refresh rate", &rate, rates, 2, NULL);
+        mp_ui_switch_row(ui, "dim", "Dim first", &dim, NULL);
+        mp_ui_nav_row(ui, "reset", "Reset", NULL, NULL);
+        mp_ui_value_row(ui, "safe", "Fallback", "On", &(mp_ui_row_props){.disabled = true});
+      }
+    }
+    mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(16)}); /* room for descenders below the legend */
+    mp_ui_close(ui);
+  }
+}
+
+/* A choice dialog over its scrim. */
+static void scene_dialog(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_choice rates[] = {{"60 Hz", 60}, {"90 Hz", 90}, {"120 Hz", 120}};
+  static int rate = 90;
+  static bool open = true;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    mp_ui_text(ui, "behind", "Behind the scrim", NULL);
+    mp_ui_choice_dialog(ui, "rate", &open, "Refresh rate", &rate, rates, 3);
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
-  int height;
-} scenes[] = {{"box", scene_box, 128},     {"row", scene_row, 128},   {"col", scene_col, 128},
-              {"stack", scene_stack, 128}, {"text", scene_text, 176}, {"image", scene_image, 128}};
+  int width, height;
+} scenes[] = {{"box", scene_box, 192, 128},        {"row", scene_row, 192, 128},
+              {"col", scene_col, 192, 128},        {"stack", scene_stack, 192, 128},
+              {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
+              {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {
@@ -159,6 +202,7 @@ int main(int argc, char **argv) {
   for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i)
     if (!strcmp(argv[1], scenes[i].name)) {
       declare = scenes[i].declare;
+      W = scenes[i].width;
       H = scenes[i].height;
     }
   if (!declare) {

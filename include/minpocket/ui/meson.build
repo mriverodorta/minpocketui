@@ -2,5 +2,6 @@
 version_h = configure_file(input: 'version.h.in', output: 'version.h',
   configuration: version_conf, format: 'cmake@',
   install: true, install_dir: get_option('includedir') / 'minpocket' / 'ui')
-install_headers('engine.h', 'export.h', 'features.h', 'render.h', 'run.h', 'style.h', 'tokens.h', 'ui.h',
+install_headers('components.h', 'engine.h', 'export.h', 'features.h', 'icons.h', 'input.h', 'motion.h', 'render.h',
+  'run.h', 'style.h', 'tokens.h', 'ui.h',
   subdir: 'minpocket' / 'ui')

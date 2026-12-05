@@ -86,6 +86,7 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.height);
   HASH_FIELD(h, cmd->image.stride);
   HASH_FIELD(h, cmd->image.generation);
+  HASH_FIELD(h, cmd->icon);
   cmd->hash = h;
 }
 
@@ -203,6 +204,25 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
     if (cmd->text)
       mp_ui__draw_text(canvas, b.x, b.y, cmd->text, cmd->scale, cmd->color);
     break;
+  case MP_UI__CMD_ICON: {
+    int iw = 0, ih = 0, s = cmd->scale > 0 ? cmd->scale : 1;
+    const uint32_t *rows = mp_ui__icon_mask(cmd->icon, &iw, &ih);
+    for (int row = 0; rows && row < ih; ++row) {
+      uint32_t bits = rows[row];
+      for (int x = 0; x < iw;) {
+        if (!(bits >> x & 1u)) {
+          ++x;
+          continue;
+        }
+        int run = x;
+        while (run < iw && (bits >> run & 1u))
+          ++run;
+        mp_ui__fill_rect(canvas, b.x + x * s, b.y + row * s, (run - x) * s, s, cmd->color);
+        x = run;
+      }
+    }
+    break;
+  }
   case MP_UI__CMD_IMAGE:
     mp_ui__blit_image(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
                       cmd->image.stride, cmd->fit);
@@ -276,57 +296,175 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
   return out ? written : region.count;
 }
 
+/* ---- Scrolling ---- */
+
+mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id) {
+  return mp_ui__state_get(ui, mp_ui__hash_bytes(id, "scroll", 6), sizeof(mp_ui__scroll), NULL);
+}
+
+static bool descends(const mp_ui *ui, int32_t node, int32_t ancestor) {
+  for (int32_t i = ui->nodes[node].parent; i >= 0; i = ui->nodes[i].parent)
+    if (i == ancestor)
+      return true;
+  return false;
+}
+
+/* After a layout: measures each scroll container's content and keeps the
+ * focused element inside its viewport. True when an offset or extent changed
+ * (lay out again). */
+static bool scroll_fixup(mp_ui *ui) {
+  bool changed = false;
+  int32_t focused = mp_ui__find_node(ui, ui->focus_id);
+  for (int32_t i = 0; i < ui->node_count; ++i) {
+    const mp_ui__node *n = &ui->nodes[i];
+    if (n->style.scroll != MP_UI_SCROLL_Y)
+      continue;
+    mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
+    mp_ui_rect box, child;
+    if (!st || mp_layout__element_box(ui->layout, n->id, &box) != 0)
+      continue;
+    int pad[4];
+    mp_ui__padding_px(ui, &n->style, pad);
+    int top = box.y + pad[2], bottom = box.y + box.h - pad[3];
+    int content = top;
+    for (int32_t c = n->first; c >= 0; c = ui->nodes[c].next)
+      if (mp_layout__element_box(ui->layout, ui->nodes[c].id, &child) == 0 && child.y + child.h + st->offset > content)
+        content = child.y + child.h + st->offset;
+    int max = content - bottom;
+    if (max < 0)
+      max = 0;
+    int offset = st->offset;
+    if (focused >= 0 && descends(ui, focused, i) &&
+        mp_layout__element_box(ui->layout, ui->focus_id, &child) == 0) {
+      if (child.y < top)
+        offset -= top - child.y;
+      else if (child.y + child.h > bottom)
+        offset += child.y + child.h - bottom;
+    }
+    if (offset > max)
+      offset = max;
+    if (offset < 0)
+      offset = 0;
+    if (offset != st->offset || max != st->max) {
+      st->offset = offset;
+      st->max = max;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /* ---- Frame step ---- */
 
-int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now_us) {
-  (void)now_us; /* used by the motion clock in a later release */
-  if (!ui)
-    return MP_UI_IDLE;
-  int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
-  mp_ui__damage *damage = &ui->history[ui->frame % MP_UI__HISTORY];
-  memset(damage, 0, sizeof(*damage));
-  bool declaring = ui->invalidated && declare;
-  if (declaring) {
-    uint64_t t0 = mp_ui__now_us();
+static void run_declare(mp_ui *ui, mp_ui_declare_fn declare, void *user) {
+  for (int pass = 0; pass < 3; ++pass) {
     ui->node_count = 0;
     ui->frame_text_used = 0;
+    ui->handler_count = 0;
     ui->open_depth = 0;
     ui->overflow_depth = 0;
     ui->error = 0;
     ui->last_id = 0;
+    ui->last_node = -1;
+    ui->declare_changed = false;
+    ui->animating_declare = false;
     ui->declaring = true;
     declare(ui, user);
     ui->declaring = false;
     if (ui->open_depth != 0 || ui->overflow_depth != 0)
       ui->error = EINVAL; /* unbalanced open/close; render what was declared */
     ui->declares++;
-    mp_ui__state_sweep(ui);
-    uint64_t t1 = mp_ui__now_us();
+    bool focus_moved = mp_ui__focus_fixup(ui);
+    ui->deliver_action = 0; /* an action is delivered on the first pass only */
+    /* Something changed while declaring (an action was taken, focus moved):
+     * declare again so every element sees the same state. */
+    if (!ui->declare_changed && !focus_moved)
+      break;
+  }
+  mp_ui__state_sweep(ui);
+  ui->invalidated = false;
+}
 
-    int next = 1 - ui->current;
+static void layout_and_diff(mp_ui *ui, mp_ui__damage *damage, uint64_t *layout_us, uint64_t *diff_us) {
+  int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
+  uint64_t t0 = mp_ui__now_us();
+  int next = 1 - ui->current;
+  for (int k = 0; k < 3; ++k) {
     mp_ui__list_reset(&ui->lists[next]);
+    ui->animating_paint = false;
     mp_layout__run(ui->layout, ui, &ui->lists[next]);
-    uint64_t t2 = mp_ui__now_us();
-    if (ui->force_full)
+    if (!scroll_fixup(ui))
+      break;
+  }
+  mp_ui__presence_exits(ui, &ui->lists[ui->current], &ui->lists[next]);
+  mp_ui__snapshot(ui);
+  uint64_t t1 = mp_ui__now_us();
+  if (ui->force_full) {
+    damage_full(damage, out_w, out_h);
+  } else {
+    mp_ui__damage d;
+    mp_ui__diff(&ui->lists[ui->current], &ui->lists[next], out_w, out_h, &d);
+    if (d.full)
       damage_full(damage, out_w, out_h);
-    else
-      mp_ui__diff(&ui->lists[ui->current], &ui->lists[next], out_w, out_h, damage);
-    uint64_t t3 = mp_ui__now_us();
-    ui->current = next;
-    ui->invalidated = false;
-    ui->force_full = false;
-    ui->stats.declare_us = (uint32_t)(t1 - t0);
-    ui->stats.layout_us = (uint32_t)(t2 - t1);
-    ui->stats.diff_us = (uint32_t)(t3 - t2);
+    for (int i = 0; i < d.count && !damage->full; ++i)
+      mp_ui__damage_add(damage, d.rects[i], out_w, out_h);
+  }
+  ui->current = next;
+  ui->force_full = false;
+  *layout_us += t1 - t0;
+  *diff_us += mp_ui__now_us() - t1;
+  ui->stats.commands = (uint32_t)ui->lists[next].count;
+}
+
+int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now_us) {
+  if (!ui)
+    return MP_UI_IDLE;
+  ui->now_us = now_us;
+  int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
+  int64_t next_due = MP_UI_IDLE;
+  mp_ui__repeat(ui, now_us, &next_due);
+  mp_ui__damage *damage = &ui->history[ui->frame % MP_UI__HISTORY];
+  memset(damage, 0, sizeof(*damage));
+  bool declared = false, laid_out = false;
+  uint64_t declare_us = 0, layout_us = 0, diff_us = 0;
+  /* One round per queued action: each is routed against the tree that the
+   * previous one produced. Without input, one round. */
+  for (int round = 0; round <= (int)sizeof(ui->queue); ++round) {
+    uint8_t action = 0;
+    if (ui->queue_len > 0) {
+      action = ui->queue[0];
+      memmove(ui->queue, ui->queue + 1, (size_t)--ui->queue_len);
+    } else if (round > 0) {
+      break;
+    }
+    if (action)
+      mp_ui__route(ui, action);
+    bool need_declare = declare && (ui->invalidated || ui->animating_declare || action);
+    if (need_declare) {
+      uint64_t t0 = mp_ui__now_us();
+      run_declare(ui, declare, user);
+      declare_us += mp_ui__now_us() - t0;
+      declared = true;
+    }
+    if ((need_declare || ui->animating_paint) && ui->declares > 0) {
+      layout_and_diff(ui, damage, &layout_us, &diff_us);
+      laid_out = true;
+    }
+  }
+  if (declared) {
+    ui->stats.declare_us = (uint32_t)declare_us;
     ui->stats.declares = ui->declares;
     ui->stats.elements = (uint32_t)ui->node_count;
-    ui->stats.commands = (uint32_t)ui->lists[next].count;
-  } else {
-    ui->stats.idle_steps++;
   }
+  if (laid_out) {
+    ui->stats.layout_us = (uint32_t)layout_us;
+    ui->stats.diff_us = (uint32_t)diff_us;
+  }
+  if (!declared && !laid_out)
+    ui->stats.idle_steps++;
   /* The HUD repaints its corner only when it has new numbers to show (a step
    * that declared) or was just shown or hidden; idle steps stay without damage. */
-  if ((ui->hud && declaring) || ui->hud_dirty)
+  if ((ui->hud && declared) || ui->hud_dirty)
     mp_ui__damage_add(damage, mp_ui__hud_rect(ui), out_w, out_h);
   ui->hud_dirty = false;
   uint64_t px = 0;
@@ -339,5 +477,10 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   ui->stats.damage_px = (uint32_t)px;
   ui->frame++;
   ui->stats.frames = ui->frame;
-  return MP_UI_IDLE;
+  if (ui->animating_paint || ui->animating_declare) {
+    const int64_t frame_us = 33333; /* 30 fps while something moves */
+    if (frame_us < next_due)
+      next_due = frame_us;
+  }
+  return next_due;
 }

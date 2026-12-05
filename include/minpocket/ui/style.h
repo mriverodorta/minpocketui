@@ -16,6 +16,7 @@ typedef enum mp_ui_len_kind {
   MP_UI_LEN_GROW,  /* take the free space (value: weight; 2.0.0-pre.2 treats all weights as equal) */
   MP_UI_LEN_FIXED, /* token: an mp_ui_size */
   MP_UI_LEN_PCT,   /* value: percent of the parent's content box, 1..100 */
+  MP_UI_LEN_PX,    /* 2.0.0-pre.3, value: logical pixels. For measured or animated sizes; prefer tokens */
 } mp_ui_len_kind;
 
 typedef struct mp_ui_len {
@@ -28,12 +29,25 @@ typedef struct mp_ui_len {
 #define MP_UI_GROW(weight) ((mp_ui_len){MP_UI_LEN_GROW, 0, (uint16_t)(weight)})
 #define MP_UI_FIXED(size_token) ((mp_ui_len){MP_UI_LEN_FIXED, (uint8_t)(size_token), 0})
 #define MP_UI_PCT(percent) ((mp_ui_len){MP_UI_LEN_PCT, 0, (uint16_t)(percent)})
+#define MP_UI_PX(pixels) ((mp_ui_len){MP_UI_LEN_PX, 0, (uint16_t)(pixels)})
 
 typedef enum mp_ui_dir { MP_UI_DIR_COL = 0, MP_UI_DIR_ROW } mp_ui_dir;
 /* Cross-axis alignment of children, and main-axis justification. */
 typedef enum mp_ui_align { MP_UI_ALIGN_START = 0, MP_UI_ALIGN_CENTER, MP_UI_ALIGN_END } mp_ui_align;
 typedef enum mp_ui_overflow { MP_UI_OVERFLOW_CLIP = 0, MP_UI_OVERFLOW_ELLIPSIS } mp_ui_overflow;
 typedef enum mp_ui_text_align { MP_UI_TEXT_START = 0, MP_UI_TEXT_CENTER, MP_UI_TEXT_END } mp_ui_text_align;
+
+/* 2.0.0-pre.3: focus flags (style.focus). */
+enum {
+  MP_UI_FOCUSABLE = 1u << 0,  /* the element can hold focus */
+  MP_UI_FOCUS_GROUP = 1u << 1, /* remembers its last focused descendant; moving or focusing into the group lands there */
+};
+/* 2.0.0-pre.3: style.scroll. */
+typedef enum mp_ui_scroll { MP_UI_SCROLL_NONE = 0, MP_UI_SCROLL_Y } mp_ui_scroll;
+/* 2.0.0-pre.3: style.presence. */
+typedef enum mp_ui_presence { MP_UI_PRESENCE_NONE = 0, MP_UI_PRESENCE_FADE } mp_ui_presence;
+/* 2.0.0-pre.3: style.layer. */
+typedef enum mp_ui_layer { MP_UI_LAYER_FLOW = 0, MP_UI_LAYER_MODAL } mp_ui_layer;
 
 /* Style props, all tokens. Zero means unset. Fields are only appended. */
 typedef struct mp_ui_style {
@@ -58,6 +72,12 @@ typedef struct mp_ui_style {
   uint8_t lines;      /* 0 = wrap freely, 1 = single line, n = at most n lines */
   uint8_t overflow;   /* mp_ui_overflow, for single-line text */
   uint8_t text_align; /* mp_ui_text_align */
+  /* ---- 2.0.0-pre.3 ---- */
+  uint8_t focus;      /* MP_UI_FOCUSABLE | MP_UI_FOCUS_GROUP */
+  uint8_t scroll;     /* mp_ui_scroll: clips its children, scrolls to keep focus visible, draws a scrollbar */
+  uint8_t transition; /* mp_ui_spring: colours of this element ease to new values instead of jumping */
+  uint8_t presence;   /* mp_ui_presence: the element and its children fade in, and fade out after it is gone */
+  uint8_t layer;      /* mp_ui_layer: MODAL lifts the element above the page, fills the output and holds focus */
 } mp_ui_style;
 
 /* State flags for recipes. */

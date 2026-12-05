@@ -5,16 +5,17 @@ shadcn/Radix-style layered components (headless behaviours plus styled parts), f
 [Clay](https://github.com/nicbarker/clay) solver, gamepad focus and actions, springs and FLIP animation, and a retained
 engine that repaints only what changed.
 
-**Status: 2.0.0-pre.2, foundations.** Tokens and recipes, the retained engine (IDs, state store, layout, render list,
-damage), the primitives Box, Row, Col, Stack, Text, Image and Spacer, and headless rendering with golden tests.
-Components, focus, input and motion land in the following pre-releases. Breaking changes are allowed until 2.0.0.
+**Status: 2.0.0-pre.3, a settings screen.** Tokens and recipes, the retained engine (IDs, state store, layout, render
+list, damage), the primitives, gamepad input and focus, scrolling, springs and presence, modal layers, icons and the
+settings components (page, rail, rows, dialogs, legend bar), with headless golden tests. Overlays, composition
+layers and the remaining components land in the following pre-releases. Breaking changes are allowed until 2.0.0.
 See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and roadmap.
 
 ## What you get
 
 | | |
 |---|---|
-| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.2, exports versioned with a symbol map |
+| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.3, exports versioned with a symbol map |
 | Headers | `#include <minpocket/ui/ui.h>`; every public name starts with `mp_ui_` / `MP_UI_` |
 | pkg-config | `minpocket-ui` |
 | Default theme | `themes/default/tokens.json`: colour roles, spacing, radius, type, motion, sizes, breakpoints |
@@ -115,8 +116,10 @@ Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `t
 `meson test` runs:
 
 - unit tests for the API, the text renderer, tokens and recipes, the engine (layout boxes, damage, buffer age,
-  errors) and the ID/state store;
-- headless golden images of the primitives (box, row, col, stack, text, image), the perf HUD and a synthetic fixture
+  errors), the ID/state store, input and focus (routing, repeat, layers, scrolling), motion, icons and the settings
+  components driven by actions;
+- headless golden images of the primitives (box, row, col, stack, text, image), a settings page, a choice dialog,
+  the perf HUD and a synthetic fixture
   (`tests/golden/`, pinned in `SHA256SUMS`; regenerate with `MP_UI_UPDATE_GOLDEN=1`);
 - the ABI check: exported symbols must match `src/libminpocket-ui.map`, carry its version node, use the `mp_ui_`
   prefix, and include nothing from Clay; public headers never mention Clay;
@@ -144,11 +147,15 @@ The pre-commit hook scans the staged files, the pre-push hook every commit being
 include/minpocket/ui/   public headers
 src/                    library sources (engine, render, Clay layout glue, canvas, backends) and the symbol map
 vendor/clay/            Clay 0.14, zlib, private solver (modified, see its README)
+vendor/pixelarticons/   16 Pixelarticons SVGs, MIT
+icons/                  original button glyphs
 fonts/monogram/         Monogram font, CC0
 themes/default/         default design tokens
 examples/hello/         desktop / headless example
+examples/settings/      settings screen built from the components
+examples/bench/         timing of the engine
 tests/                  unit, golden, audit tests
-tools/                  token generator, ABI check, audit and git hooks
+tools/                  token and icon generators, ABI check, audit and git hooks
 cross/                  Meson cross files
 docs/                   design document and API proposals
 ```

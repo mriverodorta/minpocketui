@@ -13,6 +13,7 @@ _Static_assert(MP_UI_R_COUNT_ - 1 == MP_UI__RADIUS_COUNT, "radius steps out of s
 _Static_assert(MP_UI_B_COUNT_ - 1 == MP_UI__BORDER_COUNT, "border steps out of sync with tokens.json");
 _Static_assert(MP_UI_SZ_COUNT_ - 1 == MP_UI__SIZE_COUNT, "sizes out of sync with tokens.json");
 _Static_assert(MP_UI_DUR_COUNT_ - 1 == MP_UI__DURATION_COUNT, "durations out of sync with tokens.json");
+_Static_assert(MP_UI_SPRING_COUNT_ - 1 == MP_UI__SPRING_COUNT, "springs out of sync with tokens.json");
 
 static mp_ui_theme default_theme;
 static int default_ready;
@@ -29,6 +30,8 @@ const mp_ui_theme *mp_ui_theme_default(void) {
     memcpy(t.border, mp_ui__default_border, sizeof(t.border));
     memcpy(t.duration_ms, mp_ui__default_duration_ms, sizeof(t.duration_ms));
     memcpy(t.size, mp_ui__default_size, sizeof(t.size));
+    memcpy(t.spring_ms, mp_ui__default_spring_duration_ms, sizeof(t.spring_ms));
+    memcpy(t.spring_bounce, mp_ui__default_spring_bounce_permille, sizeof(t.spring_bounce));
     t.is_default = true;
     default_theme = t;
     default_ready = 1;
@@ -65,6 +68,16 @@ int mp_ui_theme_type_scale(const mp_ui_theme *theme, mp_ui_type type) {
 }
 int mp_ui_theme_duration_ms(const mp_ui_theme *theme, mp_ui_duration duration) {
   return theme ? LOOKUP(theme->duration_ms, MP_UI__DURATION_COUNT, duration) : 0;
+}
+
+int mp_ui_theme_spring(const mp_ui_theme *theme, mp_ui_spring spring, int *duration_ms, int *bounce_permille) {
+  if (!theme || (int)spring < 1 || (int)spring > (int)MP_UI__SPRING_COUNT)
+    return -1;
+  if (duration_ms)
+    *duration_ms = theme->spring_ms[spring - 1];
+  if (bounce_permille)
+    *bounce_permille = theme->spring_bounce[spring - 1];
+  return 0;
 }
 
 int mp_ui__space_px(const mp_ui *ui, uint8_t token) {

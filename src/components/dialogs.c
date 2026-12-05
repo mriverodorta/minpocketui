@@ -1,0 +1,162 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* Dialogs: modal layers over a scrim that fade in and out and hold focus. */
+#include "components-internal.h"
+
+#include <string.h>
+
+void mp_ui__layer_open(mp_ui *ui, const char *key) {
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_COL, .layer = MP_UI_LAYER_MODAL, .bg = MP_UI_C_SCRIM, .presence = MP_UI_PRESENCE_FADE,
+                .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+}
+
+/* True the first time a dialog is declared after it was closed. */
+static bool first_frame(mp_ui *ui, mp_ui_id id) {
+  bool created = false;
+  mp_ui__state_get(ui, mp_ui__hash_bytes(id, "opened", 6), 1, &created);
+  return created;
+}
+
+void mp_ui_info_dialog(mp_ui *ui, const char *key, bool *open, const char *title, const char *text) {
+  if (!ui || !open || !*open)
+    return;
+  title = title ? title : "";
+  text = text ? text : "";
+  size_t length = strlen(text);
+  int lines = length > 90 ? 3 : length > 45 ? 2 : 1;
+  int pad = 2 * (mp_ui_theme_space(ui->theme, MP_UI_SP_6) + mp_ui__border_px(ui, MP_UI_B_2) / ui->scale) /* logical */;
+  int width = mp_ui__text_px(ui, text, MP_UI_T_SM) / lines + pad;
+  int title_width = mp_ui__text_px(ui, title, MP_UI_T_MD) + pad;
+  if (title_width > width)
+    width = title_width;
+  int lo = mp_ui_theme_size(ui->theme, MP_UI_SZ_DIALOG_MIN), hi = mp_ui_theme_size(ui->theme, MP_UI_SZ_DIALOG_MAX);
+  width = width < lo ? lo : width > hi ? hi : width;
+  mp_ui__layer_open(ui, key);
+  MP_UI_COL(ui, "panel", .w = MP_UI_PX(width), .px = MP_UI_SP_6, .pt = MP_UI_SP_3, .pb = MP_UI_SP_5,
+            .gap = MP_UI_SP_2, .bg = MP_UI_C_SURFACE, .border = MP_UI_B_2, .border_color = MP_UI_C_BORDER,
+            .focus = MP_UI_FOCUSABLE) {
+    mp_ui_handles(ui, MP_UI_ACT_BACK, "Close");
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, NULL);
+    mp_ui_handles(ui, MP_UI_ACT_INFO, NULL);
+    if (mp_ui_took(ui, MP_UI_ACT_BACK) || mp_ui_took(ui, MP_UI_ACT_ACCEPT) || mp_ui_took(ui, MP_UI_ACT_INFO))
+      *open = false;
+    mp_ui_text(ui, "title", title, ST(.type = MP_UI_T_MD, .lines = 2, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    mp_ui_text(ui, "text", text, ST(.fg = MP_UI_C_FG_SUBTLE, .lines = 5));
+    MP_UI_ROW(ui, "close", .w = MP_UI_GROW(1), .h = MP_UI_PX(40), .pt = MP_UI_SP_5, .gap = MP_UI_SP_2_5,
+              .justify = MP_UI_ALIGN_END, .align = MP_UI_ALIGN_CENTER) {
+      mp_ui_icon(ui, "glyph", mp_ui_action_glyph(ui, MP_UI_ACT_BACK), NULL);
+      mp_ui_text(ui, "label", "Close", NULL);
+    }
+  }
+  mp_ui_close(ui);
+}
+
+bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                         const mp_ui_choice *choices, unsigned count) {
+  if (!ui || !open || !*open || !value || !choices || !count)
+    return false;
+  bool chosen = false;
+  mp_ui__layer_open(ui, key);
+  bool first = first_frame(ui, mp_ui_last_id(ui));
+  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .px = MP_UI_SP_4, .pt = MP_UI_SP_3, .pb = MP_UI_SP_8,
+            .gap = MP_UI_SP_1_5, .bg = MP_UI_C_SURFACE) {
+    mp_ui_handles(ui, MP_UI_ACT_BACK, NULL);
+    if (mp_ui_took(ui, MP_UI_ACT_BACK))
+      *open = false;
+    MP_UI_ROW(ui, "title", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_MD), .pl = MP_UI_SP_2,
+              .align = MP_UI_ALIGN_CENTER) {
+      mp_ui_text(ui, "text", title ? title : "",
+                 ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    }
+    for (unsigned i = 0; i < count; ++i) {
+      mp_ui_id id = mp_ui_id_of(ui, "choice", i);
+      bool lit = mp_ui_has_focus(ui, id, false);
+      mp_ui_open(ui, "choice", i,
+                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM), .pl = MP_UI_SP_2,
+                    .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE,
+                    .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE, .fg = lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG,
+                    .transition = MP_UI__FOCUS_SPRING));
+      mp_ui_handles(ui, MP_UI_ACT_ACCEPT, NULL);
+      if (mp_ui_took(ui, MP_UI_ACT_ACCEPT)) {
+        chosen = *value != choices[i].value;
+        *value = choices[i].value;
+        *open = false;
+      }
+      if (first && choices[i].value == *value)
+        mp_ui_focus(ui, id);
+      mp_ui_text(ui, "label", choices[i].label ? choices[i].label : "", ST(.lines = 1));
+      mp_ui_close(ui);
+    }
+  }
+  mp_ui_close(ui);
+  return chosen;
+}
+
+static void toggle_focus(mp_ui *ui, mp_ui_id a, mp_ui_id b) { mp_ui_focus(ui, mp_ui_has_focus(ui, a, false) ? b : a); }
+
+int mp_ui__edit_dialog(mp_ui *ui, const char *key, const char *title, const char *body, bool body_large,
+                       const char *accept, void (*adjust)(void *user, int direction), void *user) {
+  int result = 0;
+  mp_ui__layer_open(ui, key);
+  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .h = MP_UI_PX(280), .px = MP_UI_SP_4, .pt = MP_UI_SP_3,
+            .pb = MP_UI_SP_5, .bg = MP_UI_C_SURFACE) {
+    mp_ui_id cancel = mp_ui_id_of(ui, "buttons", 0);
+    cancel = mp_ui__make_id(cancel, "button", 0);
+    mp_ui_id ok = mp_ui__make_id(mp_ui_id_of(ui, "buttons", 0), "button", 1);
+    mp_ui_handles(ui, MP_UI_ACT_BACK, NULL);
+    mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
+    mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+    if (mp_ui_took(ui, MP_UI_ACT_BACK))
+      result = -1;
+    if (mp_ui_took(ui, MP_UI_ACT_UP) || mp_ui_took(ui, MP_UI_ACT_DOWN))
+      toggle_focus(ui, cancel, ok);
+    if (adjust) {
+      mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
+      mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
+      if (mp_ui_took(ui, MP_UI_ACT_LEFT))
+        adjust(user, -1);
+      if (mp_ui_took(ui, MP_UI_ACT_RIGHT))
+        adjust(user, 1);
+    }
+    MP_UI_ROW(ui, "title", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_MD), .pl = MP_UI_SP_2,
+              .align = MP_UI_ALIGN_CENTER) {
+      mp_ui_text(ui, "text", title ? title : "",
+                 ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    }
+    MP_UI_ROW(ui, "body", .w = MP_UI_GROW(1), .px = MP_UI_SP_2, .pt = body_large ? MP_UI_SP_6 : MP_UI_SP_4,
+              .fg = MP_UI_C_FG_MUTED) {
+      mp_ui_text(ui, "text", body ? body : "",
+                 ST(.type = body_large ? MP_UI_T_MD : MP_UI_T_SM, .lines = 3, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    }
+    mp_ui_spacer(ui, "space");
+    MP_UI_ROW(ui, "buttons", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM), .gap = MP_UI_SP_4) {
+      const char *labels[2] = {"Cancel", accept && *accept ? accept : "Apply"};
+      for (unsigned i = 0; i < 2; ++i) {
+        bool lit = mp_ui_has_focus(ui, mp_ui_id_of(ui, "button", i), false);
+        mp_ui_open(ui, "button", i,
+                   ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_CENTER,
+                      .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE,
+                      .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE, .fg = lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG,
+                      .transition = MP_UI__FOCUS_SPRING));
+        mp_ui_handles(ui, MP_UI_ACT_ACCEPT, NULL);
+        if (mp_ui_took(ui, MP_UI_ACT_ACCEPT))
+          result = i ? 1 : -1;
+        mp_ui_text(ui, "label", labels[i], ST(.lines = 1));
+        mp_ui_close(ui);
+      }
+    }
+  }
+  mp_ui_close(ui);
+  return result;
+}
+
+bool mp_ui_confirm_dialog(mp_ui *ui, const char *key, bool *open, const char *title, const char *text,
+                          const char *accept) {
+  if (!ui || !open || !*open)
+    return false;
+  int result = mp_ui__edit_dialog(ui, key, title, text, false, accept, NULL, NULL);
+  if (result != 0)
+    *open = false;
+  return result > 0;
+}

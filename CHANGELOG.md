@@ -3,6 +3,39 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.3 (unreleased)
+
+A settings screen (roadmap phase 2), as approved in [proposal 0002](docs/proposals/0002-phase2-settings-slice.md).
+Clay stays the layout solver after the device comparison with Yoga (see the proposal).
+
+- Input and focus (`<minpocket/ui/input.h>`, `MP_UI_FEATURE_INPUT`): logical actions, `mp_ui_input()` with engine-owned
+  hold-to-repeat (400/80 ms by default), the controls policy (`mp_ui_set_controls()`, A/B swap), evdev mapping and
+  button glyphs; `mp_ui_handles()`/`mp_ui_took()` route an action from the focused element up its ancestors;
+  unhandled directions move focus by position; focus groups remember their last element; `mp_ui_focus()`,
+  `mp_ui_has_focus()`, `mp_ui_focused()`.
+- Scrolling: `.scroll = MP_UI_SCROLL_Y` keeps the focused element visible and draws a 2 px scrollbar.
+- Motion (`<minpocket/ui/motion.h>`, `MP_UI_FEATURE_MOTION`): springs from the theme's motion tokens, colour
+  transitions (`.transition`), fade presence (`.presence`, also on exit) and `mp_ui_animate()`; `mp_ui_step()`
+  returns at most 33 ms while something moves, `MP_UI_IDLE` otherwise; `mp_ui_set_reduced_motion()`.
+- Modal layers (`.layer = MP_UI_LAYER_MODAL`, `MP_UI_FEATURE_LAYERS`): drawn above the page, trap focus, stop action
+  bubbling and give focus back to the element that opened them.
+- Icons (`<minpocket/ui/icons.h>`, `MP_UI_FEATURE_ICONS`): 16 Pixelarticons (MIT) and original A/B/X/Y/L/R/Start/
+  Select glyphs as 1-bit masks, coloured by `fg`; `mp_ui_icon()`, `mp_ui_icon_size()`.
+- Settings components (`<minpocket/ui/components.h>`, `MP_UI_FEATURE_SETTINGS_COMPONENTS`; see
+  [docs/COMPONENTS.md](docs/COMPONENTS.md)): Page with header and scrolling rows, Rail, slider/select/switch/
+  navigation/value rows, info/confirm/choice dialogs and the legend bar derived from the focused path (compact or
+  slotted).
+- New length `MP_UI_PX(n)` for measured or animated sizes; `mp_ui_id_child()` names an element before it is
+  declared.
+- Tokens: colour roles `scrim` and `track`, focus text in `abyss` (the darkest tone of the current theme), sizes for
+  settings rows, rail items, tracks, switches, dialogs, glyphs and legend slots.
+- Layout: single-line ellipsis text may shrink below its text width, and vertical scrolling no longer stops rows
+  from fitting the width.
+- `mp-ui-settings` example (`examples/settings/`): a settings screen with synthetic data, in a desktop window or
+  headless with a list of actions.
+- Tests: input, focus, repeat, layers, scrolling, motion, icons, components driven by actions, goldens of a
+  settings page and a choice dialog, icon generator check, example smoke tests. 59 exported symbols.
+
 ## 2.0.0-pre.2 (unreleased)
 
 Foundations (roadmap phase 1), as approved in [proposal 0001](docs/proposals/0001-pre2-foundations-api.md).

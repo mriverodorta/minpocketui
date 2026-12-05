@@ -369,7 +369,9 @@ version (a floor, never a pin).
 2. **Vertical slice: a settings screen.** Page, PageHeader, Rail, List, ListItem, Switch, Slider, Select, Dialog,
    derived LegendBar, focus scopes, motion (snappy focus, presence on Dialog). *The timed device comparison of Clay
    and Yoga ran first (2026-12-05): Yoga v3.2.2 was 19-27x slower per full layout and 5x larger, so Clay stays behind
-   the solver interface (proposal 0002). Owner decision: revisit Yoga when it ships CSS Grid in a tagged release.*
+   the solver interface (proposal 0002). Owner decision: revisit Yoga when it ships CSS Grid in a tagged release. The components, input, focus, motion,
+layers and icons are in 2.0.0-pre.3 with the `mp-ui-settings` example; the MP1 run (pixel comparison and power A/B)
+is pending.*
 3. **Layers and composition:** layer cache, 2D-blitter blit/rotate path, overlay plane for system HUD and toasts.
 4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard.
 5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker.

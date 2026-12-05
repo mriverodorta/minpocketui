@@ -10,7 +10,7 @@ To approve a rendering change:
 
 ```sh
 MP_UI_UPDATE_GOLDEN=1 meson test -C build golden-synthetic
-(cd tests/golden && shasum -a 256 synthetic-fixture.ppm > SHA256SUMS)   # or sha256sum
+(cd tests/golden && shasum -a 256 *.ppm > SHA256SUMS)   # or sha256sum; lists every golden
 ```
 
 Then look at the new image before committing it.

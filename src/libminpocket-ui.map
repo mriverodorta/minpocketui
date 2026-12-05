@@ -5,27 +5,52 @@
  * previous one, for example MINPOCKET_UI_2.1 { ... } MINPOCKET_UI_2.0; */
 MINPOCKET_UI_2.0 {
   global:
+    mp_ui_action_from_evdev;
+    mp_ui_action_glyph;
+    mp_ui_animate;
+    mp_ui_choice_dialog;
     mp_ui_close;
+    mp_ui_confirm_dialog;
     mp_ui_create;
     mp_ui_destroy;
     mp_ui_element_box;
+    mp_ui_focus;
+    mp_ui_focused;
+    mp_ui_handles;
     mp_ui_has;
+    mp_ui_has_focus;
+    mp_ui_icon;
+    mp_ui_icon_size;
+    mp_ui_id_child;
     mp_ui_id_of;
     mp_ui_image_element;
+    mp_ui_info_dialog;
+    mp_ui_input;
     mp_ui_invalidate;
+    mp_ui_is_focused;
     mp_ui_last_error;
     mp_ui_last_id;
+    mp_ui_legend_bar;
+    mp_ui_nav_row;
     mp_ui_open;
     mp_ui_open_stack;
     mp_ui_output_size;
+    mp_ui_page_begin;
+    mp_ui_page_end;
+    mp_ui_rail;
     mp_ui_recipe_resolve;
     mp_ui_render;
     mp_ui_resize;
+    mp_ui_select_row;
+    mp_ui_set_controls;
     mp_ui_set_perf_hud;
+    mp_ui_set_reduced_motion;
+    mp_ui_slider_row;
     mp_ui_spacer;
     mp_ui_stats_get;
     mp_ui_step;
     mp_ui_style_merge;
+    mp_ui_switch_row;
     mp_ui_text;
     mp_ui_theme_color;
     mp_ui_theme_default;
@@ -34,7 +59,10 @@ MINPOCKET_UI_2.0 {
     mp_ui_theme_load;
     mp_ui_theme_size;
     mp_ui_theme_space;
+    mp_ui_theme_spring;
     mp_ui_theme_type_scale;
+    mp_ui_took;
+    mp_ui_value_row;
     mp_ui_version;
   local:
     *;

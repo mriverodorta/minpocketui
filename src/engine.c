@@ -65,8 +65,15 @@ mp_ui *mp_ui_create(const mp_ui_config *config) {
     ui->lists[i].text = malloc(text_bytes);
   }
   ui->layout = mp_layout__create(ui, max_elements);
+  ui->handler_capacity = max_elements;
+  ui->handlers = calloc((size_t)max_elements, sizeof(*ui->handlers));
+  ui->prev = calloc((size_t)max_elements, sizeof(*ui->prev));
+  ui->prev_handlers = calloc((size_t)max_elements, sizeof(*ui->prev_handlers));
+  ui->prev_text_capacity = 16 * 1024;
+  ui->prev_text = malloc(ui->prev_text_capacity);
+  ui->last_node = -1;
   if (!ui->nodes || !ui->frame_text || !ui->lists[0].cmds || !ui->lists[1].cmds || !ui->lists[0].text ||
-      !ui->lists[1].text || !ui->layout) {
+      !ui->lists[1].text || !ui->layout || !ui->handlers || !ui->prev || !ui->prev_handlers || !ui->prev_text) {
     mp_ui_destroy(ui);
     return NULL;
   }
@@ -86,6 +93,10 @@ void mp_ui_destroy(mp_ui *ui) {
   }
   free(ui->frame_text);
   free(ui->nodes);
+  free(ui->handlers);
+  free(ui->prev);
+  free(ui->prev_handlers);
+  free(ui->prev_text);
   free(ui);
 }
 
@@ -123,6 +134,10 @@ static mp_ui_id current_parent_id(const mp_ui *ui) {
 
 mp_ui_id mp_ui_id_of(const mp_ui *ui, const char *key, unsigned index) {
   return ui ? mp_ui__make_id(current_parent_id(ui), key, index) : 0;
+}
+
+mp_ui_id mp_ui_id_child(mp_ui_id parent, const char *key, unsigned index) {
+  return mp_ui__make_id(parent, key, index);
 }
 
 mp_ui_id mp_ui_last_id(const mp_ui *ui) { return ui ? ui->last_id : 0; }
@@ -176,6 +191,7 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
     pm->last = index_new;
   }
   ui->last_id = id;
+  ui->last_node = index_new;
   return n;
 }
 
@@ -251,6 +267,23 @@ void mp_ui_spacer(mp_ui *ui, const char *key) {
     n->style.w = n->style.h = MP_UI_GROW(1); /* the layout keeps only the main axis */
 }
 
+void mp_ui_icon(mp_ui *ui, const char *key, uint16_t icon, const mp_ui_style *style) {
+  mp_ui__node *n = add_node(ui, MP_UI__NODE_ICON, key, 0, style);
+  if (n)
+    n->icon = mp_ui__icon_mask(icon, NULL, NULL) ? icon : 0;
+}
+
+int mp_ui_icon_size(uint16_t icon, int *width, int *height) {
+  int w = 0, h = 0;
+  if (!mp_ui__icon_mask(icon, &w, &h))
+    return -1;
+  if (width)
+    *width = w;
+  if (height)
+    *height = h;
+  return 0;
+}
+
 int mp_ui_element_box(const mp_ui *ui, mp_ui_id id, mp_ui_rect *out) {
   if (!ui || !out || !id)
     return -1;
@@ -284,6 +317,19 @@ void *mp_ui__state_get(mp_ui *ui, mp_ui_id id, size_t bytes, bool *created) {
   if (created)
     *created = true;
   return free_slot->data;
+}
+
+void mp_ui__state_drop(mp_ui *ui, mp_ui_id id) {
+  if (!id)
+    return;
+  uint32_t start = id % MP_UI__STATE_SLOTS;
+  for (uint32_t i = 0; i < MP_UI__STATE_SLOTS; ++i) {
+    mp_ui__state_slot *s = &ui->state[(start + i) % MP_UI__STATE_SLOTS];
+    if (s->id == id) {
+      memset(s, 0, sizeof(*s));
+      return;
+    }
+  }
 }
 
 void mp_ui__state_sweep(mp_ui *ui) {

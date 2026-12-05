@@ -35,6 +35,8 @@ typedef enum mp_ui_color {
   MP_UI_C_DANGER,
   MP_UI_C_WARNING,
   MP_UI_C_SUCCESS,
+  MP_UI_C_SCRIM, /* 2.0.0-pre.3: translucent; dims what a modal layer covers */
+  MP_UI_C_TRACK, /* 2.0.0-pre.3: unfilled part of a slider */
   MP_UI_C_COUNT_ /* not a colour; may grow */
 } mp_ui_color;
 
@@ -100,6 +102,17 @@ typedef enum mp_ui_size {
   MP_UI_SZ_PAGE_TOP,
   MP_UI_SZ_INSET,
   MP_UI_SZ_LEGEND,
+  /* 2.0.0-pre.3: component sizes */
+  MP_UI_SZ_ROW_SETTING, /* settings row height */
+  MP_UI_SZ_RAIL_ITEM,   /* rail item height */
+  MP_UI_SZ_TRACK,       /* slider track length */
+  MP_UI_SZ_SWITCH_W,
+  MP_UI_SZ_SWITCH_H,
+  MP_UI_SZ_DIALOG,     /* standard dialog width */
+  MP_UI_SZ_DIALOG_MIN, /* text dialog width range */
+  MP_UI_SZ_DIALOG_MAX,
+  MP_UI_SZ_GLYPH, /* button glyph cell */
+  MP_UI_SZ_LEGEND_SLOTS, /* width shared by slotted legend items */
   MP_UI_SZ_COUNT_
 } mp_ui_size;
 
@@ -142,6 +155,9 @@ MP_UI_API int mp_ui_theme_space(const mp_ui_theme *theme, mp_ui_space step);
 MP_UI_API int mp_ui_theme_size(const mp_ui_theme *theme, mp_ui_size size);
 MP_UI_API int mp_ui_theme_type_scale(const mp_ui_theme *theme, mp_ui_type type); /* font pixel multiplier */
 MP_UI_API int mp_ui_theme_duration_ms(const mp_ui_theme *theme, mp_ui_duration duration);
+/* 2.0.0-pre.3: a spring's duration in ms and bounce in permille (0 = no overshoot). Returns 0, or -1 for an
+ * unknown spring. */
+MP_UI_API int mp_ui_theme_spring(const mp_ui_theme *theme, mp_ui_spring spring, int *duration_ms, int *bounce_permille);
 
 MP_UI_END_DECLS
 

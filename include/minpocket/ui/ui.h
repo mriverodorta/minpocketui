@@ -6,7 +6,11 @@
 /* Umbrella header for MinPocket UI 2. Include <minpocket/ui/ui.h> and link
  * with `pkg-config --libs minpocket-ui`. */
 #include <minpocket/ui/engine.h>
+#include <minpocket/ui/components.h>
 #include <minpocket/ui/features.h>
+#include <minpocket/ui/icons.h>
+#include <minpocket/ui/input.h>
+#include <minpocket/ui/motion.h>
 #include <minpocket/ui/render.h>
 #include <minpocket/ui/run.h>
 #include <minpocket/ui/style.h>

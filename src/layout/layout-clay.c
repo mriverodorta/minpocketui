@@ -15,6 +15,11 @@ struct mp_layout {
   mp_ui *ui;
   Clay_Context *ctx;
   void *memory;
+  /* per node, filled before each run: presence group, opacity, inherited spring */
+  uint32_t *group;
+  uint8_t *alpha;
+  uint8_t *spring;
+  int capacity;
 };
 
 enum { GLYPH_ADVANCE = 6, GLYPH_HEIGHT = 12 }; /* Monogram cell */
@@ -57,6 +62,17 @@ mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
   if (!layout)
     return NULL;
   layout->ui = ui;
+  layout->capacity = max_elements;
+  layout->group = calloc((size_t)max_elements, sizeof(*layout->group));
+  layout->alpha = calloc((size_t)max_elements, sizeof(*layout->alpha));
+  layout->spring = calloc((size_t)max_elements, sizeof(*layout->spring));
+  if (!layout->group || !layout->alpha || !layout->spring) {
+    free(layout->group);
+    free(layout->alpha);
+    free(layout->spring);
+    free(layout);
+    return NULL;
+  }
   Clay_Context *previous = Clay_GetCurrentContext();
   Clay_SetCurrentContext(NULL);
   /* Text nodes become a wrapper plus a text element; keep headroom. */
@@ -65,6 +81,9 @@ mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
   layout->memory = malloc(bytes);
   if (!layout->memory) {
     Clay_SetCurrentContext(previous);
+    free(layout->group);
+    free(layout->alpha);
+    free(layout->spring);
     free(layout);
     return NULL;
   }
@@ -78,6 +97,9 @@ mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
   Clay_SetCurrentContext(previous);
   if (!layout->ctx) {
     free(layout->memory);
+    free(layout->group);
+    free(layout->alpha);
+    free(layout->spring);
     free(layout);
     return NULL;
   }
@@ -90,6 +112,9 @@ void mp_layout__destroy(mp_layout *layout) {
   if (Clay_GetCurrentContext() == layout->ctx)
     Clay_SetCurrentContext(NULL);
   free(layout->memory);
+  free(layout->group);
+  free(layout->alpha);
+  free(layout->spring);
   free(layout);
 }
 
@@ -113,6 +138,10 @@ static Clay_SizingAxis sizing_axis(const mp_ui *ui, mp_ui_len len, uint8_t min_t
     float px = (float)mp_ui__size_px(ui, len.token);
     return (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
   }
+  case MP_UI_LEN_PX: {
+    float px = (float)(len.value * ui->scale);
+    return (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+  }
   case MP_UI_LEN_PCT:
     return (Clay_SizingAxis){.size = {.percent = (float)(len.value > 100 ? 100 : len.value) / 100.0f},
                              .type = CLAY__SIZING_TYPE_PERCENT};
@@ -121,7 +150,7 @@ static Clay_SizingAxis sizing_axis(const mp_ui *ui, mp_ui_len len, uint8_t min_t
   }
 }
 
-static void padding_of(const mp_ui *ui, const mp_ui_style *s, int pad[4] /* l r t b */) {
+void mp_ui__padding_px(const mp_ui *ui, const mp_ui_style *s, int pad[4] /* l r t b */) {
   int all = mp_ui__space_px(ui, s->p);
   int x = s->px ? mp_ui__space_px(ui, s->px) : all;
   int y = s->py ? mp_ui__space_px(ui, s->py) : all;
@@ -131,13 +160,13 @@ static void padding_of(const mp_ui *ui, const mp_ui_style *s, int pad[4] /* l r 
   pad[3] = s->pb ? mp_ui__space_px(ui, s->pb) : y;
 }
 
-static Clay_ElementDeclaration declaration_for(const mp_ui *ui, const mp_ui__node *n, int32_t index) {
+static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, int32_t index) {
   const mp_ui_style *s = &n->style;
   Clay_ElementDeclaration d;
   memset(&d, 0, sizeof(d));
   d.id = (Clay_ElementId){.id = n->id};
   mp_ui_len w = s->w, h = s->h;
-  if (n->parent < 0) { /* the root fills the output unless sized */
+  if (n->parent < 0 || n->style.layer) { /* the root and layers fill the output unless sized */
     if (w.kind == MP_UI_LEN_FIT && !w.token && !w.value)
       w = MP_UI_GROW(1);
     if (h.kind == MP_UI_LEN_FIT && !h.token && !h.value)
@@ -162,8 +191,21 @@ static Clay_ElementDeclaration declaration_for(const mp_ui *ui, const mp_ui__nod
     }
     d.image.imageData = (void *)&n->image;
   }
+  if (n->kind == MP_UI__NODE_ICON) {
+    int iw = 0, ih = 0;
+    mp_ui__icon_mask(n->icon, &iw, &ih);
+    if (w.kind == MP_UI_LEN_FIT) {
+      float px = (float)(iw * ui->scale);
+      d.layout.sizing.width = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+    }
+    if (h.kind == MP_UI_LEN_FIT) {
+      float px = (float)(ih * ui->scale);
+      d.layout.sizing.height = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
+    }
+    d.custom.customData = (void *)&n->icon;
+  }
   int pad[4];
-  padding_of(ui, s, pad);
+  mp_ui__padding_px(ui, s, pad);
   d.layout.padding = (Clay_Padding){(uint16_t)pad[0], (uint16_t)pad[1], (uint16_t)pad[2], (uint16_t)pad[3]};
   /* Clay sizes an empty element by its padding only along its own direction;
    * padding is the minimum on both axes here, so an empty padded box keeps it. */
@@ -181,7 +223,7 @@ static Clay_ElementDeclaration declaration_for(const mp_ui *ui, const mp_ui__nod
   uint8_t main_axis = s->justify > 2 ? 0 : s->justify, cross = s->align > 2 ? 0 : s->align;
   d.layout.childAlignment.x = ax[row ? main_axis : cross];
   d.layout.childAlignment.y = ay[row ? cross : main_axis];
-  if (s->bg)
+  if (s->bg && n->kind != MP_UI__NODE_ICON)
     d.backgroundColor = clay_color(mp_ui__color(ui, s->bg));
   int border = mp_ui__border_px(ui, s->border);
   if (border > 0) {
@@ -192,7 +234,22 @@ static Clay_ElementDeclaration declaration_for(const mp_ui *ui, const mp_ui__nod
   d.cornerRadius = (Clay_CornerRadius){radius, radius, radius, radius};
   if (s->clip)
     d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true};
-  if (n->parent >= 0 && ui->nodes[n->parent].kind == MP_UI__NODE_STACK && ui->nodes[n->parent].first != index) {
+  else if (n->kind == MP_UI__NODE_TEXT && s->lines == 1 && s->overflow == MP_UI_OVERFLOW_ELLIPSIS)
+    d.clip = (Clay_ClipElementConfig){.horizontal = true}; /* may shrink below its text; ellipsized below */
+  if (s->scroll == MP_UI_SCROLL_Y) {
+    mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
+    /* Vertical only: a horizontal clip would stop Clay from fitting the rows to the width. */
+    d.clip = (Clay_ClipElementConfig){.vertical = true, .childOffset = {0, st ? -(float)st->offset : 0}};
+  }
+  if (s->layer) {
+    d.floating = (Clay_FloatingElementConfig){
+        .attachTo = CLAY_ATTACH_TO_ROOT,
+        .zIndex = (int16_t)(100 * s->layer),
+        .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
+    };
+  }
+  if (!s->layer && n->parent >= 0 && ui->nodes[n->parent].kind == MP_UI__NODE_STACK &&
+      ui->nodes[n->parent].first != index) {
     d.floating = (Clay_FloatingElementConfig){
         .attachTo = CLAY_ATTACH_TO_PARENT,
         .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
@@ -261,11 +318,59 @@ static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width,
   return i + dots;
 }
 
+/* A 2-pixel scrollbar on the right edge of a scroll container whose content
+ * is taller than it: track in the border colour, thumb in muted text. */
+static void scrollbar(mp_layout *layout, mp_ui *ui, mp_ui__list *list, int32_t index, mp_ui_rect clip) {
+  const mp_ui__node *n = &ui->nodes[index];
+  if (n->style.scroll != MP_UI_SCROLL_Y)
+    return;
+  mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
+  mp_ui_rect box;
+  if (!st || st->max <= 0 || mp_layout__element_box(layout, n->id, &box) != 0 || box.h <= 0)
+    return;
+  int bar = 2 * ui->scale;
+  int thumb = (int)((int64_t)box.h * box.h / (box.h + st->max));
+  if (thumb < bar * 4)
+    thumb = bar * 4;
+  int y = box.y + (int)((int64_t)(box.h - thumb) * st->offset / st->max);
+  mp_ui_rect parts[2] = {{box.x + box.w - bar, box.y, bar, box.h}, {box.x + box.w - bar, y, bar, thumb}};
+  uint32_t colors[2] = {mp_ui__color(ui, MP_UI_C_BORDER), mp_ui__color(ui, MP_UI_C_FG_MUTED)};
+  for (int i = 0; i < 2; ++i) {
+    mp_ui__cmd *cmd = mp_ui__list_push(ui, list);
+    if (!cmd)
+      return;
+    cmd->type = MP_UI__CMD_FILL;
+    cmd->key = sub_key(n->id, 0x5c0001u + (uint32_t)i);
+    cmd->color = colors[i] | 0xff000000u;
+    cmd->base_color = cmd->color;
+    if (layout->alpha[index] != 255)
+      cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[index]);
+    cmd->group = layout->group[index];
+    cmd->box = parts[i];
+    cmd->clip = mp_ui__rect_intersect(clip, parts[i]);
+    mp_ui__cmd_finish(cmd);
+  }
+}
+
 int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
   Clay_Context *previous = Clay_GetCurrentContext();
   Clay_SetCurrentContext(layout->ctx);
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   Clay_SetLayoutDimensions((Clay_Dimensions){(float)out_w, (float)out_h});
+  /* Presence opacity and inherited transitions; parents precede children. */
+  for (int32_t i = 0; i < ui->node_count && i < layout->capacity; ++i) {
+    const mp_ui__node *n = &ui->nodes[i];
+    int32_t p = n->parent;
+    uint32_t group = p >= 0 ? layout->group[p] : 0;
+    unsigned alpha = p >= 0 ? layout->alpha[p] : 255;
+    if (n->style.presence) {
+      group = n->id;
+      alpha = alpha * mp_ui__presence_alpha(ui, n->id, n->style.presence) / 255;
+    }
+    layout->group[i] = group;
+    layout->alpha[i] = (uint8_t)alpha;
+    layout->spring[i] = n->style.transition ? n->style.transition : (p >= 0 ? layout->spring[p] : 0);
+  }
   Clay_BeginLayout();
   if (ui->node_count > 0)
     emit(ui, 0);
@@ -273,6 +378,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
 
   mp_ui_rect screen = {0, 0, out_w, out_h};
   mp_ui_rect clip_stack[64];
+  int32_t clip_node[64];
   int clip_depth = 0;
   int32_t text_node = -1;
   uint32_t text_line = 0;
@@ -282,14 +388,18 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
     mp_ui_rect box = to_rect(rc->boundingBox);
     int32_t node_index = (int32_t)(uintptr_t)rc->userData - 1;
     if (rc->commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_START) {
-      if (clip_depth < 64)
+      if (clip_depth < 64) {
         clip_stack[clip_depth] = mp_ui__rect_intersect(clip, box);
+        clip_node[clip_depth] = node_index;
+      }
       clip_depth++;
       continue;
     }
     if (rc->commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_END) {
       if (clip_depth > 0)
         clip_depth--;
+      if (clip_depth < 64 && clip_node[clip_depth] >= 0 && clip_node[clip_depth] < ui->node_count)
+        scrollbar(layout, ui, list, clip_node[clip_depth], clip_depth ? clip_stack[clip_depth - 1] : screen);
       continue;
     }
     if (node_index < 0 || node_index >= ui->node_count)
@@ -338,8 +448,11 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
         const mp_ui__node *p = &ui->nodes[n->parent];
         if (mp_layout__element_box(layout, p->id, &pbox) == 0) {
           int pad[4];
-          padding_of(ui, &p->style, pad);
+          mp_ui__padding_px(ui, &p->style, pad);
           int avail = pbox.x + pbox.w - pad[1] - box.x;
+          mp_ui_rect own; /* the text element itself, when the layout shrank it */
+          if (mp_layout__element_box(layout, n->id, &own) == 0 && own.x + own.w - box.x < avail)
+            avail = own.x + own.w - box.x;
           if (box.w > avail && len < (int32_t)sizeof(buffer)) {
             len = ellipsize(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
             text = buffer;
@@ -358,6 +471,18 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->text_len = cmd->text ? len : 0;
       break;
     }
+    case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
+      if (n->kind != MP_UI__NODE_ICON || !n->icon)
+        break;
+      cmd = mp_ui__list_push(ui, list);
+      if (!cmd)
+        break;
+      cmd->type = MP_UI__CMD_ICON;
+      cmd->key = sub_key(n->id, 0x1c0u);
+      cmd->icon = n->icon;
+      cmd->scale = ui->scale;
+      cmd->color = mp_ui__color(ui, n->fg) | 0xff000000u;
+      break;
     case CLAY_RENDER_COMMAND_TYPE_IMAGE:
       cmd = mp_ui__list_push(ui, list);
       if (!cmd)
@@ -371,6 +496,14 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       break;
     }
     if (cmd) {
+      if (cmd->type != MP_UI__CMD_IMAGE) {
+        if (layout->spring[node_index])
+          cmd->color = mp_ui__transition_color(ui, n->id, cmd->key, layout->spring[node_index], cmd->color);
+        cmd->base_color = cmd->color;
+        if (layout->alpha[node_index] != 255)
+          cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[node_index]);
+      }
+      cmd->group = layout->group[node_index];
       cmd->box = box;
       cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
       mp_ui__cmd_finish(cmd);

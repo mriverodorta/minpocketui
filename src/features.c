@@ -11,6 +11,11 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_RENDER:
   case MP_UI_FEATURE_STEP:
   case MP_UI_FEATURE_PERF_HUD:
+  case MP_UI_FEATURE_INPUT:
+  case MP_UI_FEATURE_MOTION:
+  case MP_UI_FEATURE_LAYERS:
+  case MP_UI_FEATURE_ICONS:
+  case MP_UI_FEATURE_SETTINGS_COMPONENTS:
     return true;
   default:
     return false;

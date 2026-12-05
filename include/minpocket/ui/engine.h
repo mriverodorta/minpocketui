@@ -72,6 +72,9 @@ MP_UI_API void mp_ui_spacer(mp_ui *ui, const char *key);
 MP_UI_API mp_ui_id mp_ui_last_id(const mp_ui *ui);
 /* ID that (key, index) gets under the currently open element. */
 MP_UI_API mp_ui_id mp_ui_id_of(const mp_ui *ui, const char *key, unsigned index);
+/* ID that (key, index) gets under the element `parent`: names an element
+ * before it is declared, for example to focus a page from a rail. */
+MP_UI_API mp_ui_id mp_ui_id_child(mp_ui_id parent, const char *key, unsigned index);
 
 /* Box of an element from the last layout, in output pixels. Returns 0 when
  * found, -1 otherwise. */

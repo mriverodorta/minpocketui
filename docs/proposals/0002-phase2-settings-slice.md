@@ -1,7 +1,9 @@
 # Proposal 0002: phase 2, a settings screen on UI 2
 
-Status: **draft for review**. Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
-the API shape is reviewed before the components are built on it.
+Status: **approved 2026-12-05; built in 2.0.0-pre.3** (milestones 1-6 and the headless part of 7; the MP1 run of
+milestone 7 is pending). Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
+the API shape is reviewed before the components are built on it. The headers and `docs/COMPONENTS.md` are now the
+reference; "Implementation notes" at the end records where they differ from the sketch below.
 
 ## Goal and exit
 
@@ -156,3 +158,33 @@ the launcher is a separate, later decision.
 4. Original button glyphs in the public repo, and Pixelarticons (MIT) vendored for icons?
 5. The action/focus shape above: components return what happened (`mp_ui_took`, `bool` from `*_row`), and legends are
    derived from `mp_ui_handles`?
+
+## Implementation notes (2.0.0-pre.3)
+
+Differences from the sketch, found while building and comparing with the Settings captures:
+
+- Focus scopes are modal layers (`.layer = MP_UI_LAYER_MODAL`) instead of a separate `.focus_scope`; focus groups
+  (`MP_UI_FOCUS_GROUP`) remember the last focused element. Scrolling is a style (`.scroll = MP_UI_SCROLL_Y`) on any
+  column rather than an `MP_UI_SCROLL` block.
+- `MP_UI_PAGE` takes the element Back returns to; `mp_ui_rail()` is a function, not a block, and takes the element
+  Accept focuses. `mp_ui_id_child()` was added so a screen can name an element declared later.
+- The legend bar takes props: v1 Settings divides a 560 px width into equal slots, while app screens size items to
+  their text, so both layouts exist (`MP_UI_LEGEND_SLOTS`, `MP_UI_LEGEND_COMPACT`).
+- `MP_UI_PX(n)` lengths exist for measured or animated sizes (rail width, slider parts).
+- Engine fixes: a single-line ellipsis text can now shrink below its width (it clips horizontally for Clay), a
+  vertical scroller clips only vertically so rows still fit the width, and "focus within" is answered from the
+  previous declaration pass when the focused element is declared later in the tree (a dialog inside its row).
+
+Headless comparison of `mp-ui-settings` with the captures (960x720, status bar y < 52 excluded, pixels whose
+channels differ by more than 24):
+
+| Capture | Different pixels | Main cause |
+|---|---|---|
+| Rail open on Display | 5.6 % | Pixelarticons are drawn at 24 px; the private v1 icons are 28 px |
+| Display page focused | 3.6 % | icons, and v1's fractional text sizes moving rows by 1-3 px |
+| Choice dialog | 0.5 % | text placement |
+| Info dialog | 2.6 % | v1 draws body text at a larger fractional size, so its panel is wider |
+
+Legend glyphs, legend text and the slot positions match v1 to the pixel; row, header, dialog and switch geometry
+match within the 1-3 px that v1's fractional text sizes move them. The device pixel comparison and the power A/B are
+still to run.

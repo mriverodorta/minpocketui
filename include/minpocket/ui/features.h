@@ -30,6 +30,11 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_RENDER = 5, /* render.h: damage-tracked rendering into caller buffers */
   MP_UI_FEATURE_STEP = 6,   /* run.h: mp_ui_step() */
   MP_UI_FEATURE_PERF_HUD = 7, /* run.h: mp_ui_stats_get(), mp_ui_set_perf_hud() */
+  MP_UI_FEATURE_INPUT = 8,    /* input.h: actions, focus, routing; style.focus and style.scroll */
+  MP_UI_FEATURE_MOTION = 9,   /* motion.h: style.transition, style.presence, mp_ui_animate() */
+  MP_UI_FEATURE_LAYERS = 10,  /* style.layer: modal layers that hold focus */
+  MP_UI_FEATURE_ICONS = 11,   /* icons.h: built-in icons and button glyphs */
+  MP_UI_FEATURE_SETTINGS_COMPONENTS = 12, /* components.h: page, rail, rows, dialogs, legend bar */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

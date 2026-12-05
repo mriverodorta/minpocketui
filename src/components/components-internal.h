@@ -1,0 +1,45 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* Shared helpers of the settings components. Not public. */
+#ifndef MP_UI_COMPONENTS_INTERNAL_H
+#define MP_UI_COMPONENTS_INTERNAL_H
+
+#include "../internal.h"
+
+/* A style literal with its size set. */
+#define ST(...) (&(mp_ui_style){.size = sizeof(mp_ui_style), __VA_ARGS__})
+
+/* The component focus look eases like the RFC's "snappy focus". */
+#define MP_UI__FOCUS_SPRING MP_UI_SPRING_SNAPPY
+
+mp_ui_row_props mp_ui__row_props(const mp_ui_row_props *props);
+/* A per-element boolean that survives frames (false the first time). */
+bool *mp_ui__flag(mp_ui *ui, mp_ui_id id, const char *what);
+/* Width of one line of text at a type token, in logical pixels: the advance
+ * of every code point but the last, plus the last one's ink. */
+int mp_ui__text_px(const mp_ui *ui, const char *text, uint8_t type);
+
+/* A settings row, in this order:
+ *   lit = mp_ui__row_begin()  opens the focusable row; lit while it or its dialog has focus
+ *   mp_ui_handles()/took()    the row's own actions (the row is the last element)
+ *   info = mp_ui__row_info()  Y Info when props->info is set
+ *   mp_ui__row_label()        label and the space before the trailing part
+ *   ...trailing part...
+ *   mp_ui__row_end()          the Info dialog when open, then closes the row */
+bool mp_ui__row_begin(mp_ui *ui, const char *key, const mp_ui_row_props *props);
+bool *mp_ui__row_info(mp_ui *ui, const mp_ui_row_props *props);
+void mp_ui__row_label(mp_ui *ui, const char *label);
+void mp_ui__row_end(mp_ui *ui, const char *label, const mp_ui_row_props *props, bool *info_open);
+/* Colour of a row's value text. */
+uint8_t mp_ui__row_value_color(bool lit, const mp_ui_row_props *props);
+
+/* The dialog layer over a scrim; returns the open panel's parent. The caller
+ * closes it with mp_ui_close(). */
+void mp_ui__layer_open(mp_ui *ui, const char *key);
+/* An editor dialog: title, a large value text, Cancel and accept buttons.
+ * Left/Right call adjust with -1/+1 when it is set. Returns 1 when accepted,
+ * -1 when cancelled, 0 otherwise. */
+int mp_ui__edit_dialog(mp_ui *ui, const char *key, const char *title, const char *body, bool body_large,
+                       const char *accept, void (*adjust)(void *user, int direction), void *user);
+
+#endif

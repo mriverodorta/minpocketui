@@ -20,12 +20,14 @@ struct mp_ui_theme {
   uint8_t border[MP_UI__BORDER_COUNT];
   uint16_t duration_ms[MP_UI__DURATION_COUNT];
   uint16_t size[MP_UI__SIZE_COUNT];
+  uint16_t spring_ms[MP_UI__SPRING_COUNT];
+  uint16_t spring_bounce[MP_UI__SPRING_COUNT]; /* permille */
   bool is_default;
 };
 
 /* ---- Declared tree (rebuilt on each declare) ---- */
 
-enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, MP_UI__NODE_SPACER };
+enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, MP_UI__NODE_SPACER, MP_UI__NODE_ICON };
 
 typedef struct mp_ui__node {
   mp_ui_id id;
@@ -37,11 +39,30 @@ typedef struct mp_ui__node {
   const char *text; /* in the frame text pool */
   int32_t text_len;
   mp_ui_image image;
+  uint16_t icon;    /* MP_UI__NODE_ICON */
+  uint16_t handles; /* bit per mp_ui_action declared with mp_ui_handles() */
 } mp_ui__node;
+
+/* A legend declared with mp_ui_handles(). */
+typedef struct mp_ui__handler {
+  int32_t node;
+  uint8_t action;
+  const char *legend; /* in the frame text pool, or NULL */
+} mp_ui__handler;
+
+/* What routing needs from the last laid-out tree: the next declaration
+ * replaces ui->nodes, so focus and actions are resolved against this. */
+typedef struct mp_ui__pnode {
+  mp_ui_id id;
+  int32_t parent;
+  uint8_t focus, layer;
+  uint16_t handles;
+  mp_ui_rect box;
+} mp_ui__pnode;
 
 /* ---- Render list ---- */
 
-enum { MP_UI__CMD_FILL, MP_UI__CMD_BORDER, MP_UI__CMD_TEXT, MP_UI__CMD_IMAGE };
+enum { MP_UI__CMD_FILL, MP_UI__CMD_BORDER, MP_UI__CMD_TEXT, MP_UI__CMD_IMAGE, MP_UI__CMD_ICON };
 
 typedef struct mp_ui__cmd {
   uint32_t key;  /* hash(node id, sub index): identity across frames */
@@ -56,6 +77,9 @@ typedef struct mp_ui__cmd {
   const char *text; /* in the list's own text pool */
   int32_t text_len;
   mp_ui_image image;
+  uint16_t icon;
+  uint32_t group;      /* id of the nearest element with presence, 0 = none */
+  uint32_t base_color; /* colour before presence opacity (for exit fades) */
 } mp_ui__cmd;
 
 typedef struct mp_ui__list {
@@ -84,7 +108,7 @@ typedef struct mp_ui__state_slot {
   _Alignas(8) unsigned char data[48];
 } mp_ui__state_slot;
 
-enum { MP_UI__STATE_SLOTS = 256 };
+enum { MP_UI__STATE_SLOTS = 1024 };
 
 typedef struct mp_layout mp_layout;
 
@@ -106,6 +130,7 @@ struct mp_ui {
   bool invalidated;
   bool force_full; /* first frame or resize */
   mp_ui_id last_id;
+  int32_t last_node; /* index of the element declared or opened last, -1 = none */
 
   mp_layout *layout;
 
@@ -117,10 +142,78 @@ struct mp_ui {
 
   mp_ui__state_slot state[MP_UI__STATE_SLOTS];
 
+  /* input and focus (input.c) */
+  uint64_t now_us;
+  mp_ui_controls controls;
+  uint8_t queue[16];
+  int queue_len;
+  struct {
+    bool down;
+    uint64_t next_us;
+  } held[MP_UI_ACT_COUNT_];
+  mp_ui__handler *handlers;
+  int handler_count, handler_capacity;
+  mp_ui__pnode *prev;           /* last laid-out tree */
+  int prev_count;
+  mp_ui__handler *prev_handlers; /* node indices into prev; legends in prev_text */
+  int prev_handler_count;
+  char *prev_text;
+  size_t prev_text_used, prev_text_capacity;
+  mp_ui_id focus_id;
+  mp_ui_id focus_request;     /* mp_ui_focus() target, resolved after the declaration */
+  mp_ui_id focus_path[32];    /* ancestors of focus_id in the last declaration pass, nearest first */
+  int focus_path_len;
+  mp_ui_id focus_path_of;     /* the focus_id focus_path belongs to */
+  uint8_t deliver_action;     /* action routed to deliver_to in this declaration */
+  mp_ui_id deliver_to;
+  bool declare_changed;       /* an action was taken or focus was requested while declaring */
+  struct {
+    mp_ui_id scope, opener;
+  } scopes[8];
+  int scope_depth;
+
+  /* motion (motion.c) */
+  bool reduced_motion;
+  bool animating_paint;   /* a transition or presence fade is running: lay out again next frame */
+  bool animating_declare; /* an mp_ui_animate() value is moving: declare again next frame */
+
   /* perf HUD */
   mp_ui_stats stats;
   bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
 };
+
+/* input.c */
+void mp_ui__route(mp_ui *ui, uint8_t action);
+bool mp_ui__focus_fixup(mp_ui *ui); /* after a declaration; true when focus changed */
+void mp_ui__snapshot(mp_ui *ui);    /* after layout: keep what routing needs */
+void mp_ui__repeat(mp_ui *ui, uint64_t now_us, int64_t *next_due_us);
+int32_t mp_ui__find_node(const mp_ui *ui, mp_ui_id id);
+/* The focused element for legends: the focus outside modal layers when the
+ * caller is not in one (its opener), else the focus itself. */
+mp_ui_id mp_ui__legend_focus(const mp_ui *ui, bool caller_in_layer);
+bool mp_ui__in_layer(const mp_ui *ui, int32_t node);
+
+/* motion.c */
+/* Eased progress in [0, 1] (may overshoot with bounce) of a spring started at
+ * start_us; *done is set when it has finished. */
+float mp_ui__spring_progress(const mp_ui *ui, uint8_t spring, uint64_t start_us, bool *done);
+/* Colour of a transitioning element's sub-part at ui->now_us. */
+uint32_t mp_ui__transition_color(mp_ui *ui, mp_ui_id id, uint32_t sub, uint8_t spring, uint32_t target);
+/* Presence opacity 0-255 of an element at ui->now_us. */
+uint8_t mp_ui__presence_alpha(mp_ui *ui, mp_ui_id id, uint8_t presence);
+/* Copies fading-out commands of vanished presence groups from previous into current. */
+void mp_ui__presence_exits(mp_ui *ui, const mp_ui__list *previous, mp_ui__list *current);
+uint32_t mp_ui__color_alpha(uint32_t argb, uint8_t alpha);
+
+/* icons.c */
+const uint32_t *mp_ui__icon_mask(uint16_t icon, int *width, int *height); /* rows of bits, LSB = left */
+
+/* scroll (render.c) */
+typedef struct mp_ui__scroll {
+  int offset; /* pixels scrolled down */
+  int max;    /* largest offset from the last layout */
+} mp_ui__scroll;
+mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
 
 /* Monotonic clock in microseconds. */
 uint64_t mp_ui__now_us(void);
@@ -148,6 +241,7 @@ mp_ui_id mp_ui__make_id(mp_ui_id parent, const char *key, unsigned index);
  * evicted by mp_ui__state_sweep(). */
 void *mp_ui__state_get(mp_ui *ui, mp_ui_id id, size_t bytes, bool *created);
 void mp_ui__state_sweep(mp_ui *ui);
+void mp_ui__state_drop(mp_ui *ui, mp_ui_id id);
 
 /* Layout: solver behind an internal interface (Clay today). */
 mp_layout *mp_layout__create(mp_ui *ui, int max_elements);
@@ -166,6 +260,8 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd); /* computes cmd->hash */
 void mp_ui__diff(const mp_ui__list *previous, const mp_ui__list *current, int out_w, int out_h,
                  mp_ui__damage *damage);
 void mp_ui__damage_add(mp_ui__damage *damage, mp_ui_rect rect, int out_w, int out_h);
+
+void mp_ui__padding_px(const mp_ui *ui, const mp_ui_style *style, int pad[4]); /* left, right, top, bottom */
 
 mp_ui_rect mp_ui__rect_intersect(mp_ui_rect a, mp_ui_rect b);
 mp_ui_rect mp_ui__rect_union(mp_ui_rect a, mp_ui_rect b);

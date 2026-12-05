@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.2',
+  version: '2.0.0-pre.3',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -40,6 +40,20 @@ default_tokens_h = custom_target('default-tokens.h',
   input: tokens_json, output: 'default-tokens.h',
   command: [py, files('tools/gen-tokens.py'), '@INPUT@', '@OUTPUT@'])
 
+# Built-in icons: vendored Pixelarticons SVGs and MinPocket's button glyphs as 1-bit masks.
+icon_svg_dir = meson.current_source_dir() / 'vendor' / 'pixelarticons' / 'svg'
+icon_glyphs = files('icons/glyphs.txt')
+icons_data_h = custom_target('icons-data.h',
+  input: [icon_glyphs, files('tools/gen-icons.py')], output: 'icons-data.h',
+  depend_files: files('vendor/pixelarticons/svg/monitor.svg', 'vendor/pixelarticons/svg/volume-2.svg',
+    'vendor/pixelarticons/svg/power.svg', 'vendor/pixelarticons/svg/wifi.svg', 'vendor/pixelarticons/svg/gamepad.svg',
+    'vendor/pixelarticons/svg/album.svg', 'vendor/pixelarticons/svg/book-open.svg',
+    'vendor/pixelarticons/svg/grid-3x3.svg', 'vendor/pixelarticons/svg/tools.svg', 'vendor/pixelarticons/svg/folder.svg',
+    'vendor/pixelarticons/svg/globe.svg', 'vendor/pixelarticons/svg/sliders-vertical.svg',
+    'vendor/pixelarticons/svg/chevron-right.svg', 'vendor/pixelarticons/svg/check.svg',
+    'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg'),
+  command: [py, files('tools/gen-icons.py'), icon_svg_dir, '@INPUT0@', '@OUTPUT@'])
+
 # Internal core: canvas, Monogram text, PPM I/O, Clay. Linked whole into the
 # shared library with hidden visibility; tests and examples link it directly.
 clay_c_args = cc.get_supported_arguments('-Wno-missing-prototypes', '-Wno-shadow', '-Wno-unused-parameter',
@@ -53,12 +67,15 @@ m_dep = cc.find_library('m', required: false)
 core_lib = static_library('mp-ui-core',
   'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c',
   'src/theme.c', 'src/style.c', 'src/engine.c', 'src/render.c', 'src/hud.c', 'src/clock.c',
+  'src/input.c', 'src/motion.c', 'src/icons.c',
+  'src/components/common.c', 'src/components/page.c', 'src/components/rows.c', 'src/components/dialogs.c',
+  'src/components/legend.c',
   'src/layout/layout-clay.c',
-  version_h, default_tokens_h,
+  version_h, default_tokens_h, icons_data_h,
   include_directories: [root_inc, public_inc, src_inc, font_inc, clay_inc],
   dependencies: m_dep,
   gnu_symbol_visibility: 'hidden', pic: true, install: false)
-core_dep = declare_dependency(link_with: [core_lib, clay_lib], sources: [default_tokens_h, version_h],
+core_dep = declare_dependency(link_with: [core_lib, clay_lib], sources: [default_tokens_h, version_h, icons_data_h],
   include_directories: [root_inc, public_inc, src_inc], dependencies: m_dep)
 
 # Public shared library ----------------------------------------------------
@@ -99,7 +116,8 @@ import('pkgconfig').generate(libminpocket_ui,
 
 install_data('themes/default/tokens.json', install_dir: get_option('datadir') / 'minpocket-ui' / 'themes' / 'default')
 install_data('LICENSE', 'THIRD_PARTY.md', 'vendor/clay/LICENSE.md', 'fonts/monogram/CC0-1.0.txt',
-  rename: ['LICENSE', 'THIRD_PARTY.md', 'clay-LICENSE.md', 'monogram-CC0-1.0.txt'],
+  'vendor/pixelarticons/LICENSE',
+  rename: ['LICENSE', 'THIRD_PARTY.md', 'clay-LICENSE.md', 'monogram-CC0-1.0.txt', 'pixelarticons-LICENSE'],
   install_dir: get_option('datadir') / 'doc' / 'minpocket-ui')
 
 # Desktop backend (SDL2) ---------------------------------------------------
@@ -117,6 +135,7 @@ endif
 if get_option('examples')
   subdir('examples/hello')
   subdir('examples/bench')
+  subdir('examples/settings')
 endif
 if get_option('tests')
   subdir('tests')

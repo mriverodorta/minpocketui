@@ -3,9 +3,11 @@ test('api', executable('test-api', 'test-api.c', dependencies: minpocket_ui_dep)
 test('text', executable('test-text', 'test-text.c', dependencies: core_dep), suite: 'unit')
 test('engine', executable('test-engine', 'test-engine.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('state', executable('test-state', 'test-state.c', dependencies: core_dep), suite: 'unit')
+test('input', executable('test-input', 'test-input.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('components', executable('test-components', 'test-components.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')
@@ -21,6 +23,9 @@ test('golden-synthetic',
   suite: 'golden')
 
 if get_option('examples')
+  test('settings-headless', settings_example,
+    args: ['--headless', meson.current_build_dir() / 'settings.ppm',
+           '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke')
   test('hello-headless', hello,
     args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke')
 endif
@@ -33,6 +38,8 @@ test('abi', py, args: [files('../tools/abi-check.py'), 'check',
                                         : 'libminpocket-ui.so.' + soversion],
   depends: libminpocket_ui, suite: 'abi')
 test('tokens', py, args: [files('../tools/gen-tokens.py'), '--check', tokens_json], suite: 'unit')
+test('icons', py, args: [files('../tools/gen-icons.py'), '--check',
+    meson.project_source_root() / 'vendor/pixelarticons/svg', files('../icons/glyphs.txt')], suite: 'unit')
 test('monogram-table', py, args: [files('../fonts/monogram/generate.py'), '--check'], suite: 'unit')
 test('golden-sums', py, args: [files('../tools/audit.py'), '--check-golden-sums'],
   workdir: meson.project_source_root(), suite: 'audit')
@@ -40,5 +47,7 @@ test('audit', py, args: [files('../tools/audit.py')], workdir: meson.project_sou
 test('audit-rules', py, args: [files('test-audit.py')], suite: 'audit')
 if get_option('examples') and sdl_dep.found()
   test('hello-sdl-dummy', hello, args: ['--frames', '3'],
+    env: ['SDL_VIDEODRIVER=dummy'], suite: 'smoke')
+  test('settings-sdl-dummy', settings_example, args: ['--frames', '3'],
     env: ['SDL_VIDEODRIVER=dummy'], suite: 'smoke')
 endif

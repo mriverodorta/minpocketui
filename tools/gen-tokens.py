@@ -12,7 +12,7 @@ import sys
 
 COLOR_ROLES = ["bg", "surface", "surface-2", "overlay", "border", "border-strong", "fg", "fg-muted", "fg-subtle",
                "accent", "accent-fg", "focus", "focus-bg", "focus-fg", "selection", "info", "danger", "warning",
-               "success"]
+               "success", "scrim", "track"]
 SPACE_KEYS = ["0", "1", "1.5", "2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16"]
 RADIUS_KEYS = ["none", "sm", "md", "lg", "full"]
 TYPE_KEYS = ["xs", "sm", "md", "lg", "xl", "2xl"]
@@ -20,7 +20,8 @@ BORDER_KEYS = ["0", "1", "2", "3"]
 DURATION_KEYS = ["instant", "fast", "base", "slow", "page"]
 SPRING_KEYS = ["snappy", "smooth", "gentle", "bouncy"]
 SIZE_KEYS = ["icon-sm", "icon-md", "icon-lg", "row-sm", "row-md", "row-lg", "rail", "rail-expanded", "header",
-             "page-top", "inset", "legend"]
+             "page-top", "inset", "legend", "row-setting", "rail-item", "track", "switch-w", "switch-h", "dialog",
+             "dialog-min", "dialog-max", "glyph", "legend-slots"]
 BREAKPOINT_KEYS = ["sm", "md", "lg"]
 
 
@@ -62,10 +63,17 @@ def load(path):
         fail(f"color roles must be exactly {COLOR_ROLES}")
     color_values = []
     for role in COLOR_ROLES:
+        # "name" or "name/alpha" (alpha 0-255), for example a scrim.
         value = colors[role]
-        if value not in palette:
+        name, _, alpha_text = value.partition("/") if isinstance(value, str) else ("", "", "")
+        if name not in palette:
             fail(f"color.{role} must name a palette entry, got {value!r}")
-        color_values.append(0xFF000000 | int(palette[value][1:], 16))
+        alpha = 255
+        if alpha_text:
+            if not alpha_text.isdigit() or not 0 <= int(alpha_text) <= 255:
+                fail(f"color.{role}: alpha must be 0-255, got {alpha_text!r}")
+            alpha = int(alpha_text)
+        color_values.append((alpha << 24) | int(palette[name][1:], 16))
     if tokens.get("type", {}).get("font") != "monogram":
         fail("type.font must be monogram")
     type_table = {k: v for k, v in tokens["type"].items() if k != "font"}

@@ -1,0 +1,146 @@
+# Proposal 0002: phase 2, a settings screen on UI 2
+
+Status: **draft for review**. Scope: roadmap phase 2 in `docs/DESIGN.md` §12. It follows the pattern of proposal 0001:
+the API shape is reviewed before the components are built on it.
+
+## Goal and exit
+
+Build everything a settings screen needs, and nothing more: Page, PageHeader, Rail, List, ListItem, Switch, Slider,
+Select, Dialog and a derived LegendBar, with focus scopes and motion (snappy focus, presence on Dialog).
+
+The bar is today's MinPocket Settings: the same look (rail of 12 categories that expands with labels, page title with
+icon, rows with value/slider/switch/chevron, choice and info dialogs over a dimmed screen, legends at the bottom
+right), the same controller behaviour (hold-to-repeat 400/80 ms, A/B swap from the controls policy, Y Info only when a
+description exists) and the same modal ownership.
+
+Exit, measured on the MP1:
+- pixel comparison with today's Settings captures (status bar excluded, it stays OS-owned);
+- power A/B: idle and navigation at least as good as today;
+- per-update CPU at least as good as the phase 1 comparison suggests.
+
+## Order of work
+
+Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
+
+1. **Layout engine decision (device).** The timed Clay vs Yoga test: the owner's RFC decision placed it in phase 1,
+   but it was not run there. Same settings tree in both, depth 10-15, 200-2000 nodes: layout time, library size, init
+   time. Yoga is C++20 and the device's Buildroot toolchain has no C++ compiler, so the timing build uses the
+   builder's g++ (static); choosing Yoga would also mean enabling C++ in the Buildroot toolchain. Components are built
+   on the internal `mp_layout_*` interface either way.
+2. **Input, actions, focus and scrolling.** API below. Includes the Scroll container a long list needs.
+3. **Motion.** Springs and tweens on paint properties, presence (enter/exit), and `mp_ui_step()` returning the next
+   deadline while something animates (33 ms pacing), `MP_UI_IDLE` otherwise.
+4. **Layers.** A modal layer above the page with a dimmed backdrop, z-ordered in the render list, owning a focus scope.
+5. **Icons and button glyphs.** Pixelarticons (MIT) as 1-bit masks for the rail and titles; an original pixel glyph
+   set for the A/B/X/Y/Start/Select legends (today's button glyphs are private and are not reused).
+6. **Components.** Each one: recipe on the tokens, public API, docs, example, golden and checks.
+7. **Example settings screen and device run.** A public example with synthetic data and the same categories and
+   rows, run on the MP1 for the pixel comparison and the power A/B.
+
+## API sketch
+
+Names are not final; the headers are the reference once approved. Everything stays C, token-only, size-first
+structs, no Clay or Yoga types.
+
+### Input and actions
+
+```c
+typedef enum mp_ui_action {
+  MP_UI_ACT_NONE, MP_UI_ACT_UP, MP_UI_ACT_DOWN, MP_UI_ACT_LEFT, MP_UI_ACT_RIGHT,
+  MP_UI_ACT_ACCEPT, MP_UI_ACT_BACK, MP_UI_ACT_INFO, MP_UI_ACT_SECONDARY, MP_UI_ACT_MENU,
+  MP_UI_ACT_PAGE_PREV, MP_UI_ACT_PAGE_NEXT,
+} mp_ui_action;
+
+/* Host loop: feed logical actions (press/release); the engine owns hold-to-repeat
+   (policy: delay 400 ms, interval 80 ms by default) and asks for a wakeup through mp_ui_step(). */
+int mp_ui_input(mp_ui *ui, mp_ui_action action, bool pressed, uint64_t now_us);
+
+/* Optional helper: Linux evdev button code -> action, with the A/B convention. */
+typedef struct mp_ui_controls { uint32_t size; bool confirm_b; uint16_t repeat_delay_ms, repeat_interval_ms; }
+    mp_ui_controls;
+void mp_ui_set_controls(mp_ui *ui, const mp_ui_controls *controls);
+mp_ui_action mp_ui_action_from_evdev(const mp_ui *ui, uint16_t code);
+```
+
+Routing: an action goes to the focused element and bubbles to the root until an element that declared it takes it.
+Directional actions that nobody takes move focus. Global chords stay with the OS.
+
+### Focus and actions in the declaration
+
+Immediate-mode style: a component returns what happened to it since the last declaration.
+
+```c
+/* Style flag: the element can take focus. */
+.focus = MP_UI_FOCUSABLE,
+/* Declares that the last element handles an action; the label feeds the LegendBar. */
+void mp_ui_handles(mp_ui *ui, mp_ui_action action, const char *legend);
+/* True once when that action reached the last element. */
+bool mp_ui_took(mp_ui *ui, mp_ui_action action);
+bool mp_ui_is_focused(const mp_ui *ui);                /* last element */
+void mp_ui_focus(mp_ui *ui, mp_ui_id id);              /* programmatic focus */
+```
+
+- Roving focus inside lists and rows; directional by geometry between regions (rail and content).
+- Focus scopes: an element with `.focus_scope = 1` traps focus; closing it returns focus to the opener.
+- Focus scrolls into view.
+
+### Scroll
+
+`MP_UI_SCROLL(ui, key, ...)` is a clipping box with an offset kept in the state store; focus moves inside it scroll it.
+
+### Motion
+
+```c
+/* Style: animate paint properties of this element when they change. */
+.transition = MP_UI_MOTION_SNAPPY,     /* SNAPPY 0.20/0, SMOOTH 0.30/0, GENTLE 0.45/0, BOUNCY 0.35/0.15 */
+/* Presence: element fades/slides in and is kept until its exit ends. */
+.presence = MP_UI_PRESENCE_FADE,
+```
+
+Only colour, opacity, offset and clip animate. Reduced motion sets every duration to 0.
+
+### Layers
+
+```c
+MP_UI_LAYER(ui, "dialog", .z = MP_UI_Z_MODAL, .backdrop = MP_UI_C_OVERLAY) { ... }
+```
+
+A modal layer dims what is below it, owns a focus scope, and takes Back.
+
+### Components (L5)
+
+Controlled by default: the screen owns the value; a component returns true when input changed it.
+
+```c
+MP_UI_PAGE(ui, "page", .title = "Display", .icon = MP_UI_ICON_MONITOR) { ... }     /* header + scroll body */
+MP_UI_RAIL(ui, "rail", &category, items, count);                                  /* collapses to icons */
+MP_UI_LIST(ui, "rows") {
+  mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 0, 100, 5, &(mp_ui_row_props){.info = "..."});
+  mp_ui_select_row(ui, "refresh", "Refresh rate", &rate, choices, 2, NULL);        /* opens a choice dialog */
+  mp_ui_switch_row(ui, "dim", "Dim before screen off", &dim, NULL);
+  if (mp_ui_nav_row(ui, "reset", "Reset display settings", NULL)) open_confirm = true;
+}
+mp_ui_info_dialog(ui, "info", &open, "Brightness", "Changes the screen backlight.");
+mp_ui_confirm_dialog(ui, "reset", &open_confirm, "Reset display?", "...", "Reset");
+mp_ui_legend_bar(ui);   /* derived from the focused path; nothing to configure */
+```
+
+Behaviours (focusable, toggle, range, listbox, dialog, presence) are separate internal state machines, so a third-party
+recipe can reuse them; their public API comes with phase 4 or when an app needs it.
+
+## Device presentation in phase 2
+
+UI 2 has no device backend before phase 3 (RGA, planes). For phase 2 the example runs as a normal MinPocket app and
+presents its CPU-rendered damage through today's SDK app client (the same path the v1 workspace example uses). This
+touches neither the launcher nor the boot path, so the speed test is unaffected. Replacing the real Settings inside
+the launcher is a separate, later decision.
+
+## Questions for review
+
+1. Order: Clay vs Yoga device test first (it was owed from phase 1)?
+2. Yoga timing build with the builder's g++, and C++ in the Buildroot toolchain only if Yoga wins?
+3. Phase 2 runs on the device as an example app through the existing SDK presenter, without touching the launcher's
+   Settings?
+4. Original button glyphs in the public repo, and Pixelarticons (MIT) vendored for icons?
+5. The action/focus shape above: components return what happened (`mp_ui_took`, `bool` from `*_row`), and legends are
+   derived from `mp_ui_handles`?

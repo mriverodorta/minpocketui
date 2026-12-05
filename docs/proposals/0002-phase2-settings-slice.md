@@ -208,7 +208,16 @@ presents of the changed area), driven by injected button events, and was capture
 | Navigation 20 s: system busy | 7.8-7.9 % | 6.7-6.8 % |
 | Presents for 160 button events | 270 | 160 |
 
-Idle is equal (the ~4 wakeups/s are the v1 client's own polling). Per update, UI 2 uses about 28 % less CPU in the
+Battery draw, measured later the same day on battery (charger disconnected; mean power from the fuel gauge's voltage
+and current, cross-checked with its coulomb counter; 120 s windows, 2 UI 2 and 3 v1 rounds, foreground app checked
+around every window):
+
+| | UI 2 | v1 |
+|---|---|---|
+| Idle | 1921-1934 mW | 1917-1923 mW |
+| Navigation | 2343-2344 mW | 2262-2268 mW |
+
+Idle is equal (the ~4 wakeups/s are the v1 client's own polling); navigation draws about 3.4 % more power. Per update, UI 2 uses about 28 % less CPU in the
 app. In navigation the system as a whole costs about 16 % more: the springs (focus colour, rail width) present
 intermediate frames, and on the v1 app path each present costs the compositor about 20 ms of CPU. The navigation exit
 criterion is therefore not met on this path. Decision (2026-12-05): no present capping or reduced-motion workaround;

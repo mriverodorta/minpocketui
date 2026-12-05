@@ -1,6 +1,6 @@
 # Proposal 0003: phase 3, layers and composition
 
-Status: **draft for review (2026-12-05)**. Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
+Status: **approved 2026-12-05** (owner: "yes i approve it"); milestone 1 done (results below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
 blit/rotate path, overlay plane for system HUD and toasts), with the design in §6.3-6.7. Like 0001 and 0002, the API
 shape and the order of work are reviewed before anything is built.
 
@@ -107,3 +107,30 @@ The backend that does the blits is not chosen by screens or apps. The host passe
    phase 3 inside this library and present through the existing path?
 3. A small change outside this proposal would help all existing v1 apps now: give non-emulator apps the NEON
    transpose that emulators already use. Should that go ahead as a separate OS task?
+
+## Milestone 1 results (MP1, 2026-12-05)
+
+Destination: a 720x960 DRM dumb buffer of the scanout's pitch, never shown; 40 repeats, medians; every result checked
+against the reference rotation.
+
+| Path | full 960x720 | row 704x56 | value 160x40 | dialog 560x300 |
+|---|---|---|---|---|
+| Per-pixel rotate (today's app present) | 9.93 ms | 0.49 ms | 0.073 ms | 2.54 ms |
+| NEON transpose via cached staging (today's emulator path) | 13.30 | 0.52 | 0.041 | 2.94 |
+| NEON transpose straight into the buffer | 12.07 | 0.21 | 0.034 | 2.29 |
+| Row copies of a portrait frame | 1.98 | 0.12 | 0.005 | 0.73 |
+| RGA rotate, wall time | 1.75 | 0.41 | 0.29 | 0.72 |
+| RGA rotate, CPU time of the caller | 0.24 | 0.27 | 0.26 | 0.18 |
+
+- Writing into scanout memory dominates: a NEON transpose is slower than the scalar loop for a full frame there.
+- A frame drawn in portrait needs only row copies, about 5x cheaper than any CPU rotation.
+- The RGA (V4L2 mem2mem, the scanout buffer imported as dmabuf, crop and compose for damage) rotates a full frame for
+  0.24 ms of CPU. Each job has about 0.26 ms of fixed CPU cost, so damage below about 40,000 pixels is cheaper on the
+  CPU.
+- One overlay plane advertises 90/270 rotation (the primary plane and the other overlay do not). Whether it accepts
+  a linear buffer rotated has to be tested by the display owner with an atomic test commit.
+
+Consequences for the next milestones: oriented targets (milestone 2) are worth doing, since they turn rotation into
+copies; damage-aware presents (milestone 3) use the CPU below the threshold and the RGA above it; the rotating plane
+is tried before the RGA for full-screen app frames.
+

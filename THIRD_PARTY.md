@@ -1,0 +1,13 @@
+# Third-party components
+
+MinPocket UI itself is licensed under the GNU Lesser General Public License version 2.1 only (`LICENSE`).
+It includes the following components under their own licences. Their licence files are installed to
+`share/doc/minpocket-ui/`.
+
+| Component | Version | Licence | Where | Use |
+|---|---|---|---|---|
+| [Clay](https://github.com/nicbarker/clay) by Nic Barker | 0.14, modified (see `vendor/clay/README.md`) | zlib (`vendor/clay/LICENSE.md`) | `vendor/clay/` | Private flex layout solver, compiled into the library. Not part of the API or ABI |
+| [Monogram](https://datagoblin.itch.io/monogram) by Vinícius Menézio | 1.1.0 | CC0 1.0 Universal (`fonts/monogram/CC0-1.0.txt`) | `fonts/monogram/` | Default bitmap font, compiled into the library |
+
+Build and test tools that are not distributed (Meson, Python, SDL2 for the optional desktop backend) keep their own
+licences. SDL2 (zlib) is linked only into the desktop backend and examples, never into the device library.

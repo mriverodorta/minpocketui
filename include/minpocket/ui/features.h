@@ -1,0 +1,35 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+#ifndef MINPOCKET_UI_FEATURES_H
+#define MINPOCKET_UI_FEATURES_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include <minpocket/ui/export.h>
+
+MP_UI_BEGIN_DECLS
+
+/* Feature identifiers for mp_ui_has().
+ *
+ * Applications link libminpocket-ui.so.2 by SONAME and must work with
+ * whichever 2.x library the system provides. Instead of requiring a version,
+ * they ask the loaded library whether it offers a feature.
+ *
+ * Rules:
+ * - A value is assigned once and never reused or renumbered.
+ * - New features are appended.
+ * - An identifier the loaded library does not know returns false, so an
+ *   application built against newer headers can fall back cleanly. */
+typedef enum mp_ui_feature {
+  MP_UI_FEATURE_NONE = 0, /* never available */
+  MP_UI_FEATURE_CORE = 1, /* mp_ui_version() and mp_ui_has() */
+} mp_ui_feature;
+
+/* Returns true when the loaded library implements the feature. Safe to call
+ * at any time, from any thread, before any other initialisation. */
+MP_UI_API bool mp_ui_has(uint32_t feature);
+
+MP_UI_END_DECLS
+
+#endif

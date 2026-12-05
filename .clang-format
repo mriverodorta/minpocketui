@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+BasedOnStyle: LLVM
+IndentWidth: 2
+ColumnLimit: 120
+PointerAlignment: Right
+AllowShortFunctionsOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SortIncludes: false

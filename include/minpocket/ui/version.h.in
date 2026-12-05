@@ -1,0 +1,26 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+#ifndef MINPOCKET_UI_VERSION_H
+#define MINPOCKET_UI_VERSION_H
+
+#include <minpocket/ui/export.h>
+
+/* The version of the headers an application was compiled against. The
+ * library that is actually loaded can be newer: ask it with mp_ui_version()
+ * and check capabilities with mp_ui_has(), never by comparing versions. */
+#define MP_UI_VERSION_MAJOR @MAJOR@
+#define MP_UI_VERSION_MINOR @MINOR@
+#define MP_UI_VERSION_PATCH @PATCH@
+#define MP_UI_VERSION_PRERELEASE "@PRERELEASE@"
+#define MP_UI_VERSION_STRING "@VERSION@"
+
+MP_UI_BEGIN_DECLS
+
+/* Returns the full version of the loaded library, for example
+ * "2.0.0-pre.1". The string is static and never NULL. For logs and about
+ * screens only; use mp_ui_has() to decide what the library can do. */
+MP_UI_API const char *mp_ui_version(void);
+
+MP_UI_END_DECLS
+
+#endif

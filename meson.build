@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+# Copyright (C) 2026 Maikel Dorta
+project('minpocket-ui', 'c',
+  version: '2.0.0-pre.1',
+  license: 'LGPL-2.1-only',
+  license_files: ['LICENSE'],
+  meson_version: '>= 1.3.0',
+  default_options: ['c_std=c11', 'warning_level=3', 'buildtype=debugoptimized'])
+
+cc = meson.get_compiler('c')
+py = import('python').find_installation('python3')
+host_system = host_machine.system()
+
+full_version = meson.project_version()
+version_parts = full_version.split('-')
+numeric = version_parts[0].split('.')
+soversion = numeric[0]
+version_conf = configuration_data({
+  'MAJOR': numeric[0], 'MINOR': numeric[1], 'PATCH': numeric[2],
+  'PRERELEASE': version_parts.length() > 1 ? version_parts[1] : '',
+  'VERSION': full_version,
+})
+
+add_project_arguments(cc.get_supported_arguments(
+  '-Wshadow', '-Wstrict-prototypes', '-Wmissing-prototypes', '-Wformat=2', '-Wvla', '-Wundef'),
+  language: 'c')
+if host_system == 'linux'
+  add_project_arguments('-D_POSIX_C_SOURCE=200809L', language: 'c')
+endif
+
+subdir('include/minpocket/ui')
+public_inc = include_directories('include')
+src_inc = include_directories('src')
+font_inc = include_directories('fonts/monogram')
+clay_inc = include_directories('vendor/clay', is_system: true)
+
+# Default theme tokens: validated and turned into an internal header.
+tokens_json = files('themes/default/tokens.json')
+default_tokens_h = custom_target('default-tokens.h',
+  input: tokens_json, output: 'default-tokens.h',
+  command: [py, files('tools/gen-tokens.py'), '@INPUT@', '@OUTPUT@'])
+
+# Internal core: canvas, Monogram text, PPM I/O, Clay. Linked whole into the
+# shared library with hidden visibility; tests and examples link it directly.
+clay_c_args = cc.get_supported_arguments('-Wno-missing-prototypes', '-Wno-shadow', '-Wno-unused-parameter',
+  '-Wno-missing-field-initializers', '-Wno-pedantic', '-Wno-strict-prototypes', '-Wno-sign-compare',
+  '-Wno-unused-variable', '-Wno-unused-function', '-Wno-format-nonliteral', '-Wno-undef')
+clay_lib = static_library('mp-ui-clay', 'src/layout/clay-impl.c',
+  include_directories: clay_inc, c_args: clay_c_args,
+  gnu_symbol_visibility: 'hidden', pic: true, install: false)
+root_inc = include_directories('.')
+core_lib = static_library('mp-ui-core',
+  'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c', default_tokens_h,
+  include_directories: [root_inc, public_inc, src_inc, font_inc],
+  gnu_symbol_visibility: 'hidden', pic: true, install: false)
+core_dep = declare_dependency(link_with: core_lib, sources: default_tokens_h,
+  include_directories: [root_inc, src_inc])
+
+# Public shared library ----------------------------------------------------
+map_file = files('src/libminpocket-ui.map')
+lib_link_args = []
+lib_link_depends = [map_file]
+if host_system == 'darwin'
+  darwin_exports = custom_target('libminpocket-ui.exports',
+    input: map_file, output: 'libminpocket-ui.exports',
+    command: [py, files('tools/abi-check.py'), 'darwin-exports', '@INPUT@', '@OUTPUT@'])
+  lib_link_args += ['-Wl,-exported_symbols_list,' + darwin_exports.full_path()]
+  lib_link_depends += [darwin_exports]
+else
+  lib_link_args += ['-Wl,--version-script=' + (meson.current_source_dir() / 'src' / 'libminpocket-ui.map'),
+                    '-Wl,--no-undefined', '-Wl,-z,relro', '-Wl,-z,now']
+endif
+
+libminpocket_ui = shared_library('minpocket-ui',
+  'src/version.c', 'src/features.c', version_h,
+  include_directories: public_inc,
+  link_whole: [core_lib, clay_lib],
+  gnu_symbol_visibility: 'hidden',
+  link_args: lib_link_args, link_depends: lib_link_depends,
+  version: version_parts[0], soversion: soversion,
+  darwin_versions: [soversion, version_parts[0]],
+  install: true)
+
+minpocket_ui_dep = declare_dependency(link_with: libminpocket_ui,
+  include_directories: public_inc, sources: version_h)
+meson.override_dependency('minpocket-ui', minpocket_ui_dep)
+
+import('pkgconfig').generate(libminpocket_ui,
+  name: 'minpocket-ui',
+  description: 'MinPocket UI: native C UI framework (tokens, components, layout, motion)',
+  url: 'https://github.com/mriverodorta/minpocketui',
+  version: full_version)
+
+install_data('themes/default/tokens.json', install_dir: get_option('datadir') / 'minpocket-ui' / 'themes' / 'default')
+install_data('LICENSE', 'THIRD_PARTY.md', 'vendor/clay/LICENSE.md', 'fonts/monogram/CC0-1.0.txt',
+  rename: ['LICENSE', 'THIRD_PARTY.md', 'clay-LICENSE.md', 'monogram-CC0-1.0.txt'],
+  install_dir: get_option('datadir') / 'doc' / 'minpocket-ui')
+
+# Desktop backend (SDL2) ---------------------------------------------------
+sdl_dep = dependency('sdl2', required: get_option('sdl'))
+if sdl_dep.found()
+  sdl_lib = static_library('mp-ui-sdl', 'src/backend/sdl.c',
+    include_directories: src_inc, dependencies: sdl_dep,
+    c_args: cc.get_supported_arguments('-Wno-pedantic'), install: false)
+  backend_dep = declare_dependency(link_with: sdl_lib, dependencies: sdl_dep,
+    compile_args: '-DMP_UI_HAVE_SDL=1')
+else
+  backend_dep = declare_dependency()
+endif
+
+if get_option('examples')
+  subdir('examples/hello')
+endif
+if get_option('tests')
+  subdir('tests')
+endif

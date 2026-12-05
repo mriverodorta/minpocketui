@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+option('sdl', type: 'feature', value: 'auto', description: 'SDL2 desktop backend (development, Viewer)')
+option('examples', type: 'boolean', value: true, description: 'Build the examples')
+option('tests', type: 'boolean', value: true, description: 'Build and register the tests')

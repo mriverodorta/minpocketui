@@ -1,0 +1,18 @@
+# Build trees
+/build*/
+/subprojects/packagecache/
+*.actual.ppm
+# Editor and OS files
+.DS_Store
+*.swp
+*~
+.vscode/
+.idea/
+.cache/
+compile_commands.json
+__pycache__/
+# Never commit environment or credential files (also enforced by tools/audit.py)
+.env
+.env.*
+*.pem
+*.key

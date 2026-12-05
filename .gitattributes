@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.ppm binary
+# Upstream Monogram files keep their original bytes (CRLF), matching provenance.json.
+fonts/monogram/monogram-bitmap.json -text
+fonts/monogram/upstream-credits.txt -text

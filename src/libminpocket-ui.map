@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Symbol version map of libminpocket-ui.so.2.
+ * During 2.0.0-pre.N the node may still change. From 2.0.0 final, existing
+ * nodes are frozen: new functions go into a new node that inherits the
+ * previous one, for example MINPOCKET_UI_2.1 { ... } MINPOCKET_UI_2.0; */
+MINPOCKET_UI_2.0 {
+  global:
+    mp_ui_has;
+    mp_ui_version;
+  local:
+    *;
+};

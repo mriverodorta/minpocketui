@@ -1,0 +1,121 @@
+# MinPocket UI
+
+A native C UI framework for MinPocket handhelds and their apps: Tailwind-style design tokens and recipes,
+shadcn/Radix-style layered components (headless behaviours plus styled parts), flex and grid layout on a private
+[Clay](https://github.com/nicbarker/clay) solver, gamepad focus and actions, springs and FLIP animation, and a retained
+engine that repaints only what changed.
+
+**Status: 2.0.0-pre.1, project skeleton.** This release sets up the library, ABI, build, tests and CI. The public API
+is only `mp_ui_version()` and `mp_ui_has()`; the framework itself lands in the following pre-releases. Breaking
+changes are allowed until 2.0.0. See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and roadmap.
+
+## What you get
+
+| | |
+|---|---|
+| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.1, exports versioned with a symbol map |
+| Headers | `#include <minpocket/ui/ui.h>`; every public name starts with `mp_ui_` / `MP_UI_` |
+| pkg-config | `minpocket-ui` |
+| Default theme | `themes/default/tokens.json`: colour roles, spacing, radius, type, motion, sizes, breakpoints |
+| Font | Monogram bitmap font (CC0), compiled in |
+| Backends | Device backend (later), SDL2 desktop backend for development, headless renderer for golden tests |
+
+## Using the library
+
+Apps link the SONAME only and never require a version. The system can replace the library with a newer 2.x at any
+time, so check capabilities at run time:
+
+```c
+#include <minpocket/ui/ui.h>
+#include <stdio.h>
+
+int main(void) {
+  printf("MinPocket UI %s\n", mp_ui_version());
+  if (!mp_ui_has(MP_UI_FEATURE_CORE))
+    return 1;
+  return 0;
+}
+```
+
+```sh
+cc app.c $(pkg-config --cflags --libs minpocket-ui)
+```
+
+Feature identifiers are never reused, and an unknown identifier simply returns `false`.
+
+## Building
+
+Requirements: a C11 compiler, [Meson](https://mesonbuild.com) 1.3 or newer, Ninja and Python 3. SDL2 is optional
+(desktop backend and example).
+
+```sh
+meson setup build
+meson compile -C build
+meson test -C build
+./build/examples/hello/mp-ui-hello              # window with the library version (needs SDL2)
+./build/examples/hello/mp-ui-hello --headless hello.ppm
+```
+
+Cross build for 64-bit ARM Linux (glibc), with the Debian/Ubuntu `gcc-aarch64-linux-gnu` toolchain:
+
+```sh
+meson setup build-aarch64 --cross-file cross/aarch64-linux-gnu.ini -Dsdl=disabled
+meson compile -C build-aarch64
+```
+
+Add `--cross-file cross/aarch64-qemu.ini` to run the tests under `qemu-user`.
+
+Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `tests`.
+
+## Tests
+
+`meson test` runs:
+
+- unit tests for the API and the text renderer;
+- a headless golden-image test against a synthetic fixture (`tests/golden/`);
+- the ABI check: exported symbols must match `src/libminpocket-ui.map`, carry its version node, use the `mp_ui_`
+  prefix, and include nothing from Clay; public headers never mention Clay;
+- token and font table validation;
+- the source audit (below) and a test that proves it blocks planted samples.
+
+CI (GitHub Actions) runs the same on Linux x86_64 with GCC, Clang and Clang with sanitizers, on an aarch64 cross build
+under qemu, and on macOS with SDL2.
+
+## Source audit
+
+`tools/audit.py` blocks private or unsafe material: credentials and keys, environment and Wi-Fi files, personal paths
+and addresses, images and firmware or game files, and any binary that is not an approved synthetic golden image.
+Enable the git hooks once per clone:
+
+```sh
+tools/install-hooks.sh
+```
+
+The pre-commit hook scans the staged files, the pre-push hook every commit being pushed, and CI the whole history.
+
+## Repository layout
+
+```
+include/minpocket/ui/   public headers
+src/                    library sources (core canvas, layout glue, backends) and the symbol map
+vendor/clay/            Clay 0.14, zlib, private solver (modified, see its README)
+fonts/monogram/         Monogram font, CC0
+themes/default/         default design tokens
+examples/hello/         desktop / headless example
+tests/                  unit, golden, audit tests
+tools/                  token generator, ABI check, audit and git hooks
+cross/                  Meson cross files
+docs/                   design document
+```
+
+## Licence
+
+MinPocket UI is free software: you can redistribute it and/or modify it under the terms of the GNU Lesser General
+Public License, version 2.1 only (`LGPL-2.1-only`, see [LICENSE](LICENSE)). Applications, including closed-source
+ones, may link the shared library dynamically.
+
+Copyright (C) 2026 Maikel Dorta.
+
+Third-party components keep their own licences: see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+Contributions are welcome under the [Developer Certificate of Origin](CONTRIBUTING.md).

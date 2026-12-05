@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: LGPL-2.1-only
+# Scans every commit about to be pushed. Enable with tools/install-hooks.sh.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac   # branch deletion
+  case "$remote_sha" in
+    *[!0]*) python3 tools/audit.py --commits "$remote_sha..$local_sha" || status=1 ;;
+    *) python3 tools/audit.py --commits "$local_sha" --not --remotes || status=1 ;;
+  esac
+done
+[ "$status" -eq 0 ] || echo "pre-push: blocked by tools/audit.py" >&2
+exit "$status"

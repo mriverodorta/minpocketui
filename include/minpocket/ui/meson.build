@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-only
+version_h = configure_file(input: 'version.h.in', output: 'version.h',
+  configuration: version_conf, format: 'cmake@',
+  install: true, install_dir: get_option('includedir') / 'minpocket' / 'ui')
+install_headers('export.h', 'features.h', 'ui.h', subdir: 'minpocket' / 'ui')

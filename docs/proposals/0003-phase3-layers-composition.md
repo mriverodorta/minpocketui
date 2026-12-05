@@ -1,6 +1,6 @@
 # Proposal 0003: phase 3, layers and composition
 
-Status: **approved 2026-12-05** (owner: "yes i approve it"); milestone 1 done (results below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
+Status: **approved 2026-12-05** (owner: "yes i approve it"); milestones 1-2 done (results and notes below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
 blit/rotate path, overlay plane for system HUD and toasts), with the design in §6.3-6.7. Like 0001 and 0002, the API
 shape and the order of work are reviewed before anything is built.
 
@@ -133,4 +133,15 @@ against the reference rotation.
 Consequences for the next milestones: oriented targets (milestone 2) are worth doing, since they turn rotation into
 copies; damage-aware presents (milestone 3) use the CPU below the threshold and the RGA above it; the rotating plane
 is tried before the RGA for full-screen app frames.
+
+## Milestone 2 notes (2.0.0-pre.4)
+
+`mp_ui_target` gained `orientation` as sketched, appended after `age`. The engine paints the damaged area into an
+internal upright buffer (allocated on the first oriented render, one output-sized buffer) and copies those rectangles
+rotated into the target, so every drawing primitive stays row-based. `mp_ui_render()` keeps reporting damage in the
+UI's coordinates; `mp_ui_target_rect()` maps a rectangle to the buffer's, rather than a second output array. Tests
+check each orientation against the upright render, full and incremental with double buffering, that only pixels
+inside the mapped damage change, and that an older struct means upright. On a desktop the rotated copy adds about
+0.5 ms to a full 960x720 repaint and little to small damage; the MP1 figure comes with milestone 3, when the OS
+presents a portrait buffer.
 

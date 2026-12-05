@@ -3,6 +3,20 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.4 (unreleased)
+
+Phase 3 (layers and composition), as approved in [proposal 0003](docs/proposals/0003-phase3-layers-composition.md).
+
+- Oriented targets (`MP_UI_FEATURE_ORIENTED_TARGETS`): `mp_ui_target.orientation` (`MP_UI_ORIENT_0/90/180/270`, a
+  clockwise rotation) renders into a buffer stored rotated, for panels mounted sideways; the MP1's 720x960 panel takes
+  a 960x720 UI with `MP_UI_ORIENT_270`. Only the damaged area is painted upright and copied rotated, so presenting
+  needs row copies instead of a rotation. `mp_ui_target_rect()` maps a damage rectangle to the buffer's coordinates.
+  The field is appended; callers built against an older, shorter struct get 0 (upright).
+- Callers that fill `mp_ui_target` positionally now get a missing-initializer warning under `-Wextra`; the examples
+  and README use designated initializers.
+- `mp-ui-bench --orientation` and `mp-ui-settings --headless ... --orientation`.
+- Milestone 1 measured how frames reach the MP1's portrait panel (proposal 0003, "Milestone 1 results").
+
 ## 2.0.0-pre.3 (2026-12-05)
 
 A settings screen (roadmap phase 2), as approved in [proposal 0002](docs/proposals/0002-phase2-settings-slice.md).

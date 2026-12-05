@@ -4,6 +4,7 @@
 #include "internal.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "core/canvas.h"
@@ -232,16 +233,78 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   }
 }
 
-int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
-  if (!ui || !target)
-    return -1;
+/* ---- Oriented targets ---- */
+
+static mp_ui_target read_target(const mp_ui_target *target) {
   mp_ui_target t;
   size_t n = target->size ? (target->size < sizeof(t) ? target->size : sizeof(t)) : sizeof(t);
   memset(&t, 0, sizeof(t));
   memcpy(&t, target, n);
+  return t;
+}
+
+static bool turned(uint32_t orientation) { return orientation == MP_UI_ORIENT_90 || orientation == MP_UI_ORIENT_270; }
+
+/* r in the UI's coordinates (w x h output) -> the buffer's. */
+static mp_ui_rect orient_rect(uint32_t o, int w, int h, mp_ui_rect r) {
+  switch (o) {
+  case MP_UI_ORIENT_90:
+    return (mp_ui_rect){h - r.y - r.h, r.x, r.h, r.w};
+  case MP_UI_ORIENT_180:
+    return (mp_ui_rect){w - r.x - r.w, h - r.y - r.h, r.w, r.h};
+  case MP_UI_ORIENT_270:
+    return (mp_ui_rect){r.y, w - r.x - r.w, r.h, r.w};
+  default:
+    return r;
+  }
+}
+
+mp_ui_rect mp_ui_target_rect(const mp_ui_target *target, mp_ui_rect rect) {
+  if (!target)
+    return (mp_ui_rect){0, 0, 0, 0};
+  mp_ui_target t = read_target(target);
+  if (t.orientation > MP_UI_ORIENT_270 || t.width <= 0 || t.height <= 0)
+    return (mp_ui_rect){0, 0, 0, 0};
+  int w = turned(t.orientation) ? t.height : t.width, h = turned(t.orientation) ? t.width : t.height;
+  return orient_rect(t.orientation, w, h, rect);
+}
+
+/* Copies rect r of the upright image (w x h, stride w) into the rotated buffer. The
+ * reads walk rows; the writes stay within a 16-pixel band of buffer rows at a time. */
+static void copy_oriented(const uint32_t *up, int w, int h, uint32_t *dst, int stride, uint32_t o, mp_ui_rect r) {
+  if (o == MP_UI_ORIENT_180) {
+    for (int y = r.y; y < r.y + r.h; ++y) {
+      const uint32_t *s = up + (size_t)y * (size_t)w;
+      uint32_t *d = dst + (size_t)(h - 1 - y) * (size_t)stride;
+      for (int x = r.x; x < r.x + r.w; ++x)
+        d[w - 1 - x] = s[x];
+    }
+    return;
+  }
+  enum { BAND = 16 };
+  for (int x0 = r.x; x0 < r.x + r.w; x0 += BAND) {
+    int x1 = x0 + BAND < r.x + r.w ? x0 + BAND : r.x + r.w;
+    for (int y = r.y; y < r.y + r.h; ++y) {
+      const uint32_t *s = up + (size_t)y * (size_t)w;
+      if (o == MP_UI_ORIENT_90) /* (x, y) -> (h - 1 - y, x) */
+        for (int x = x0; x < x1; ++x)
+          dst[(size_t)x * (size_t)stride + (size_t)(h - 1 - y)] = s[x];
+      else /* 270: (x, y) -> (y, w - 1 - x) */
+        for (int x = x0; x < x1; ++x)
+          dst[(size_t)(w - 1 - x) * (size_t)stride + (size_t)y] = s[x];
+    }
+  }
+}
+
+int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
+  if (!ui || !target)
+    return -1;
+  mp_ui_target t = read_target(target);
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   int stride = t.stride ? t.stride : t.width;
-  if (!t.pixels || t.width != out_w || t.height != out_h || stride < t.width)
+  bool turn = turned(t.orientation);
+  if (!t.pixels || t.orientation > MP_UI_ORIENT_270 || t.width != (turn ? out_h : out_w) ||
+      t.height != (turn ? out_w : out_h) || stride < t.width)
     return -1;
   if (ui->frame == 0)
     return 0;
@@ -264,7 +327,19 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
 
   const mp_ui__list *list = &ui->lists[ui->current];
   mp_ui__canvas canvas;
-  mp_ui__canvas_wrap(&canvas, t.pixels, t.width, t.height, stride);
+  if (t.orientation != MP_UI_ORIENT_0) {
+    size_t px = (size_t)out_w * (size_t)out_h;
+    if (ui->upright_px != px) {
+      uint32_t *grown = realloc(ui->upright, px * sizeof(uint32_t));
+      if (!grown)
+        return -1;
+      ui->upright = grown;
+      ui->upright_px = px;
+    }
+    mp_ui__canvas_wrap(&canvas, ui->upright, out_w, out_h, out_w);
+  } else {
+    mp_ui__canvas_wrap(&canvas, t.pixels, t.width, t.height, stride);
+  }
   uint32_t background = mp_ui__color(ui, MP_UI_C_BG);
   for (int r = 0; r < region.count; ++r) {
     mp_ui_rect rect = region.rects[r];
@@ -285,6 +360,9 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
       }
     }
   }
+  if (t.orientation != MP_UI_ORIENT_0)
+    for (int r = 0; r < region.count; ++r)
+      copy_oriented(ui->upright, out_w, out_h, t.pixels, stride, t.orientation, region.rects[r]);
   uint64_t painted = 0;
   for (int r = 0; r < region.count; ++r)
     painted += (uint64_t)region.rects[r].w * (uint64_t)region.rects[r].h;

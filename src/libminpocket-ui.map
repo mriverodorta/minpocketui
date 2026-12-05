@@ -51,6 +51,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_step;
     mp_ui_style_merge;
     mp_ui_switch_row;
+    mp_ui_target_rect;
     mp_ui_text;
     mp_ui_theme_color;
     mp_ui_theme_default;

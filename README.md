@@ -68,8 +68,9 @@ mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 
 /* each frame: */
 mp_ui_step(ui, declare, &model, now_us);  /* declares only after mp_ui_invalidate() */
 mp_ui_rect damage[MP_UI_MAX_DAMAGE_RECTS];
-int n = mp_ui_render(ui, &(mp_ui_target){sizeof(mp_ui_target), pixels, 640, 480, 640, buffer_age}, damage,
-                     MP_UI_MAX_DAMAGE_RECTS);
+mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = pixels, .width = 640, .height = 480,
+                       .age = buffer_age}; /* .orientation for a rotated panel */
+int n = mp_ui_render(ui, &target, damage, MP_UI_MAX_DAMAGE_RECTS);
 /* present the n damage rectangles */
 ```
 

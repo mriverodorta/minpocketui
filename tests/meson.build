@@ -5,6 +5,7 @@ test('engine', executable('test-engine', 'test-engine.c', dependencies: minpocke
 test('state', executable('test-state', 'test-state.c', dependencies: core_dep), suite: 'unit')
 test('input', executable('test-input', 'test-input.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('components', executable('test-components', 'test-components.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('orient', executable('test-orient', 'test-orient.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
 foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog']
@@ -26,6 +27,9 @@ if get_option('examples')
   test('settings-headless', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings.ppm',
            '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke')
+  test('settings-headless-270', settings_example,
+    args: ['--headless', meson.current_build_dir() / 'settings-270.ppm', '--orientation', '270',
+           '--actions', 'accept,down,info'], suite: 'smoke')
   test('hello-headless', hello,
     args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke')
 endif

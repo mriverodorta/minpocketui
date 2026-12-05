@@ -39,7 +39,8 @@ static void declare(mp_ui *ui, void *user) {
 }
 
 static int render(mp_ui *ui, uint32_t *px, unsigned age, mp_ui_rect *rects) {
-  mp_ui_target target = {sizeof(mp_ui_target), px, W, H, W, age};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = px, .width = W, .height = H,
+                         .stride = W, .age = age};
   return mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
 }
 

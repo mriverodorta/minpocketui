@@ -16,6 +16,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_LAYERS:
   case MP_UI_FEATURE_ICONS:
   case MP_UI_FEATURE_SETTINGS_COMPONENTS:
+  case MP_UI_FEATURE_ORIENTED_TARGETS:
     return true;
   default:
     return false;

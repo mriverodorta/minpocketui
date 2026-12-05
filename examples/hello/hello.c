@@ -72,7 +72,8 @@ int main(int argc, char **argv) {
     return 1;
   mp_ui_set_perf_hud(ui, hud);
   mp_ui_step(ui, declare, NULL, 0);
-  mp_ui_target target = {sizeof(mp_ui_target), canvas.pixels, WIDTH, HEIGHT, WIDTH, 0};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = canvas.pixels, .width = WIDTH, .height = HEIGHT,
+                         .stride = WIDTH, .age = 0};
   if (mp_ui_last_error(ui) != 0 || mp_ui_render(ui, &target, NULL, 0) < 1) {
     fprintf(stderr, "mp-ui-hello: engine error %d\n", mp_ui_last_error(ui));
     return 1;

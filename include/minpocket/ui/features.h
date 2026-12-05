@@ -35,6 +35,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_LAYERS = 10,  /* style.layer: modal layers that hold focus */
   MP_UI_FEATURE_ICONS = 11,   /* icons.h: built-in icons and button glyphs */
   MP_UI_FEATURE_SETTINGS_COMPONENTS = 12, /* components.h: page, rail, rows, dialogs, legend bar */
+  MP_UI_FEATURE_ORIENTED_TARGETS = 13,    /* render.h: mp_ui_target.orientation, mp_ui_target_rect() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

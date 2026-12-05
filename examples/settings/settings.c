@@ -4,7 +4,7 @@
  * driven by a list of actions and written to a PPM file with --headless.
  *
  *   mp-ui-settings [--scale N] [--frames N] [--reduced-motion]
- *   mp-ui-settings --headless OUT.ppm [--actions down,accept,right,...]
+ *   mp-ui-settings --headless OUT.ppm [--actions down,accept,right,...] [--orientation 0|90|180|270]
  *
  * Keys: arrows, Enter (accept), Backspace/Escape (back), I (info),
  * X (secondary), M (menu). The window closes when BACK leaves the screen. */
@@ -34,7 +34,7 @@ static mp_ui_action parse_action(const char *name, size_t len) {
 }
 
 /* Feeds each action as a press and release, letting motion settle between them. */
-static int run_headless(mp_ui *ui, settings_model *m, const char *actions, const char *out) {
+static int run_headless(mp_ui *ui, settings_model *m, const char *actions, const char *out, int degrees) {
   uint64_t now = 0;
   mp_ui_step(ui, settings_declare, m, now);
   for (const char *p = actions; p && *p;) {
@@ -52,10 +52,15 @@ static int run_headless(mp_ui *ui, settings_model *m, const char *actions, const
   }
   now += 1000000;
   mp_ui_step(ui, settings_declare, m, now);
+  /* The PPM shows the buffer as stored: rotated when an orientation is given. */
+  uint32_t orientation = (uint32_t)(degrees / 90);
+  bool turned = orientation == MP_UI_ORIENT_90 || orientation == MP_UI_ORIENT_270;
+  int bw = turned ? SETTINGS_HEIGHT : SETTINGS_WIDTH, bh = turned ? SETTINGS_WIDTH : SETTINGS_HEIGHT;
   mp_ui__canvas canvas;
-  if (mp_ui_last_error(ui) != 0 || mp_ui__canvas_init(&canvas, SETTINGS_WIDTH, SETTINGS_HEIGHT) != 0)
+  if (mp_ui_last_error(ui) != 0 || mp_ui__canvas_init(&canvas, bw, bh) != 0)
     return 1;
-  mp_ui_target target = {sizeof(mp_ui_target), canvas.pixels, SETTINGS_WIDTH, SETTINGS_HEIGHT, SETTINGS_WIDTH, 0};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = canvas.pixels, .width = bw, .height = bh,
+                         .age = 0, .orientation = orientation};
   int status = mp_ui_render(ui, &target, NULL, 0) == 1 ? mp_ui__ppm_write(&canvas, out) : -1;
   mp_ui__canvas_free(&canvas);
   return status == 0 ? 0 : 1;
@@ -97,7 +102,8 @@ static int run_window(mp_ui *ui, settings_model *m, int scale, int max_frames) {
     goto out;
   }
   SDL_RenderSetLogicalSize(renderer, SETTINGS_WIDTH, SETTINGS_HEIGHT);
-  mp_ui_target target = {sizeof(mp_ui_target), pixels, SETTINGS_WIDTH, SETTINGS_HEIGHT, SETTINGS_WIDTH, 0};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = pixels, .width = SETTINGS_WIDTH,
+                         .height = SETTINGS_HEIGHT, .stride = SETTINGS_WIDTH, .age = 0};
   for (int frame = 0; !m->quit && (max_frames <= 0 || frame < max_frames); ++frame) {
     uint64_t now = SDL_GetTicks64() * 1000u;
     int64_t wait = mp_ui_step(ui, settings_declare, m, now);
@@ -141,7 +147,7 @@ out:
 
 int main(int argc, char **argv) {
   const char *headless = NULL, *actions = NULL;
-  int scale = 1, frames = 0;
+  int scale = 1, frames = 0, degrees = 0;
   bool reduced = false;
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--headless") && i + 1 < argc)
@@ -152,12 +158,14 @@ int main(int argc, char **argv) {
       scale = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc)
       frames = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "--orientation") && i + 1 < argc)
+      degrees = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--reduced-motion"))
       reduced = true;
     else {
       fprintf(stderr,
               "usage: %s [--scale N] [--frames N] [--reduced-motion]\n"
-              "       %s --headless OUT.ppm [--actions down,accept,...]\n",
+              "       %s --headless OUT.ppm [--actions down,accept,...] [--orientation 0|90|180|270]\n",
               argv[0], argv[0]);
       return 2;
     }
@@ -171,7 +179,7 @@ int main(int argc, char **argv) {
   settings_init(&model);
   int status;
   if (headless) {
-    status = run_headless(ui, &model, actions, headless);
+    status = degrees % 90 || degrees < 0 || degrees > 270 ? 2 : run_headless(ui, &model, actions, headless, degrees);
   } else {
 #ifdef MP_UI_HAVE_SDL
     status = run_window(ui, &model, scale < 1 ? 1 : scale, frames);

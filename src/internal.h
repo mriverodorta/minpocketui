@@ -180,6 +180,11 @@ struct mp_ui {
   /* perf HUD */
   mp_ui_stats stats;
   bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
+
+  /* oriented targets (render.c): the damage is painted here upright, then
+   * copied rotated into the target. Allocated on first use. */
+  uint32_t *upright;
+  size_t upright_px;
 };
 
 /* input.c */

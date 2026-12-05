@@ -219,7 +219,8 @@ int main(int argc, char **argv) {
     fprintf(stderr, "scene %s: engine error %d\n", argv[1], mp_ui_last_error(ui));
     return 1;
   }
-  mp_ui_target target = {sizeof(mp_ui_target), actual.pixels, W, H, W, 0};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = actual.pixels, .width = W, .height = H,
+                         .stride = W, .age = 0};
   if (mp_ui_render(ui, &target, NULL, 0) != 1)
     return 1;
   mp_ui_destroy(ui);

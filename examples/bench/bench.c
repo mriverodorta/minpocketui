@@ -3,14 +3,16 @@
 /* mp-ui-bench: headless timing of the engine on a settings-like screen, using
  * only the public API.
  *
- *   mp-ui-bench [--quick] [--frames N] [--idle SECONDS] [--width W --height H]
+ *   mp-ui-bench [--quick] [--frames N] [--idle SECONDS] [--width W --height H] [--orientation 0|90|180|270]
  *
  * Reports, in microseconds: create, first step and full render; then for N
  * frames each of "value change" (one row's text), "focus move" (two rows'
  * colours) and "same tree" (invalidate without a change): step and render
  * cost and the damaged area. Last, the idle loop a host would run
  * (mp_ui_step(), then block until input when it returns MP_UI_IDLE) for the
- * given seconds, counting loop wakeups, context switches and CPU time. */
+ * given seconds, counting loop wakeups, context switches and CPU time.
+ * --orientation renders into a buffer rotated by that many degrees, as for a
+ * panel mounted sideways (the MP1 uses 270). */
 #define _DEFAULT_SOURCE /* ru_nvcsw on glibc and musl */
 #define _DARWIN_C_SOURCE /* and on macOS */
 #include <minpocket/ui/ui.h>
@@ -94,7 +96,7 @@ static void on_alarm(int sig) {
 }
 
 int main(int argc, char **argv) {
-  int frames = 300, idle_s = 30, width = 960, height = 720;
+  int frames = 300, idle_s = 30, width = 960, height = 720, degrees = 0;
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--quick")) {
       frames = 20;
@@ -107,13 +109,19 @@ int main(int argc, char **argv) {
       width = atoi(argv[++i]);
     } else if (!strcmp(argv[i], "--height") && i + 1 < argc) {
       height = atoi(argv[++i]);
+    } else if (!strcmp(argv[i], "--orientation") && i + 1 < argc) {
+      degrees = atoi(argv[++i]);
     } else {
-      fprintf(stderr, "usage: %s [--quick] [--frames N] [--idle SECONDS] [--width W --height H]\n", argv[0]);
+      fprintf(stderr, "usage: %s [--quick] [--frames N] [--idle SECONDS] [--width W --height H] "
+                      "[--orientation 0|90|180|270]\n",
+              argv[0]);
       return 2;
     }
   }
-  if (frames < 1 || idle_s < 0 || width < 1 || height < 1)
+  if (frames < 1 || idle_s < 0 || width < 1 || height < 1 || degrees % 90 || degrees < 0 || degrees > 270)
     return 2;
+  uint32_t orientation = (uint32_t)(degrees / 90);
+  bool turned = orientation == MP_UI_ORIENT_90 || orientation == MP_UI_ORIENT_270;
 
   uint32_t *pixels = calloc((size_t)width * (size_t)height, sizeof(uint32_t));
   uint64_t *step_us = calloc((size_t)frames, sizeof(uint64_t));
@@ -123,9 +131,11 @@ int main(int argc, char **argv) {
     return 1;
   model m = {.value = {50, 5, 10, 200, 0, 60, 1, 24}, .focus = 0};
   mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
-  mp_ui_target target = {sizeof(mp_ui_target), pixels, width, height, width, 0};
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = pixels, .width = turned ? height : width,
+                         .height = turned ? width : height, .age = 0, .orientation = orientation};
 
-  printf("mp-ui-bench %s, %dx%d, %d frames per case\n", mp_ui_version(), width, height, frames);
+  printf("mp-ui-bench %s, %dx%d, orientation %d, %d frames per case\n", mp_ui_version(), width, height, degrees,
+         frames);
   uint64_t t0 = now_us();
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = width, .height = height});
   uint64_t t1 = now_us();

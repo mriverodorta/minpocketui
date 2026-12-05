@@ -141,6 +141,11 @@ int main(int argc, char **argv) {
   }
   printf("create %llu us, first step %llu us, first full render %llu us\n", (unsigned long long)(t1 - t0),
          (unsigned long long)(t2 - t1), (unsigned long long)(t3 - t2));
+  target.age = 0; /* unknown buffer: full repaint of the retained list, no layout */
+  uint64_t t4 = now_us();
+  mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+  uint64_t t5 = now_us();
+  printf("steady full repaint %llu us\n", (unsigned long long)(t5 - t4));
 
   static const char *const cases[] = {"value change", "focus move", "same tree"};
   for (int c = 0; c < 3; ++c) {

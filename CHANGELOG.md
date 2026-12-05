@@ -36,6 +36,8 @@ On the MP1 (960x720): step 0.12-0.18 ms, value repaint ~0.01 ms, focus repaint ~
 1 wakeup in 30 s idle. Against the v1 SDK workspace component on the same screen and toolchain: 11-25x less CPU per
 update (v1 repaints the whole screen each time), the same cost for a full repaint, and the same idle behaviour.
 Rendering is CPU only in this release; the 2D blitter, GLES and display-plane backends come with roadmap phase 3.
+- musl support is tested: `cross/aarch64-linux-musl.ini` and a CI job on Alpine. The suite also passes with the
+  MinPocket Buildroot musl toolchain (gcc 13.4, cortex-a55).
 
 ## 2.0.0-pre.1 (unreleased)
 

@@ -97,6 +97,17 @@ meson compile -C build-aarch64
 
 Add `--cross-file cross/aarch64-qemu.ini` to run the tests under `qemu-user`.
 
+The library uses only portable C library calls and supports both glibc and musl. For musl (for example a
+Buildroot-based system image):
+
+```sh
+meson setup build-musl --cross-file cross/aarch64-linux-musl.ini -Dsdl=disabled
+```
+
+To use another toolchain prefix, add a second cross file that overrides `[binaries]`. To run the tests on an
+aarch64 host, also set `exe_wrapper` to the toolchain's `ld-musl-aarch64.so.1` and `needs_exe_wrapper = true` under
+`[properties]`.
+
 Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `tests`.
 
 ## Tests
@@ -112,8 +123,8 @@ Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `t
 - token and font table validation;
 - the source audit (below) and a test that proves it blocks planted samples.
 
-CI (GitHub Actions) runs the same on Linux x86_64 with GCC, Clang and Clang with sanitizers, on an aarch64 cross build
-under qemu, and on macOS with SDL2.
+CI (GitHub Actions) runs the same on Linux x86_64 with GCC, Clang and Clang with sanitizers, on musl (Alpine), on an
+aarch64 glibc cross build under qemu, and on macOS with SDL2.
 
 ## Source audit
 

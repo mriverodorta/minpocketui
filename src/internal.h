@@ -91,12 +91,13 @@ typedef struct mp_ui__list {
 
 /* ---- Damage history ---- */
 
-enum { MP_UI__HISTORY = 4 };
+enum { MP_UI__HISTORY = 8 };
 
 typedef struct mp_ui__damage {
   mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
   int count;
   bool full;
+  uint32_t frame; /* in the history: the step that produced it */
 } mp_ui__damage;
 
 /* ---- State store: small per-element records that survive frames ---- */
@@ -138,7 +139,11 @@ struct mp_ui {
   mp_ui__list lists[2];
   int current; /* index of the newest list */
   uint32_t frame; /* number of completed steps */
-  mp_ui__damage history[MP_UI__HISTORY]; /* history[frame % HISTORY] = damage of that frame */
+  /* The last MP_UI__HISTORY steps that changed something (steps without damage are not kept, so a buffer's age
+   * can span idle wakeups): history[n % HISTORY] is the n-th such step. history_lost is the frame + 1 of the newest
+   * entry overwritten so far (0 = none), so a render can tell when the damage it needs is gone. */
+  mp_ui__damage history[MP_UI__HISTORY];
+  uint32_t history_count, history_lost;
 
   mp_ui__state_slot state[MP_UI__STATE_SLOTS];
 
@@ -180,11 +185,6 @@ struct mp_ui {
   /* perf HUD */
   mp_ui_stats stats;
   bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
-
-  /* oriented targets (render.c): the damage is painted here upright, then
-   * copied rotated into the target. Allocated on first use. */
-  uint32_t *upright;
-  size_t upright_px;
 };
 
 /* input.c */

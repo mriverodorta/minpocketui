@@ -97,7 +97,6 @@ void mp_ui_destroy(mp_ui *ui) {
   free(ui->prev);
   free(ui->prev_handlers);
   free(ui->prev_text);
-  free(ui->upright);
   free(ui);
 }
 

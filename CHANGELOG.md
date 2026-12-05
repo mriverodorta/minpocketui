@@ -9,9 +9,12 @@ Phase 3 (layers and composition), as approved in [proposal 0003](docs/proposals/
 
 - Oriented targets (`MP_UI_FEATURE_ORIENTED_TARGETS`): `mp_ui_target.orientation` (`MP_UI_ORIENT_0/90/180/270`, a
   clockwise rotation) renders into a buffer stored rotated, for panels mounted sideways; the MP1's 720x960 panel takes
-  a 960x720 UI with `MP_UI_ORIENT_270`. Only the damaged area is painted upright and copied rotated, so presenting
-  needs row copies instead of a rotation. `mp_ui_target_rect()` maps a damage rectangle to the buffer's coordinates.
+  a 960x720 UI with `MP_UI_ORIENT_270`. The damaged area is painted in place, each primitive writing its turned
+  pixels (no upright pass and no rotation afterwards), so presenting needs row copies instead of a rotation. `mp_ui_target_rect()` maps a damage rectangle to the buffer's coordinates.
   The field is appended; callers built against an older, shorter struct get 0 (upright).
+- Buffer age: steps that change nothing no longer use up the damage history, which now keeps the last 8 changes. A
+  host that renders straight into its double buffers counts age in steps (`mp_ui_stats.frames`) and repaints only
+  what changed even when idle wakeups happened in between; before, five steps of any kind forced a full repaint.
 - Callers that fill `mp_ui_target` positionally now get a missing-initializer warning under `-Wextra`; the examples
   and README use designated initializers.
 - `mp-ui-bench --orientation` and `mp-ui-settings --headless ... --orientation`.

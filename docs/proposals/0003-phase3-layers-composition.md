@@ -166,3 +166,28 @@ whole landscape frames):
 - System CPU is better than v1, so that exit condition is met. App CPU is not: the rotation moved from the system
   into the app (about 4 ms per present for this screen's damage), although the system saves more than the app
   spends. Milestone 4 should paint oriented damage without the upright pass or rotate it in blocks, and measure again.
+
+### Follow-up: the app's CPU (2026-12-05)
+
+The app's extra CPU had three causes. The engine painted oriented damage twice: upright first, then a rotated copy.
+The device host then copied the canvas into its surface buffer, which in portrait means many short rows. The damage
+history also counted steps that changed nothing, so a buffer rendered directly after a few idle wakeups was
+repainted whole. Fixed in 2.0.0-pre.4: oriented targets are painted in place (every fill and image pixel lands at its
+turned position), and the history keeps the last 8 steps that changed something. The host now renders straight into
+its two surface buffers, each with its own age.
+
+Measured on the MP1 with the same binary switching between both paths:
+
+| | v1 | UI 2, portrait in place | UI 2, phase 2 path |
+|---|---|---|---|
+| Navigation power | 2280 mW | 2121-2124 mW | 2330 mW |
+| App CPU, 20 s of navigation, 1.8 GHz fixed | | 360-370 ms | 410 ms |
+| System CPU, same | | 1290-1310 ms | 3915 ms |
+| App CPU, 20 s of navigation, default governor | 1040 ms | 880-900 ms | 600-640 ms |
+
+At a fixed clock the app now uses less CPU than on the phase 2 path. Under the default governor it still shows more
+CPU time, because the cores run at a lower clock once the system is no longer busy. Power, which is what counts, is
+7 % below v1 and 9 % below phase 2 while navigating. Idle power is unchanged.
+
+Rotation hardware is used only where it measures better. The RGA stays a candidate for apps that present whole
+landscape frames. UI 2 apps do not rotate at all.

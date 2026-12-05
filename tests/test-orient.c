@@ -167,6 +167,49 @@ int main(void) {
   CHECK(mp_ui_render(ui, (const mp_ui_target *)(void *)raw, rects, MP_UI_MAX_DAMAGE_RECTS) == 1);
   CHECK(same(upright, buffers[0][1], MP_UI_ORIENT_0, W));
 
+  /* Buffer age counts steps, and steps that change nothing do not use up the damage history: a buffer that missed
+   * many idle steps and one change repaints only that change; one that missed more changing steps than the history
+   * holds repaints everything. */
+  {
+    mp_ui_stats st = {.size = sizeof(mp_ui_stats)};
+    mp_ui_target late = target_of(buffers[3][0], MP_UI_ORIENT_270, H, 0);
+    m.selected = 0;
+    now += 500000;
+    mp_ui_invalidate(ui);
+    mp_ui_step(ui, declare, &m, now);
+    CHECK(mp_ui_render(ui, &late, rects, MP_UI_MAX_DAMAGE_RECTS) == 1); /* age 0: whole */
+    mp_ui_stats_get(ui, &st);
+    uint32_t rendered_at = st.frames;
+    for (int i = 0; i < 20; ++i) /* idle steps */
+      mp_ui_step(ui, declare, &m, now += 1000);
+    m.value = 99;
+    mp_ui_invalidate(ui);
+    mp_ui_step(ui, declare, &m, now += 1000);
+    mp_ui_stats_get(ui, &st);
+    late.age = st.frames - rendered_at;
+    CHECK(late.age > 20);
+    int n = mp_ui_render(ui, &late, rects, MP_UI_MAX_DAMAGE_RECTS);
+    CHECK(n > 0);
+    uint64_t px = 0;
+    for (int i = 0; i < n; ++i)
+      px += (uint64_t)rects[i].w * (uint64_t)rects[i].h;
+    CHECK(px < (uint64_t)N / 2);
+    up.age = 1; /* keep the upright reference current for the comparison */
+    rendered_at = st.frames;
+    for (int i = 0; i < 12; ++i) { /* more changing steps than the history keeps */
+      m.value = 100 + i;
+      m.selected = i % 4;
+      mp_ui_invalidate(ui);
+      mp_ui_step(ui, declare, &m, now += 1000);
+      CHECK(mp_ui_render(ui, &up, rects, MP_UI_MAX_DAMAGE_RECTS) >= 0);
+    }
+    mp_ui_stats_get(ui, &st);
+    late.age = st.frames - rendered_at;
+    n = mp_ui_render(ui, &late, rects, MP_UI_MAX_DAMAGE_RECTS);
+    CHECK(n == 1 && rects[0].w == W && rects[0].h == H);
+    CHECK(same(upright, buffers[3][0], MP_UI_ORIENT_270, H));
+  }
+
   mp_ui_destroy(ui);
   printf("orient: ok\n");
   return 0;

@@ -36,6 +36,28 @@ void mp_ui__canvas_wrap(mp_ui__canvas *canvas, uint32_t *pixels, int width, int 
   mp_ui__canvas_clip(canvas, 0, 0, width, height);
 }
 
+void mp_ui__canvas_wrap_oriented(mp_ui__canvas *canvas, uint32_t *pixels, int phys_w, int phys_h, int stride,
+                                 int orient) {
+  bool turn = orient == 1 || orient == 3;
+  mp_ui__canvas_wrap(canvas, pixels, turn ? phys_h : phys_w, turn ? phys_w : phys_h, stride ? stride : phys_w);
+  canvas->orient = orient;
+}
+
+/* Index of logical pixel (x, y) in the buffer. */
+static size_t at(const mp_ui__canvas *c, int x, int y) {
+  size_t s = (size_t)c->stride;
+  switch (c->orient) {
+  case 1: /* 90: (H-1-y, x) */
+    return (size_t)x * s + (size_t)(c->height - 1 - y);
+  case 2: /* 180 */
+    return (size_t)(c->height - 1 - y) * s + (size_t)(c->width - 1 - x);
+  case 3: /* 270: (y, W-1-x) */
+    return (size_t)(c->width - 1 - x) * s + (size_t)y;
+  default:
+    return (size_t)y * s + (size_t)x;
+  }
+}
+
 void mp_ui__canvas_clip(mp_ui__canvas *canvas, int x, int y, int w, int h) {
   canvas->clip_x0 = x < 0 ? 0 : x;
   canvas->clip_y0 = y < 0 ? 0 : y;
@@ -57,8 +79,22 @@ void mp_ui__fill_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, uint32_
   int x1 = x + w > canvas->clip_x1 ? canvas->clip_x1 : x + w;
   int y1 = y + h > canvas->clip_y1 ? canvas->clip_y1 : y + h;
   uint32_t alpha = argb >> 24;
-  if (alpha == 0)
+  if (alpha == 0 || x0 >= x1 || y0 >= y1)
     return;
+  if (canvas->orient) { /* the same fill, of the turned rectangle */
+    int W = canvas->width, H = canvas->height, t;
+    switch (canvas->orient) {
+    case 1:
+      t = x0, x0 = H - y1, y1 = x1, x1 = H - y0, y0 = t;
+      break;
+    case 2:
+      t = x0, x0 = W - x1, x1 = W - t, t = y0, y0 = H - y1, y1 = H - t;
+      break;
+    default:
+      t = x0, x0 = y0, y0 = W - x1, x1 = y1, y1 = W - t;
+      break;
+    }
+  }
   for (int row = y0; row < y1; ++row) {
     uint32_t *line = canvas->pixels + (size_t)row * (size_t)canvas->stride;
     if (alpha == 255) {
@@ -107,6 +143,14 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
   for (int row = y0; row < y1; ++row) {
     int64_t sy = (row - oy) * img_h / dh;
     const uint32_t *src = pixels + (size_t)sy * (size_t)img_stride;
+    if (canvas->orient) {
+      for (int col = x0; col < x1; ++col) {
+        uint32_t p = src[(col - ox) * img_w / dw], *d = canvas->pixels + at(canvas, col, row);
+        uint32_t a = p >> 24;
+        *d = a == 255 ? p : (a == 0 ? *d : blend(*d, p));
+      }
+      continue;
+    }
     uint32_t *line = canvas->pixels + (size_t)row * (size_t)canvas->stride;
     for (int col = x0; col < x1; ++col) {
       uint32_t p = src[(col - ox) * img_w / dw];

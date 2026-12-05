@@ -15,6 +15,9 @@ typedef struct mp_ui__canvas {
   int stride; /* in pixels */
   int clip_x0, clip_y0, clip_x1, clip_y1; /* drawing is limited to [x0,x1) x [y0,y1) */
   int owned;                              /* pixels allocated by canvas_init */
+  /* Oriented canvases (mp_ui__canvas_wrap_oriented): width, height and the clip are logical (upright) and every
+   * primitive writes the pixel (x, y) at its turned place in the buffer, so nothing is painted twice. */
+  int orient;                             /* 0..3 = MP_UI_ORIENT_*; 0 = pixels are upright */
 } mp_ui__canvas;
 
 /* Allocates width*height pixels cleared to 0. Returns 0 on success. */
@@ -22,6 +25,10 @@ int mp_ui__canvas_init(mp_ui__canvas *canvas, int width, int height);
 void mp_ui__canvas_free(mp_ui__canvas *canvas);
 /* Wraps caller-owned pixels (not freed by canvas_free). */
 void mp_ui__canvas_wrap(mp_ui__canvas *canvas, uint32_t *pixels, int width, int height, int stride);
+/* Wraps a buffer stored turned by orient (MP_UI_ORIENT_*): phys_w x phys_h as stored, drawn in logical
+ * coordinates of the upright size (phys_h x phys_w when turned by 90 or 270). */
+void mp_ui__canvas_wrap_oriented(mp_ui__canvas *canvas, uint32_t *pixels, int phys_w, int phys_h, int stride,
+                                 int orient);
 /* Limits drawing to a rectangle (intersected with the canvas); reset with
  * mp_ui__canvas_clip(canvas, 0, 0, canvas->width, canvas->height). */
 void mp_ui__canvas_clip(mp_ui__canvas *canvas, int x, int y, int w, int h);

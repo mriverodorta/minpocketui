@@ -32,7 +32,10 @@ typedef struct mp_ui_target {
    * output height and height its output width. Stride in pixels; 0 = width. */
   int width, height, stride;
   /* Frames since this buffer last received mp_ui_render(): 1 for a single
-   * persistent buffer, 2 for double buffering, 0 = unknown contents. */
+   * persistent buffer, 2 for double buffering, 0 = unknown contents. Frames
+   * are mp_ui_step() calls (mp_ui_stats.frames); steps that change nothing
+   * cost no history, and the engine repaints everything only when the buffer
+   * missed more than its last 8 changes. */
   unsigned age;
   /* ---- 2.0.0-pre.4 ---- */
   uint32_t orientation; /* mp_ui_orientation; 0 when the caller's struct is older */

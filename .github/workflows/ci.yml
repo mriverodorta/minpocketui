@@ -50,7 +50,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends meson ninja-build pkg-config clang libsdl2-dev
+          sudo apt-get install -y meson ninja-build pkg-config clang libsdl2-dev
       - name: Configure
         run: CC=${{ matrix.cc }} meson setup build ${{ matrix.options }}
       - name: Build

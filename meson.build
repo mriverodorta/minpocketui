@@ -68,7 +68,7 @@ if host_system == 'darwin'
   lib_link_depends += [darwin_exports]
 else
   lib_link_args += ['-Wl,--version-script=' + (meson.current_source_dir() / 'src' / 'libminpocket-ui.map'),
-                    '-Wl,--no-undefined', '-Wl,-z,relro', '-Wl,-z,now']
+                    '-Wl,-z,relro', '-Wl,-z,now']  # --no-undefined comes from b_lundef
 endif
 
 libminpocket_ui = shared_library('minpocket-ui',

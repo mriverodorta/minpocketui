@@ -362,7 +362,7 @@ version (a floor, never a pin).
 
 1. **Foundations:** tokens and recipes; Box, Row, Col, Stack, Text, Image; IDs and state store; damage diff; frame
    scheduler with uncapped idle; perf HUD; headless golden renderer. Exit: component goldens pass, idle wakeups
-   measured. *2.0.0-pre.2 delivers this phase except the perf HUD. Measured on the MP1 (RK3566, 960x720, software
+   measured. *Done in 2.0.0-pre.2 (the perf HUD is `mp_ui_set_perf_hud()`). Measured on the MP1 (RK3566, 960x720, software
    render, `mp-ui-bench`): a 50-element settings page steps in ~0.12-0.18 ms, repaints a changed value in ~0.01 ms
    and a focus move in ~0.14 ms; the first full 960x720 paint takes ~9 ms; idle for 30 s costs 1 wakeup and 0.16 ms
    of CPU.*

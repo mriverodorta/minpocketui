@@ -21,7 +21,9 @@ MINPOCKET_UI_2.0 {
     mp_ui_recipe_resolve;
     mp_ui_render;
     mp_ui_resize;
+    mp_ui_set_perf_hud;
     mp_ui_spacer;
+    mp_ui_stats_get;
     mp_ui_step;
     mp_ui_style_merge;
     mp_ui_text;

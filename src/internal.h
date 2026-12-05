@@ -116,7 +116,19 @@ struct mp_ui {
   mp_ui__damage history[MP_UI__HISTORY]; /* history[frame % HISTORY] = damage of that frame */
 
   mp_ui__state_slot state[MP_UI__STATE_SLOTS];
+
+  /* perf HUD */
+  mp_ui_stats stats;
+  bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
 };
+
+/* Monotonic clock in microseconds. */
+uint64_t mp_ui__now_us(void);
+/* The HUD's rectangle in output pixels (clipped to the output). */
+mp_ui_rect mp_ui__hud_rect(const mp_ui *ui);
+struct mp_ui__canvas;
+/* Paints the HUD; the caller sets the canvas clip. */
+void mp_ui__hud_paint(const mp_ui *ui, struct mp_ui__canvas *canvas);
 
 /* Token resolution at the engine's scale. */
 int mp_ui__space_px(const mp_ui *ui, uint8_t token);

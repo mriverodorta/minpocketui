@@ -21,15 +21,21 @@ Foundations (roadmap phase 1), as approved in [proposal 0001](docs/proposals/000
 - Render (`<minpocket/ui/render.h>`, `<minpocket/ui/run.h>`): `mp_ui_step()` declares only when invalidated and
   returns `MP_UI_IDLE` when nothing is due; `mp_ui_render()` paints the damage for a target's buffer age (up to 16
   merged rectangles, full repaint above half the screen or for unknown age).
-- New features: `MP_UI_FEATURE_TOKENS`, `_STYLE`, `_ENGINE`, `_RENDER`, `_STEP`. 29 exported symbols in
-  `MINPOCKET_UI_2.0`.
+- Perf HUD (`<minpocket/ui/run.h>`): `mp_ui_stats_get()` returns frame statistics (steps, declarations, idle
+  steps, declare/layout/diff/render times, elements, commands, damage, painted area); `mp_ui_set_perf_hud()` shows
+  them in an overlay in the top-right corner. The HUD only repaints its corner after a step that declared, so an idle
+  screen stays idle. `mp-ui-hello --hud` shows it.
+- New features: `MP_UI_FEATURE_TOKENS`, `_STYLE`, `_ENGINE`, `_RENDER`, `_STEP`, `_PERF_HUD`. 31 exported symbols
+  in `MINPOCKET_UI_2.0`.
 - `mp-ui-hello` declares its screen with the engine; `mp-ui-bench` times create, step, render and the idle loop
   on a settings-like screen (public API only).
-- Tests: engine (layout boxes, damage, buffer age, errors, scale), ID/state store, and headless goldens of the
-  primitives.
+- Tests: engine (layout boxes, damage, buffer age, errors, scale), ID/state store, statistics and HUD damage, and
+  headless goldens of the primitives and the HUD.
 
 On the MP1 (960x720): step 0.12-0.18 ms, value repaint ~0.01 ms, focus repaint ~0.14 ms, first full paint ~9 ms,
-1 wakeup in 30 s idle. Not yet: the perf HUD from the phase 1 exit criteria.
+1 wakeup in 30 s idle. Against the v1 SDK workspace component on the same screen and toolchain: 11-25x less CPU per
+update (v1 repaints the whole screen each time), the same cost for a full repaint, and the same idle behaviour.
+Rendering is CPU only in this release; the 2D blitter, GLES and display-plane backends come with roadmap phase 3.
 
 ## 2.0.0-pre.1 (unreleased)
 

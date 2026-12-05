@@ -225,6 +225,7 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
     return -1;
   if (ui->frame == 0)
     return 0;
+  uint64_t started = mp_ui__now_us();
 
   /* Union of the damage of the frames this buffer has missed. */
   mp_ui__damage region;
@@ -256,7 +257,19 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
       mp_ui__canvas_clip(&canvas, visible.x, visible.y, visible.w, visible.h);
       paint_cmd(&canvas, &list->cmds[i]);
     }
+    if (ui->hud) {
+      mp_ui_rect visible = mp_ui__rect_intersect(mp_ui__hud_rect(ui), rect);
+      if (!rect_empty(visible)) {
+        mp_ui__canvas_clip(&canvas, visible.x, visible.y, visible.w, visible.h);
+        mp_ui__hud_paint(ui, &canvas);
+      }
+    }
   }
+  uint64_t painted = 0;
+  for (int r = 0; r < region.count; ++r)
+    painted += (uint64_t)region.rects[r].w * (uint64_t)region.rects[r].h;
+  ui->stats.painted_px = (uint32_t)painted;
+  ui->stats.render_us = (uint32_t)(mp_ui__now_us() - started);
   int written = 0;
   for (int r = 0; r < region.count && out && written < max_rects; ++r)
     out[written++] = region.rects[r];
@@ -272,7 +285,9 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   mp_ui__damage *damage = &ui->history[ui->frame % MP_UI__HISTORY];
   memset(damage, 0, sizeof(*damage));
-  if (ui->invalidated && declare) {
+  bool declaring = ui->invalidated && declare;
+  if (declaring) {
+    uint64_t t0 = mp_ui__now_us();
     ui->node_count = 0;
     ui->frame_text_used = 0;
     ui->open_depth = 0;
@@ -286,18 +301,43 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
       ui->error = EINVAL; /* unbalanced open/close; render what was declared */
     ui->declares++;
     mp_ui__state_sweep(ui);
+    uint64_t t1 = mp_ui__now_us();
 
     int next = 1 - ui->current;
     mp_ui__list_reset(&ui->lists[next]);
     mp_layout__run(ui->layout, ui, &ui->lists[next]);
+    uint64_t t2 = mp_ui__now_us();
     if (ui->force_full)
       damage_full(damage, out_w, out_h);
     else
       mp_ui__diff(&ui->lists[ui->current], &ui->lists[next], out_w, out_h, damage);
+    uint64_t t3 = mp_ui__now_us();
     ui->current = next;
     ui->invalidated = false;
     ui->force_full = false;
+    ui->stats.declare_us = (uint32_t)(t1 - t0);
+    ui->stats.layout_us = (uint32_t)(t2 - t1);
+    ui->stats.diff_us = (uint32_t)(t3 - t2);
+    ui->stats.declares = ui->declares;
+    ui->stats.elements = (uint32_t)ui->node_count;
+    ui->stats.commands = (uint32_t)ui->lists[next].count;
+  } else {
+    ui->stats.idle_steps++;
   }
+  /* The HUD repaints its corner only when it has new numbers to show (a step
+   * that declared) or was just shown or hidden; idle steps stay without damage. */
+  if ((ui->hud && declaring) || ui->hud_dirty)
+    mp_ui__damage_add(damage, mp_ui__hud_rect(ui), out_w, out_h);
+  ui->hud_dirty = false;
+  uint64_t px = 0;
+  if (damage->full)
+    px = (uint64_t)out_w * (uint64_t)out_h;
+  else
+    for (int i = 0; i < damage->count; ++i)
+      px += (uint64_t)damage->rects[i].w * (uint64_t)damage->rects[i].h;
+  ui->stats.damage_rects = damage->full ? 1u : (uint32_t)damage->count;
+  ui->stats.damage_px = (uint32_t)px;
   ui->frame++;
+  ui->stats.frames = ui->frame;
   return MP_UI_IDLE;
 }

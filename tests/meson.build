@@ -11,6 +11,9 @@ foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image']
     suite: 'golden')
 endforeach
 
+test('golden-hud', executable('test-hud', 'test-hud.c', dependencies: core_dep),
+  args: [files('golden/hud.ppm'), meson.current_build_dir() / 'hud.actual.ppm'], suite: 'golden')
+
 golden = files('golden/synthetic-fixture.ppm')
 test('golden-synthetic',
   executable('test-golden', 'test-golden.c', dependencies: core_dep),

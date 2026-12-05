@@ -52,7 +52,8 @@ root_inc = include_directories('.')
 m_dep = cc.find_library('m', required: false)
 core_lib = static_library('mp-ui-core',
   'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c',
-  'src/theme.c', 'src/style.c', 'src/engine.c', 'src/render.c', 'src/layout/layout-clay.c',
+  'src/theme.c', 'src/style.c', 'src/engine.c', 'src/render.c', 'src/hud.c', 'src/clock.c',
+  'src/layout/layout-clay.c',
   version_h, default_tokens_h,
   include_directories: [root_inc, public_inc, src_inc, font_inc, clay_inc],
   dependencies: m_dep,

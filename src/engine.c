@@ -72,6 +72,7 @@ mp_ui *mp_ui_create(const mp_ui_config *config) {
   }
   ui->invalidated = true;
   ui->force_full = true;
+  ui->stats.size = (uint32_t)sizeof(ui->stats);
   return ui;
 }
 

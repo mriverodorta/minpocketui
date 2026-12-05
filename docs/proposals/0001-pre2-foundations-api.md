@@ -9,7 +9,8 @@ first. The headers in `include/minpocket/ui/` are the reference; the implementat
 - `mp_ui_style` has `clip` but not yet `wrap`, `opacity`, `elevation` or `layer`, which arrive with the features that
   use them (appended fields);
 - additions: `mp_ui_spacer()`, `mp_ui_id_of()`, `mp_ui_element_box()`, `mp_ui_last_error()`, `mp_ui_resize()`,
-  `mp_ui_output_size()` and the theme lookups for sizes, type scales and durations.
+  `mp_ui_output_size()`, the theme lookups for sizes, type scales and durations, and the perf HUD
+  (`mp_ui_stats_get()`, `mp_ui_set_perf_hud()`) from the roadmap's phase 1 list.
 
 ## Principles
 

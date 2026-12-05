@@ -48,18 +48,21 @@ static void declare(mp_ui *ui, void *user) {
 int main(int argc, char **argv) {
   const char *headless = NULL;
   int scale = 1, frames = 0;
+  bool hud = false;
   for (int i = 1; i < argc; ++i) {
     if (!strcmp(argv[i], "--headless") && i + 1 < argc)
       headless = argv[++i];
     else if (!strcmp(argv[i], "--scale") && i + 1 < argc)
       scale = atoi(argv[++i]);
+    else if (!strcmp(argv[i], "--hud"))
+      hud = true;
     else if (!strcmp(argv[i], "--frames") && i + 1 < argc)
       frames = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--version")) {
       printf("%s\n", mp_ui_version());
       return 0;
     } else {
-      fprintf(stderr, "usage: %s [--headless OUT.ppm] [--scale N] [--frames N] [--version]\n", argv[0]);
+      fprintf(stderr, "usage: %s [--headless OUT.ppm] [--scale N] [--frames N] [--hud] [--version]\n", argv[0]);
       return 2;
     }
   }
@@ -67,6 +70,7 @@ int main(int argc, char **argv) {
   mp_ui__canvas canvas;
   if (!ui || mp_ui__canvas_init(&canvas, WIDTH, HEIGHT) != 0)
     return 1;
+  mp_ui_set_perf_hud(ui, hud);
   mp_ui_step(ui, declare, NULL, 0);
   mp_ui_target target = {sizeof(mp_ui_target), canvas.pixels, WIDTH, HEIGHT, WIDTH, 0};
   if (mp_ui_last_error(ui) != 0 || mp_ui_render(ui, &target, NULL, 0) < 1) {

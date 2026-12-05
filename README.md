@@ -72,7 +72,8 @@ int n = mp_ui_render(ui, &(mp_ui_target){sizeof(mp_ui_target), pixels, 640, 480,
 /* present the n damage rectangles */
 ```
 
-`examples/hello/hello.c` is a complete program.
+`examples/hello/hello.c` is a complete program. `mp_ui_set_perf_hud(ui, true)` shows frame statistics in the
+top-right corner (`mp-ui-hello --hud`), and `mp_ui_stats_get()` returns the same numbers to code.
 
 ## Building
 
@@ -104,7 +105,7 @@ Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `t
 
 - unit tests for the API, the text renderer, tokens and recipes, the engine (layout boxes, damage, buffer age,
   errors) and the ID/state store;
-- headless golden images of the primitives (box, row, col, stack, text, image) and a synthetic fixture
+- headless golden images of the primitives (box, row, col, stack, text, image), the perf HUD and a synthetic fixture
   (`tests/golden/`, pinned in `SHA256SUMS`; regenerate with `MP_UI_UPDATE_GOLDEN=1`);
 - the ABI check: exported symbols must match `src/libminpocket-ui.map`, carry its version node, use the `mp_ui_`
   prefix, and include nothing from Clay; public headers never mention Clay;

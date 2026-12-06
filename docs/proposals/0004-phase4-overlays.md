@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **draft for review**. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below). Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 
@@ -129,3 +129,11 @@ TextField; a public `mp_ui_keyboard()` can follow if an app needs the keyboard w
 3. Over games, should the system HUD replace RetroArch's own volume panel, or leave the game's panel as it is today?
 4. Appearance: rebuild each overlay to match today's renders exactly, or allow small token-driven differences that
    you approve from the milestone 1 comparison?
+
+## Owner's answers (2026-12-05)
+
+1. The launcher links the UI 2 library now, initialised after the second display refresh.
+2. Toasts and the HUD share one system overlay surface covering what is visible.
+3. Over games, the system HUD replaces RetroArch's own volume panel.
+4. Overlays may differ slightly from today's look; the differences are listed from the milestone 1 comparison for
+   approval.

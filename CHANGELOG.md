@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## 2.0.0-pre.5 (unreleased)
+## 2.0.0-pre.5 (2026-12-06)
 
 Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-overlays.md).
 

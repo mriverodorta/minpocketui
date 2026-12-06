@@ -239,3 +239,63 @@ Cost table the engine works from (MP1, full 960x720 portrait frame): opaque fill
 copy 0.92 ms, layer composition 1.9 ms opaque and 4.3 ms translucent; RGA rotate 0.24 ms CPU plus about 0.26 ms
 fixed per job. The RGA remains the candidate for rotating whole landscape frames of v1 apps in the OS, as decided for
 milestone 3.
+
+## Milestone 6 results: overlay plane (MP1, 2026-12-05)
+
+The OS launcher now has a general overlay path: `mp1_display_overlay_show()`, `_hide()` and `_visible()` put a system
+surface (opaque XRGB or premultiplied ARGB, any size up to the screen, cropped at every edge) on a DRM overlay plane
+of the CRTC. The plane and its buffers belong to whichever DRM file is master: the launcher's own over Home and apps,
+the game's while a game owns the display, and surfaces are hidden on every focus change. Moving a surface does not
+repaint it. The volume indicator over Home and apps uses it, so the frame below it is no longer redrawn; over games
+RetroArch's own volume panel is unchanged.
+
+What the device showed:
+- The MP1's display controller offers two overlay planes, but only one (Esmart, id 41) takes linear buffers; the other
+  is a Cluster window that accepts AFBC only and rejects linear buffers with EINVAL. The path therefore requires the
+  format with the linear modifier in the plane's `IN_FORMATS`, and a hidden surface gives its plane up to a visible one.
+  Two system surfaces cannot be on planes at the same time: while one holds the plane, the volume indicator is drawn
+  into the frame and moves back to the plane when it next appears.
+- Over a game, nonblocking atomic updates fail with EBUSY because RetroArch always has a flip pending; after 8 tries
+  the path uses the legacy plane update, which works.
+- Checks over Home, the UI 2 example and a running GBA game: a translucent test surface shown, moved and hidden; the volume
+  indicator raised and lowered (volume unchanged); scanout captures of the primary plane show the frame untouched
+  under both surfaces (0 pixels differ in the indicator area); the in-frame fallback works while the test surface is
+  up. OS speed test unchanged (Home median 676 ms against 671 ms for the previous build; boot to game 2160 ms).
+
+For phase 4, Toast and Hud can build on this, with one rule from the hardware: one overlay surface at a time, and the
+system decides which one owns the plane.
+
+## Milestone 7: device run (MP1, 2026-12-05)
+
+Settings example at 2.0.0-pre.4 (portrait in place, damage-aware presents, layer cache off by default) against the v1
+workspace example, on battery, backlight 18, 120 s windows, rounds UI 2 / v1 / UI 2 / v1:
+
+| | v1 | UI 2 |
+|---|---|---|
+| Navigation power | 1914 / 1917 mW | 1751 / 1762 mW |
+| Idle power | 1557 / 1544 mW | 1566 / 1547 mW |
+| System CPU busy while navigating | 8.9 / 9.2 % | 6.1 / 6.4 % |
+| System (launcher) CPU, 20 s of navigation | 5090 / 5170 ms | 2450 / 2480 ms |
+| App CPU, 20 s of navigation, default governor | 1020 / 1020 ms | 890 / 910 ms |
+
+(Absolute power is lower than in milestone 3 because the backlight runs on the new 35-step scale; compare within
+the table.)
+
+- Navigation costs 8.3 % less power than v1; idle is the same within noise.
+- Pixels: the rail, content, choice dialog and info screens, and the content screen after 20 rapid navigation pairs,
+  are identical to the headless renders (0 pixels differ below the status bar).
+- Layer memory: 0 bytes, since no component turns the cache on (milestone 4); the counters are in `mp_ui_stats` and the
+  host's stats line.
+
+Exit check:
+- System CPU better than v1: met (6.1-6.4 % against 8.9-9.2 %).
+- App CPU no worse than in phase 2: met at a fixed clock (milestone 3 follow-up: 360-370 ms against 410 ms). Under the
+  default governor it reads higher than on the phase 2 path, because the cores clock lower when the system is less busy;
+  power is what that trade buys.
+- Animating frame within 8 ms at 30 fps: met for the mean of every animation (worst mean 6.1 ms, the dialog fade).
+  The first frame of the rail collapse takes up to 14.5 ms while the governor raises the clock; the cached-layer path
+  measured slower than direct painting, so it is not the way to fix that.
+- Pixel identity: met.
+- Layer memory within 16 MB and reported: met (0 bytes in use; counters reported).
+
+Phase 3 is complete, apart from that first rail frame, which phase 4 should look at.

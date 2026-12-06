@@ -377,8 +377,10 @@ animation frames are presented (proposal 0002, "Device results").*
    0003 (approved 2026-12-05). Done: portrait in-place rendering and damage-aware presents (MinPocket SDK 1.14.0), a
    layer cache that stays off by default because painting measured cheaper, NEON blending, and a general overlay plane
    in the launcher; on the MP1 navigation costs 8 % less power than v1 with pixel-identical output.*
-4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard. *Proposal 0004 (approved 2026-12-05).*
-5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker.
+4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard. *Proposal 0004 (approved 2026-12-05).
+   All five are components; the launcher draws toasts, the Hud, the power dialog and the switcher with them, and on
+   the MP1 they match their headless goldens to the pixel (milestone 7, awaiting review).*
+5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker. *Proposal 0005 (draft).*
 6. **Home screen in markup:** shelves and carousel with layers and FLIP focus.
 7. **2.0.0:** remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`.
 

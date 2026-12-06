@@ -1,0 +1,100 @@
+# Proposal 0005: phase 5, apps
+
+Status: **draft 2026-12-06** (written in the overnight run; nothing built). Scope: roadmap phase 5 in
+`docs/DESIGN.md` §12 (file manager, scraper, transfers, input tester, gallery, picker). Like 0001-0004, the API shape
+and the order of work are reviewed before anything is built.
+
+## Where these apps are today
+
+All of them are MinPocket OS apps on the v1 SDK. Each runs as its own process on the session's client protocol
+(`mp_client_*`) and declares the v1 display integration in its manifest. Their look and controller behaviour are the
+bar for the port.
+
+| App | Today | UI built from |
+|---|---|---|
+| File manager | folders and files with icons and sizes, rename, copy/move/delete, choice and confirm dialogs | a hand-built Clay list, the SDK directory model, v1 keyboard and dialogs |
+| Transfers | a background service with a progress page, conflict choice and the tray text | a v1 form, percent or busy progress, v1 dialogs |
+| Scraper | options, account (user name and password), a job page with stage, done/total and percent | a v1 form, v1 keyboard (password mode), custom text drawing |
+| Input tester | sticks, d-pad, face and shoulder buttons drawn live, stick calibration | custom drawing (rectangles, circles, chamfers, plots) in a form callback |
+| Gallery (Screenshots) | a 4-column thumbnail grid with dates and paging, a full-screen viewer (Left/Right, hide strips, delete) | the SDK gallery and image viewer, asynchronous decode with hardware scaling |
+| Picker | file/folder picker in the SDK; no first-party app uses it yet | the SDK picker widget |
+
+## What UI 2 already has, and what is missing
+
+Already there: Page, Rail, the row family, dialogs, the action dialog, toasts, the legend bar, TextField with the
+keyboard (plain, password, PIN), images and vertical scrolling.
+
+Missing for these apps:
+1. **List and ListItem** for long collections: leading icon, title, secondary text or size on the right, ellipsis,
+   virtualised so a folder of thousands of entries declares only what is visible; multi-select for copy/move.
+2. **Grid** (tile grid): 2-D focus, columns from the container width, each cell's size reported so thumbnails decode
+   at that size, virtualised or paged.
+3. **Progress** (determinate and busy) and **Spinner**.
+4. **Canvas**: a painter callback with a clip rectangle on the engine's target, and small fill/frame/circle/text
+   helpers, for drawing that is not layout (the input tester). Already planned in §4.
+5. **ImageViewer**: full screen, step through a collection, a caption strip that hides, a low-resolution placeholder
+   while the image loads. Zoom and pan stay out (v1 has none).
+6. **Picker**: a file/folder picker block built on List and a directory model the app supplies.
+7. **EmptyState**: icon, title and hint for an empty folder or no screenshots.
+
+Not UI: decoding, the directory model, jobs and the tray stay with the OS SDK. A UI 2 app keeps using `mp_client`
+for the session and renders into its surface through a small host adapter, as the phase 2-4 test apps did. That
+adapter becomes part of the SDK (an "app host" for UI 2), so apps do not each write one.
+
+## Goal and exit
+
+The six apps run on UI 2 with the same features and controller behaviour, and every component they need is a
+UI 2 component (no private widgets in an app). Exit, measured on the MP1:
+- pixel comparison of each app's main screens against today's captures, with the differences listed for approval;
+- per-update CPU and idle wakeups at least as good as the v1 app; power A/B on the file manager and the gallery;
+- large collections: a 5,000-entry folder and 1,000 screenshots scroll at 30 fps without stalls;
+- the speed test unchanged (apps are not on the boot path, but the shared libraries are).
+
+## Order of work
+
+Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
+
+1. **Reference captures of today's apps** (device) and a UI 2 app host in the SDK (the adapter the test apps used,
+   made public with docs and an example), plus the manifest value for a UI 2 display integration.
+2. **List/ListItem with virtualisation, EmptyState, Progress and Spinner.** Goldens and a long-list benchmark.
+3. **File manager on UI 2** (device), then **Transfers** (same package).
+4. **Grid and ImageViewer; Gallery on UI 2** (device), keeping the OS decode path.
+5. **Canvas; Input tester on UI 2** (device).
+6. **Scraper on UI 2** (device), with the password TextField.
+7. **Picker** on List, with an example; v1 apps keep the v1 picker.
+8. **Device run**: all six apps, pixels, CPU, power, long collections, speed test.
+
+## API sketch
+
+```c
+/* A virtualised list: the engine asks for the rows it shows. */
+typedef void (*mp_ui_list_row_fn)(mp_ui *ui, unsigned index, void *user);
+bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_list_row_fn row, void *user,
+                const mp_ui_list_props *props);           /* props: row height, multi-select set, empty state */
+void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props); /* icon, title, detail, selected, disabled */
+
+bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_grid_cell_fn cell, void *user,
+                const mp_ui_grid_props *props);            /* props: columns or min cell width, cell aspect */
+void mp_ui_progress(mp_ui *ui, const char *key, int percent /* < 0: busy */, const mp_ui_style *style);
+void mp_ui_canvas(mp_ui *ui, const char *key, mp_ui_paint_fn paint, void *user, const mp_ui_style *style);
+bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, unsigned *index,
+                        mp_ui_viewer_image_fn image, void *user, const mp_ui_image_viewer_props *props);
+bool mp_ui_picker(mp_ui *ui, const char *key, bool *open, const mp_ui_picker_props *props);
+void mp_ui_empty_state(mp_ui *ui, const char *key, const mp_ui_empty_state_props *props);
+```
+
+New functions go in a new symbol-version node; existing structures keep their meaning.
+
+## What stays out
+
+- Home (phase 6), the OS's own Settings, and removing the v1 library (phase 7).
+- New app features (zoom in the viewer, new file operations, new scraper sources).
+- Moving decoding, jobs or the directory model into UI 2.
+
+## Questions for review
+
+1. Order: file manager first (the most-used app and the List it brings), or gallery first (the Grid and viewer)?
+2. Should a UI 2 app link the library from the system (a new `requires` entry and runtime minimum), or bundle its
+   own copy until phase 7?
+3. Multi-select in the file manager: keep today's behaviour exactly, or take this chance to change it?
+4. Differences from today's look: allow small token-driven ones listed for approval, as in phase 4?

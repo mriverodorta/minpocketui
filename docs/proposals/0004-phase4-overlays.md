@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-3 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-7 done (5-7 in the overnight run of 2026-12-06, awaiting the owner's review; open items at the end of the milestone 7 results). Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 

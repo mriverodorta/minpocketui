@@ -310,3 +310,14 @@ Compared with today's PocketKeys (same synthetic screen below):
   lower and the panel a little taller; legends and the help use the UI 2 glyphs (Start and Select pictograms instead
   of "STA"/"SEL"); the help's footer names Left/Right in words; the page under the keyboard is dimmed by the new
   `scrim-light` colour (v1's 30 % dim) without v1's dark band across the bottom 64 px.
+
+## Milestone 6 results, part 2: the keyboard on the MP1 (2026-12-06, overnight run)
+
+- The settings example (with its "Display name" TextField) ran on the MP1 as an installed app, with the library
+  built for the device, and was driven with the real buttons through the controls input device. Opening the field
+  with A, the four layouts on R1, X delete, R2 space, typing, the accent picker on a held A and choosing an accent,
+  B closing the picker, text selection with L2 held and Left, the help on Select, Start saving and B cancelling (the
+  saved text came back) all behaved as in the host tests. The saved text stayed through suspending the app (Back on
+  the rail returns Home) and resuming it.
+- The captured screens look like the host renders over the example's page; the pixel comparison with goldens is part
+  of milestone 7.

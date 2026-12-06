@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below). Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestone 1 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 
@@ -137,3 +137,16 @@ TextField; a public `mp_ui_keyboard()` can follow if an app needs the keyboard w
 3. Over games, the system HUD replaces RetroArch's own volume panel.
 4. Overlays may differ slightly from today's look; the differences are listed from the milestone 1 comparison for
    approval.
+
+## Milestone 1 results: reference renders (2026-12-05)
+
+The OS's own drawing code rendered today's overlays on a desktop host, 960x720 over a synthetic backdrop, 20
+images: each toast type, a toast with an icon and long text, a stack of three with a fourth queued, the volume
+indicator at 0, 5 and 100 %, the power dialog with its default message, another message and the pending state (over
+the radius-6 backdrop blur), the task switcher on a plain task and on one with a background job, and PocketKeys in
+each of its four layouts plus the accent popup. The images stay in the private MinPocket workspace (they show the
+product UI and are not part of this repository); the UI 2 goldens are compared against them, and differences are
+listed for approval.
+
+Limits: the renders use the built-in default theme rather than the theme loaded on a device, task icons are initials
+instead of app artwork, and the toast icon is a synthetic mask. Colours on the device are checked in milestone 7.

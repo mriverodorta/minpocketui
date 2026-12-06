@@ -293,9 +293,22 @@ Exit check:
   default governor it reads higher than on the phase 2 path, because the cores clock lower when the system is less busy;
   power is what that trade buys.
 - Animating frame within 8 ms at 30 fps: met for the mean of every animation (worst mean 6.1 ms, the dialog fade).
-  The first frame of the rail collapse takes up to 14.5 ms while the governor raises the clock; the cached-layer path
-  measured slower than direct painting, so it is not the way to fix that.
+  The first frame of the rail collapse took up to 14.5 ms; the follow-up below found the cause outside the renderer
+  and fixed it in the MinPocket SDK.
 - Pixel identity: met.
 - Layer memory within 16 MB and reported: met (0 bytes in use; counters reported).
 
-Phase 3 is complete, apart from that first rail frame, which phase 4 should look at.
+Phase 3 is complete.
+
+### Follow-up: the first rail frame (2026-12-05)
+
+Timed frame by frame on the MP1, the rail collapse costs 3.1-3.3 ms in every round except the first, whose first
+frame took 7.8 ms (6.5 ms at a fixed top clock). The extra time is not the rail: an app draws into two 2.7 MB
+buffers in turn, and the first write to each fresh buffer page-faults it in, about 3.5 ms per buffer, once per
+process. The very first frame pays it for one buffer and the first animation frame for the other; the rest is the
+governor raising the clock. With both buffers touched beforehand, that frame renders in 3.3-3.5 ms like the others.
+
+The MinPocket SDK now handles it for every app (SDK 1.14.0-r2): after an app's first present, while the system
+shows that frame, the client faults the other buffer in. On the device, an app's surface has both buffers resident
+right after start (5400 kB, against 2700 kB before), and the OS speed test is unchanged. Every animation of the
+settings example now meets the 8 ms budget from its first frame.

@@ -133,9 +133,9 @@ static void blend_span(uint32_t *line, int n, uint32_t argb) {
 
 /* blend() of n source pixels, each at alpha a (their own alpha ignored), over n opaque pixels. Exact, as above. */
 static void blend_var(uint32_t *line, const uint32_t *src, int n, uint32_t a) {
-  uint32_t ia = 255 - a;
   int i = 0;
 #ifdef MP_UI__NEON
+  uint32_t ia = 255 - a;
   uint8x8_t va = vdup_n_u8((uint8_t)a), via = vdup_n_u8((uint8_t)ia);
   uint16x8_t bias = vdupq_n_u16(127), one = vdupq_n_u16(1);
   uint32x4_t opaque = vdupq_n_u32(0xff000000u);

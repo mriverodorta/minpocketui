@@ -64,7 +64,7 @@ static int same(const uint32_t *upright, const uint32_t *buffer, int o, int stri
 
 static mp_ui_target target_of(uint32_t *px, int o, int stride, unsigned age) {
   bool turn = o == MP_UI_ORIENT_90 || o == MP_UI_ORIENT_270;
-  return (mp_ui_target){sizeof(mp_ui_target), px, turn ? H : W, turn ? W : H, stride, age, (uint32_t)o};
+  return (mp_ui_target){sizeof(mp_ui_target), px, turn ? H : W, turn ? W : H, stride, age, (uint32_t)o, 0};
 }
 
 int main(void) {
@@ -88,7 +88,7 @@ int main(void) {
 
   /* Frame 1: everything is new; each buffer gets a full render (age 0). */
   mp_ui_step(ui, declare, &m, now);
-  mp_ui_target up = {sizeof(mp_ui_target), upright, W, H, W, 0, MP_UI_ORIENT_0};
+  mp_ui_target up = {sizeof(mp_ui_target), upright, W, H, W, 0, MP_UI_ORIENT_0, 0};
   CHECK(mp_ui_render(ui, &up, rects, MP_UI_MAX_DAMAGE_RECTS) == 1);
   for (int o = 0; o < 4; ++o) {
     bool turn = o == MP_UI_ORIENT_90 || o == MP_UI_ORIENT_270;
@@ -153,16 +153,16 @@ int main(void) {
   CHECK(mp_ui_target_rect(NULL, r).w == 0);
 
   /* Bad targets: unswapped size for a turned orientation, unknown orientation. */
-  mp_ui_target bad = {sizeof(mp_ui_target), buffers[1][0], W, H, W, 0, MP_UI_ORIENT_90};
+  mp_ui_target bad = {sizeof(mp_ui_target), buffers[1][0], W, H, W, 0, MP_UI_ORIENT_90, 0};
   CHECK(mp_ui_render(ui, &bad, rects, MP_UI_MAX_DAMAGE_RECTS) == -1);
-  bad = (mp_ui_target){sizeof(mp_ui_target), buffers[0][0], W, H, W, 0, 7};
+  bad = (mp_ui_target){sizeof(mp_ui_target), buffers[0][0], W, H, W, 0, 7, 0};
   CHECK(mp_ui_render(ui, &bad, rects, MP_UI_MAX_DAMAGE_RECTS) == -1);
   CHECK(mp_ui_target_rect(&bad, r).w == 0);
 
   /* An older caller's struct ends before orientation: whatever follows it is ignored. */
   unsigned char raw[sizeof(mp_ui_target)];
   memset(raw, 0xff, sizeof raw);
-  mp_ui_target older = {offsetof(mp_ui_target, orientation), buffers[0][1], W, H, W, 0, 0};
+  mp_ui_target older = {offsetof(mp_ui_target, orientation), buffers[0][1], W, H, W, 0, 0, 0};
   memcpy(raw, &older, offsetof(mp_ui_target, orientation));
   CHECK(mp_ui_render(ui, (const mp_ui_target *)(void *)raw, rects, MP_UI_MAX_DAMAGE_RECTS) == 1);
   CHECK(same(upright, buffers[0][1], MP_UI_ORIENT_0, W));

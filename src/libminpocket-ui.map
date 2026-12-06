@@ -40,6 +40,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_page_end;
     mp_ui_rail;
     mp_ui_recipe_resolve;
+    mp_ui_painted_bounds;
     mp_ui_render;
     mp_ui_resize;
     mp_ui_select_row;

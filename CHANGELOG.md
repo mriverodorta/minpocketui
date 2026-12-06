@@ -19,6 +19,13 @@ Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-ov
   instead of `MP_UI_IDLE`, so a host sleeps until the next change without polling.
 - Images follow `style.presence`: an image inside a fading element fades with it. Before, it appeared and vanished at
   once.
+- Transparent targets: `mp_ui_target.flags` (appended; 0 when the caller's struct is older) takes
+  `MP_UI_TARGET_TRANSPARENT`, which renders with straight alpha and clears the damaged area to 0 instead of filling it
+  with the background, for a surface composed over other content (an overlay plane). Callers that fill
+  `mp_ui_target` positionally get one more missing-initializer warning under `-Wextra`.
+- `mp_ui_painted_bounds()`: the union of everything the last step draws, so a host sizes its overlay surface to it.
+- MinPocket's launcher draws its system toasts and volume Hud with these components on an overlay plane over Home,
+  apps and games (proposal 0004, milestone 4).
 
 ## 2.0.0-pre.4 (unreleased)
 

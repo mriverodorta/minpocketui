@@ -180,9 +180,46 @@ static int icon_fade(void) {
   return 0;
 }
 
+
+/* A system overlay: toasts alone on a transparent target, oriented like the MP1 panel. Outside the toasts the
+ * buffer stays clear, and the painted bounds are exactly the toasts. */
+static void overlay_declare(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+    mp_ui_toast_stack(ui, "toasts", NULL);
+  }
+}
+
+static int transparent(void) {
+  enum { W = 960, H = 720 };
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = W, .height = H});
+  uint32_t *pixels = malloc((size_t)W * H * sizeof *pixels);
+  CHECK(ui && pixels);
+  memset(pixels, 0x55, (size_t)W * H * sizeof *pixels); /* stale contents */
+  mp_ui_rect bounds;
+  mp_ui_step(ui, overlay_declare, NULL, 0);
+  CHECK(mp_ui_painted_bounds(ui, &bounds) == 0 && bounds.w == 0);
+  CHECK(post(ui, MP_UI_TOAST_INFO, "Screenshot saved."));
+  mp_ui_step(ui, overlay_declare, NULL, 1000);
+  mp_ui_step(ui, overlay_declare, NULL, 400000); /* faded in */
+  mp_ui_target target = {.size = sizeof(target), .pixels = pixels, .width = H, .height = W, .stride = H,
+                         .orientation = MP_UI_ORIENT_270, .flags = MP_UI_TARGET_TRANSPARENT};
+  CHECK(mp_ui_render(ui, &target, NULL, 0) >= 0);
+  CHECK(mp_ui_painted_bounds(ui, &bounds) == 0);
+  CHECK(bounds.x + bounds.w == W - 16 && bounds.y == 16 && bounds.h == 56);
+  mp_ui_rect inside = mp_ui_target_rect(&target, (mp_ui_rect){bounds.x + 1, bounds.y + 1, 1, 1});
+  mp_ui_rect outside = mp_ui_target_rect(&target, (mp_ui_rect){bounds.x - 1, bounds.y + 1, 1, 1});
+  CHECK(pixels[inside.y * H + inside.x] >> 24 == 255);
+  CHECK(pixels[outside.y * H + outside.x] == 0);
+  CHECK(pixels[0] == 0 && pixels[(size_t)W * H - 1] == 0);
+  free(pixels);
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 int main(void) {
-  if (timing_and_focus() || icon_fade())
+  if (timing_and_focus() || icon_fade() || transparent())
     return 1;
-  puts("toasts: validation, queue, timing, focus, dialog and icon fade passed");
+  puts("toasts: validation, queue, timing, focus, dialog, icon fade and transparent overlay passed");
   return 0;
 }

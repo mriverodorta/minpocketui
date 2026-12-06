@@ -602,10 +602,15 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
       composed[k] = rect_empty(l->cbox) || layer_update(ui, e, list, k, (int)t.orientation, &layers[k]);
     }
   uint32_t background = mp_ui__color(ui, MP_UI_C_BG);
+  bool transparent = (t.flags & MP_UI_TARGET_TRANSPARENT) != 0;
+  canvas.alpha = transparent;
   for (int r = 0; r < region.count; ++r) {
     mp_ui_rect rect = region.rects[r];
     mp_ui__canvas_clip(&canvas, rect.x, rect.y, rect.w, rect.h);
-    mp_ui__fill_rect(&canvas, rect.x, rect.y, rect.w, rect.h, background | 0xff000000u);
+    if (transparent)
+      mp_ui__clear_rect(&canvas, rect.x, rect.y, rect.w, rect.h);
+    else
+      mp_ui__fill_rect(&canvas, rect.x, rect.y, rect.w, rect.h, background | 0xff000000u);
     for (int i = 0; i < list->count; ++i) {
       const mp_ui__cmd *cmd = &list->cmds[i];
       if (cmd->layer_index >= 0 && composed[cmd->layer_index]) {
@@ -861,4 +866,16 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
       next_due = frame_us;
   }
   return next_due;
+}
+
+int mp_ui_painted_bounds(const mp_ui *ui, mp_ui_rect *out) {
+  if (!ui || !out)
+    return -1;
+  mp_ui_rect u = {0, 0, 0, 0};
+  const mp_ui__list *list = &ui->lists[ui->current];
+  for (int i = 0; ui->frame > 0 && i < list->count; ++i)
+    if (!rect_empty(list->cmds[i].clip))
+      u = rect_empty(u) ? list->cmds[i].clip : mp_ui__rect_union(u, list->cmds[i].clip);
+  *out = u;
+  return 0;
 }

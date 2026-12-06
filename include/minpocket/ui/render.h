@@ -39,7 +39,17 @@ typedef struct mp_ui_target {
   unsigned age;
   /* ---- 2.0.0-pre.4 ---- */
   uint32_t orientation; /* mp_ui_orientation; 0 when the caller's struct is older */
+  /* ---- 2.0.0-pre.5 (MP_UI_FEATURE_OVERLAYS) ---- */
+  uint32_t flags; /* MP_UI_TARGET_*; 0 when the caller's struct is older */
 } mp_ui_target;
+
+/* 2.0.0-pre.5: mp_ui_target.flags. */
+enum {
+  /* The buffer starts transparent instead of the theme's background: repainted areas are cleared to 0 and drawn
+   * with straight (not premultiplied) alpha, for a surface composed over other content, such as a system overlay
+   * plane. The UI should then leave its root without a background. */
+  MP_UI_TARGET_TRANSPARENT = 1u << 0,
+};
 
 /* Repaints what changed for this buffer. Writes the repainted rectangles to
  * out (up to max_rects, at most MP_UI_MAX_DAMAGE_RECTS) and returns their
@@ -50,6 +60,11 @@ MP_UI_API int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *ou
 /* 2.0.0-pre.4: the area a rectangle in the UI's coordinates covers in the
  * target's buffer, after its orientation. An empty rectangle for a bad target. */
 MP_UI_API mp_ui_rect mp_ui_target_rect(const mp_ui_target *target, mp_ui_rect rect);
+
+/* 2.0.0-pre.5 (MP_UI_FEATURE_OVERLAYS): the union of everything the last step draws, fading parts included, in output
+ * pixels; an empty rectangle when it draws nothing. A host that shows the UI on a surface of its own (an overlay
+ * plane) sizes the surface to it. Returns 0, or -1 for NULL arguments. */
+MP_UI_API int mp_ui_painted_bounds(const mp_ui *ui, mp_ui_rect *out);
 
 MP_UI_END_DECLS
 

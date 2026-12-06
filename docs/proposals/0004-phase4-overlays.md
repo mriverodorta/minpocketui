@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-7 done (5-7 in the overnight run of 2026-12-06, awaiting the owner's review; open items at the end of the milestone 7 results). Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); **done 2026-12-06**: milestones 1-7 built and measured (5-7 in the overnight run of 2026-12-06), reviewed by the owner on the device, and the open items of milestone 7 closed (last section). Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 
@@ -354,3 +354,23 @@ library (a stub display), and the keyboard's by the settings example's `--headle
 Open for the owner: accept two lost game frames per volume press, or let RetroArch draw the volume panel into its own
 frame over games (no extra commits; reverses the answer to question 3); the power dialog's frame cost; the wakeups
 after it closes.
+
+## Closing the open items (2026-12-06)
+
+The owner reviewed the overlays on the MP1 during the day. The three open items of milestone 7 were closed as
+follows; the first two by changes in the MinPocket OS, outside this library.
+
+- **Game frames lost to the Hud.** The launcher now presents the game's frames itself, in one commit with the
+  system overlay, instead of the game and the launcher committing to the CRTC separately. With the Hud shown over a
+  game, no frame is late (13 per 30 s before). It costs about 2.4 % of one core, and on battery about 79 mW (3 %),
+  which the OS tracks separately. Question 3's answer stands: the system Hud replaces RetroArch's panel.
+- **The power dialog's frame cost.** The dialog is drawn once, at full strength, and the display fades the screen
+  behind it by plane alpha (30 steps in 500 ms at 60 Hz) instead of the library rendering every cross-fade frame. It
+  is on screen 71-106 ms after the power hold is recognised (130-155 ms before). The owner approved the look.
+- **The wakeups after the dialog closes.** Measured again (launcher, per 30 s at Home): 222-227 context switches and
+  340-360 ms CPU before; 309 / 620 ms in the 30 s after closing; 227-236 / 350-360 ms after that. Per second, the
+  extra work is one burst 3-4 s after closing (about 110 switches, 190 ms) on the launcher's main thread. That is the
+  Home screen's preview-video offer, whose legend fades in a set delay (3 s here) after Home gets focus back. The
+  dialog took focus away, so closing it starts the delay again, as moving the selection does. It is Home's behaviour,
+  not the library's or the overlay's, and it is outside phase 4. Otherwise the launcher idles at 5-10 switches per
+  second as before.

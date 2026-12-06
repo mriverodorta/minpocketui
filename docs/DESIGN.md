@@ -374,8 +374,10 @@ layers and icons are in 2.0.0-pre.3 with the `mp-ui-settings` example. On the MP
 renders to the pixel and idles like v1; navigation costs about 16 % more system CPU on the v1 app path because
 animation frames are presented (proposal 0002, "Device results").*
 3. **Layers and composition:** layer cache, 2D-blitter blit/rotate path, overlay plane for system HUD and toasts. *Proposal
-   0003 (approved 2026-12-05) starts with a measured cost table for getting frames to the portrait panel.*
-4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard.
+   0003 (approved 2026-12-05). Done: portrait in-place rendering and damage-aware presents (MinPocket SDK 1.14.0), a
+   layer cache that stays off by default because painting measured cheaper, NEON blending, and a general overlay plane
+   in the launcher; on the MP1 navigation costs 8 % less power than v1 with pixel-identical output.*
+4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard. *Proposal 0004 (draft).*
 5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker.
 6. **Home screen in markup:** shelves and carousel with layers and FLIP focus.
 7. **2.0.0:** remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`.

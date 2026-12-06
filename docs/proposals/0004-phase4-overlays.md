@@ -1,0 +1,131 @@
+# Proposal 0004: phase 4, overlays
+
+Status: **draft for review**. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
+process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
+
+## Where these overlays are today
+
+All five exist in the MinPocket OS as v1 code. They are the approved appearance and behaviour that phase 4 rebuilds
+as UI 2 components.
+
+| Overlay | Today | Drawn by |
+|---|---|---|
+| Toasts | `mp_client_notify()`: neutral, info, alert, warning, error; up to 384 bytes and a 32x32 alpha icon; upper right; 3 visible, 8 queued; 2-5 s by length; duplicates dropped; no focus | the launcher (`native/session/notifications.c`), into its frame |
+| Volume indicator | 380x54 level panel near the top left, slides down from the top edge and back | the launcher; on the overlay plane over Home and apps since phase 3 milestone 6; RetroArch's own panel over games |
+| Power dialog | Power off / Restart / Cancel over a blurred copy of the screen; opens over a paused game's last frame | the launcher (`mp_action_dialog_draw()` plus `native/power-backdrop.c`) |
+| Task switcher | running apps, the selected one's name under its icon, over the blurred screen | the launcher (`native/sdk/ui/task-switcher.c`, laid out with Clay) |
+| Keyboard (PocketKeys) | QWERTY, shift, numeric, symbols, accent popups, dock at y 480; captures input while open | the app's process (`native/sdk/keyboard/`), painted by `mp_client_present()` |
+
+The launcher does not link UI 2 yet: the library ships only inside the example apps.
+
+## Goal and exit
+
+The five overlays are UI 2 components that apps and the system share. The system session draws toasts, the HUD,
+the power dialog and the task switcher with them; apps get Toast, Hud-style feedback and the Keyboard as ordinary
+components inside their own tree.
+
+Exit, measured on the MP1:
+- appearance: each overlay's device render matches its headless golden, and the goldens match the v1 renders or an
+  owner-approved difference;
+- a toast or the HUD over a running game never touches the game's frame (scanout capture of the primary plane
+  unchanged), and the volume key reaches the screen as fast as today;
+- an animating overlay frame within the §6.7 budget (≤ 8 ms CPU at 30 fps) and no extra wakeups while nothing is
+  shown;
+- the OS speed test unchanged within noise (UI 2 starts in the launcher only after the second display refresh);
+- the launcher's added memory reported, and the existing v1 calls (`mp_client_notify()`, `mp_keyboard_*`) keep
+  working and show the new components.
+
+## Order of work
+
+Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
+
+1. **Reference renders of today's overlays.** A host test renders each v1 overlay (toast types with and without icon,
+   one to three stacked, the volume panel, the power dialog and its pending states, the task switcher, each keyboard
+   layout and an accent popup) into images. They are the appearance the UI 2 goldens are checked against; any
+   difference is listed for the owner instead of silently accepted.
+2. **Toast and ToastStack.** A Toast (type, message, optional icon, the length-based duration) and a ToastStack that
+   queues, drops duplicates, shows at most three and animates presence and reflow with the existing motion tokens.
+   Toasts never take focus. Apps can use it inside their own tree; the system uses the same component for system
+   toasts.
+3. **Hud.** A level indicator (volume, brightness; icon, value, track) with slide presence and a hide timer that
+   restarts on each change. Value changes animate the track without re-running presence.
+4. **System overlays in the launcher (OS, device).** The launcher links the library and draws system toasts and the
+   HUD with these components into one system overlay surface on the plane from phase 3 milestone 6. Because the MP1
+   has a single usable overlay plane, the surface covers the union of what is visible (toast stack, HUD, or both) and
+   is resized as they come and go, rather than giving the plane to one and drawing the other in the frame. Over games
+   this replaces RetroArch's own volume panel only if the owner wants it (question 3). The library is initialised
+   lazily, after the second display refresh, so boot is not touched. This is an OS change and follows the OS's SDK
+   release rules; the speed test runs before it ships.
+5. **Power dialog and TaskSwitcher.** The power dialog is an action dialog with three actions and pending states over a
+   Backdrop (a new primitive: a blurred, dimmed copy of what is below, captured once when it opens). TaskSwitcher is
+   a horizontal collection of app icons with the selected name, using focus and the derived legend bar. Both own a
+   focus scope while open; the launcher shows them in place of the v1 drawing, including over a paused game's last
+   frame.
+6. **Keyboard and TextField.** A Keyboard component with the PocketKeys layouts, accent popups and dock position,
+   opened by TextField as a focus scope in the app's own tree, so focus returns to the field on close. The v1
+   PocketKeys stays for v1 apps until phase 7 removes the previous library.
+7. **Device run.** The pixel comparison of every overlay against its goldens; volume-key-to-scanout latency against
+   today; a game running with the HUD and a toast up (game frame untouched, power and frame pacing against the same
+   game without them); overlay animation budgets; idle wakeups; the OS speed test and the launcher's memory.
+
+## API sketch
+
+Names are not final; the headers are the reference once approved. Same style as the phase 2 components: controlled,
+keyed, declared inside `mp_ui_step()`, size-first props structs, a new feature flag `MP_UI_FEATURE_OVERLAYS`.
+
+```c
+/* components.h */
+typedef enum mp_ui_toast_type {
+  MP_UI_TOAST_NEUTRAL = 0, MP_UI_TOAST_INFO, MP_UI_TOAST_ALERT, MP_UI_TOAST_WARNING, MP_UI_TOAST_ERROR
+} mp_ui_toast_type;
+typedef struct mp_ui_toast {
+  uint32_t size;         /* sizeof(mp_ui_toast); 0 is accepted for literals */
+  uint8_t type;          /* mp_ui_toast_type */
+  const char *message;   /* up to 384 bytes */
+  const uint8_t *icon;   /* optional 32x32 alpha mask */
+  uint32_t duration_ms;  /* 0 = 2-5 s by length, as today */
+} mp_ui_toast;
+/* Queues a toast on the stack named key; false for a duplicate or a full queue (8). Callable outside the declare
+ * callback, so a system event can post at any time. */
+MP_UI_API bool mp_ui_toast_post(mp_ui *ui, const char *key, const mp_ui_toast *toast);
+/* Declares the stack: at most three shown, upper right, never focused. */
+MP_UI_API void mp_ui_toast_stack(mp_ui *ui, const char *key);
+
+typedef enum mp_ui_hud_kind { MP_UI_HUD_VOLUME = 0, MP_UI_HUD_BRIGHTNESS } mp_ui_hud_kind;
+/* Shown while *visible; it clears *visible after hide_after_ms without a change of value. */
+MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, uint8_t kind, int value, int minimum, int maximum,
+                         uint32_t hide_after_ms);
+
+/* A modal layer's background: a blurred, dimmed copy of the screen below, captured when it opens. */
+MP_UI_API void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props);
+/* A dialog with up to three actions; returns the chosen action once (MP_UI_DIALOG_ACCEPT, _ALTERNATE, _BACK). */
+MP_UI_API int mp_ui_action_dialog(mp_ui *ui, const char *key, bool *open, const mp_ui_action_dialog_props *props);
+MP_UI_API bool mp_ui_task_switcher(mp_ui *ui, const char *key, bool *open, unsigned *selected,
+                                   const mp_ui_task *tasks, unsigned count);
+/* A text row that opens the Keyboard as a focus scope; returns true when the text was committed. */
+MP_UI_API bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text, size_t capacity,
+                                const mp_ui_text_field_props *props);
+```
+
+The power dialog is not a component of its own: it is the action dialog (the existing dialog layer with three
+actions and pending states) over a Backdrop, so the system and apps share one dialog. The Keyboard is internal to
+TextField; a public `mp_ui_keyboard()` can follow if an app needs the keyboard without a field.
+
+## What stays out
+
+- Replacing Home or the OS's own Settings with UI 2 (phase 6 and a later decision).
+- Removing v1 toasts, PocketKeys or the v1 dialogs from the SDK (phase 7); v1 apps keep them.
+- Sheet and Menu (§4.1 overlays not listed for this phase); they can follow when an app needs them.
+- New system behaviour (toast actions, notification history, brightness keys): this phase rebuilds what exists.
+
+## Questions for review
+
+1. Should the launcher link the UI 2 library now (initialised after the second refresh) so the system session draws
+   its overlays with the same components as apps? The alternative is a separate overlay process, which costs a
+   process and IPC for every toast.
+2. With one usable overlay plane, should the system compose toasts and the HUD into one surface covering whatever is
+   visible (milestone 4), or give the plane to the HUD and draw toasts in the frame (not possible over a game)?
+3. Over games, should the system HUD replace RetroArch's own volume panel, or leave the game's panel as it is today?
+4. Appearance: rebuild each overlay to match today's renders exactly, or allow small token-driven differences that
+   you approve from the milestone 1 comparison?

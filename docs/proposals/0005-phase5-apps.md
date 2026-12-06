@@ -1,6 +1,6 @@
 # Proposal 0005: phase 5, apps
 
-Status: **draft 2026-12-06** (written in the overnight run; nothing built). Scope: roadmap phase 5 in
+Status: **approved 2026-12-06** (owner: "Approve as recommended"; answers below). Scope: roadmap phase 5 in
 `docs/DESIGN.md` §12 (file manager, scraper, transfers, input tester, gallery, picker). Like 0001-0004, the API shape
 and the order of work are reviewed before anything is built.
 
@@ -98,3 +98,11 @@ New functions go in a new symbol-version node; existing structures keep their me
    own copy until phase 7?
 3. Multi-select in the file manager: keep today's behaviour exactly, or take this chance to change it?
 4. Differences from today's look: allow small token-driven ones listed for approval, as in phase 4?
+
+## Owner's answers (2026-12-06)
+
+1. File manager first: it is the most-used app and brings the List that most of the others need.
+2. UI 2 apps link the library installed with the system (a `requires` entry and a runtime minimum), as the owner's
+   rule for UI 2 says: apps use whichever version is available.
+3. The file manager keeps today's multi-select behaviour exactly.
+4. Small token-driven differences from today's look are allowed, each listed for approval, as in phase 4.

@@ -321,3 +321,36 @@ Compared with today's PocketKeys (same synthetic screen below):
   the rail returns Home) and resuming it.
 - The captured screens look like the host renders over the example's page; the pixel comparison with goldens is part
   of milestone 7.
+
+## Milestone 7 results: the device run (2026-12-06, overnight run)
+
+Goldens for the system overlays were rendered by running the OS's own system-overlay code headless against this
+library (a stub display), and the keyboard's by the settings example's `--headless` mode with the same buttons.
+
+- Appearance: the toast, the Hud (over Home and over a game) and the power dialog captured on the MP1 are identical
+  to their goldens, pixel for pixel; so are eight keyboard states below the status bar. The task switcher was not
+  compared (its icons are the device's app art).
+- Game frame: toasts and the Hud use the overlay plane only; the primary plane keeps the game's buffer.
+- Volume key to the plane taking the Hud: 30-69 ms, median 38 ms (19 presses; the first, which loads the library,
+  39-42 ms). No v1 build was left on the device for a side-by-side.
+- Over a game, every plane update costs the game one frame: the launcher and the game both commit to the one CRTC,
+  so one of them misses the vblank. Two OS fixes followed:
+  - The plane's buffers now have room to spare (64 px steps) and a surface that changes size is shown through a
+    smaller crop of them. Before, each of the Hud's 17 size changes per appearance hid the plane with a blocking
+    commit and reallocated it, which flickered and cost a frame each time.
+  - While a game owns the screen, the system overlay runs with reduced motion: toasts and the Hud appear, change and
+    leave in one update each. A Hud now costs a game two frames (show, hide) plus one per volume step, measured
+    exactly so on the device; over 30 s with twelve volume presses the game lost 18 frames, against 51 before.
+  Battery draw with and without the Hud was the same.
+- Budgets: a Hud cycle costs the launcher about 2-3 ms per update. The power dialog does not meet the 8 ms budget:
+  its first frame shows about 95 ms after it opens, then each cross-fade frame takes 25-27 ms to render (rotated
+  full-screen writes into scanout memory).
+- Idle: the launcher's wakeups and CPU at Home are the same before and after the library loads. In the 30 s right
+  after closing the power dialog they are higher (about 100 more wakeups); not yet explained.
+- Memory: the launcher's Pss grows by 0.7 MB when the library loads and shows the Hud, 1.6 MB after a toast and the
+  power dialog.
+- OS speed test: unchanged (Home within run-to-run noise; boot to a resumed game the same).
+
+Open for the owner: accept two lost game frames per volume press, or let RetroArch draw the volume panel into its own
+frame over games (no extra commits; reverses the answer to question 3); the power dialog's frame cost; the wakeups
+after it closes.

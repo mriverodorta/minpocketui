@@ -48,6 +48,15 @@ typedef enum mp_ui_scroll { MP_UI_SCROLL_NONE = 0, MP_UI_SCROLL_Y } mp_ui_scroll
 typedef enum mp_ui_presence { MP_UI_PRESENCE_NONE = 0, MP_UI_PRESENCE_FADE } mp_ui_presence;
 /* 2.0.0-pre.3: style.layer. */
 typedef enum mp_ui_layer { MP_UI_LAYER_FLOW = 0, MP_UI_LAYER_MODAL } mp_ui_layer;
+/* 2.0.0-pre.4: style.cache (MP_UI_FEATURE_LAYER_CACHE). */
+typedef enum mp_ui_cache {
+  MP_UI_CACHE_NONE = 0,
+  /* A repaint boundary: once the element's content has been unchanged for a few frames, mp_ui_render() keeps it in
+   * an offscreen layer and composes that instead of painting its commands again. Moving the element, or fading it
+   * with style.presence, then costs a copy or a blend of its pixels. The layer's opacity applies to the element as
+   * a whole (group opacity). The pixels are the same as painting it directly whenever the layer is opaque. */
+  MP_UI_CACHE_AUTO,
+} mp_ui_cache;
 
 /* Style props, all tokens. Zero means unset. Fields are only appended. */
 typedef struct mp_ui_style {
@@ -78,6 +87,8 @@ typedef struct mp_ui_style {
   uint8_t transition; /* mp_ui_spring: colours of this element ease to new values instead of jumping */
   uint8_t presence;   /* mp_ui_presence: the element and its children fade in, and fade out after it is gone */
   uint8_t layer;      /* mp_ui_layer: MODAL lifts the element above the page, fills the output and holds focus */
+  /* ---- 2.0.0-pre.4 ---- */
+  uint8_t cache; /* mp_ui_cache: repaint boundary kept in an offscreen layer */
 } mp_ui_style;
 
 /* State flags for recipes. */

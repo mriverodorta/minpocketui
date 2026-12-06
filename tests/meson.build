@@ -3,9 +3,11 @@ test('api', executable('test-api', 'test-api.c', dependencies: minpocket_ui_dep)
 test('text', executable('test-text', 'test-text.c', dependencies: core_dep), suite: 'unit')
 test('engine', executable('test-engine', 'test-engine.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('state', executable('test-state', 'test-state.c', dependencies: core_dep), suite: 'unit')
+test('canvas', executable('test-canvas', 'test-canvas.c', dependencies: core_dep), suite: 'unit')
 test('input', executable('test-input', 'test-input.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('components', executable('test-components', 'test-components.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('orient', executable('test-orient', 'test-orient.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('layers', executable('test-layers', 'test-layers.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
 foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog']

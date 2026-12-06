@@ -165,7 +165,10 @@ void mp_ui__presence_exits(mp_ui *ui, const mp_ui__list *previous, mp_ui__list *
       if (!cmd->text)
         cmd->text_len = 0;
     }
-    cmd->color = mp_ui__color_alpha(old->base_color, (uint8_t)lroundf((1.0f - last_p) * 255.0f));
+    if (old->layer && old->layer == old->group) /* the cached element fades out as a whole */
+      cmd->fade = (uint8_t)(255 - lroundf((1.0f - last_p) * (float)(255 - old->fade)));
+    else
+      cmd->color = mp_ui__color_alpha(old->base_color, (uint8_t)lroundf((1.0f - last_p) * 255.0f)), cmd->fade = 0;
     mp_ui__cmd_finish(cmd);
   }
 }

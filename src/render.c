@@ -4,6 +4,7 @@
 #include "internal.h"
 
 #include <errno.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "core/canvas.h"
@@ -87,6 +88,7 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.stride);
   HASH_FIELD(h, cmd->image.generation);
   HASH_FIELD(h, cmd->icon);
+  HASH_FIELD(h, cmd->fade);
   cmd->hash = h;
 }
 
@@ -232,6 +234,285 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   }
 }
 
+/* ---- Layer cache ---- */
+
+static uint32_t local_hash(const mp_ui__cmd *cmd, int ox, int oy) {
+  mp_ui__cmd t = *cmd;
+  t.box.x -= ox, t.box.y -= oy, t.clip.x -= ox, t.clip.y -= oy;
+  t.fade = 0;
+  mp_ui__cmd_finish(&t);
+  return t.hash;
+}
+
+void mp_ui__list_layers(mp_ui__list *list) {
+  list->layer_count = 0;
+  int last_found = -1;
+  for (int i = 0; i < list->count; ++i) {
+    mp_ui__cmd *cmd = &list->cmds[i];
+    cmd->layer_index = -1;
+    if (!cmd->layer)
+      continue;
+    int found = last_found >= 0 && list->layers[last_found].id == cmd->layer ? last_found : -1;
+    for (int k = 0; k < list->layer_count && found < 0; ++k)
+      if (list->layers[k].id == cmd->layer)
+        found = k;
+    if (found < 0) {
+      if (list->layer_count == MP_UI__LIST_LAYERS)
+        continue; /* painted directly */
+      found = list->layer_count++;
+      list->layers[found] = (mp_ui__list_layer){.id = cmd->layer, .first = i, .opacity = (uint8_t)(255 - cmd->fade)};
+    }
+    mp_ui__list_layer *l = &list->layers[found];
+    l->last = i;
+    l->count++;
+    l->box = mp_ui__rect_union(l->box, cmd->clip);
+    cmd->layer_index = (int16_t)found;
+    last_found = found;
+  }
+  for (int k = 0; k < list->layer_count; ++k) {
+    mp_ui__list_layer *l = &list->layers[k];
+    l->contiguous = l->last - l->first + 1 == l->count;
+    const mp_ui__cmd *first = &list->cmds[l->first];
+    l->has_base = first->type == MP_UI__CMD_FILL && first->clip.x == l->box.x && first->clip.y == l->box.y &&
+                  first->clip.w == l->box.w && first->clip.h == l->box.h;
+    l->base = l->has_base ? first->color : 0;
+    l->cbox = l->has_base ? (mp_ui_rect){0, 0, 0, 0} : l->box;
+    if (l->has_base)
+      for (int i = l->first + 1; i <= l->last; ++i)
+        if (list->cmds[i].layer_index == k)
+          l->cbox = mp_ui__rect_union(l->cbox, list->cmds[i].clip);
+    uint32_t sig = mp_ui__hash_bytes(2166136261u, &l->cbox.w, sizeof(l->cbox.w));
+    sig = mp_ui__hash_bytes(sig, &l->cbox.h, sizeof(l->cbox.h));
+    for (int i = l->first; i <= l->last; ++i) {
+      mp_ui__cmd *cmd = &list->cmds[i];
+      if (cmd->layer_index != k)
+        continue;
+      cmd->local_hash = local_hash(cmd, l->cbox.x, l->cbox.y);
+      sig = mp_ui__hash_bytes(sig, &cmd->key, sizeof(cmd->key));
+      sig = mp_ui__hash_bytes(sig, &cmd->local_hash, sizeof(cmd->local_hash));
+    }
+    l->sig = sig;
+  }
+}
+
+static void layer_release(mp_ui *ui, mp_ui__layer *e) {
+  if (e->pixels)
+    ui->layer_bytes -= (size_t)e->width * (size_t)e->height * sizeof(uint32_t);
+  free(e->pixels);
+  e->pixels = NULL;
+  e->valid = false;
+}
+
+static void layer_drop(mp_ui *ui, mp_ui__layer *e) {
+  layer_release(ui, e);
+  free(e->entries);
+  memset(e, 0, sizeof(*e));
+}
+
+void mp_ui__layers_free(mp_ui *ui) {
+  for (int i = 0; i < MP_UI__LAYERS; ++i)
+    layer_drop(ui, &ui->layers[i]);
+}
+
+static mp_ui__layer *layer_find(mp_ui *ui, uint32_t id) {
+  for (int i = 0; i < MP_UI__LAYERS; ++i)
+    if (ui->layers[i].id == id)
+      return &ui->layers[i];
+  return NULL;
+}
+
+/* After each step: how long each layer's content has stayed the same. A step without layout changed nothing. */
+static void layers_step(mp_ui *ui, bool laid_out) {
+  const mp_ui__list *list = &ui->lists[ui->current];
+  for (int k = 0; k < list->layer_count; ++k) {
+    const mp_ui__list_layer *l = &list->layers[k];
+    mp_ui__layer *e = layer_find(ui, l->id);
+    if (!e) {
+      e = layer_find(ui, 0);
+      if (!e)
+        continue; /* painted directly */
+      e->id = l->id;
+      e->sig = l->sig;
+      e->stable = 0;
+    } else if (laid_out) {
+      e->stable = e->sig == l->sig ? e->stable + 1 : 0;
+      e->sig = l->sig;
+    } else if (e->stable < UINT32_MAX) {
+      e->stable++;
+    }
+    e->seen = ui->frame;
+  }
+  for (int i = 0; i < MP_UI__LAYERS; ++i)
+    if (ui->layers[i].id && ui->layers[i].seen != ui->frame)
+      layer_drop(ui, &ui->layers[i]); /* its element is gone */
+}
+
+/* Damage inside a layer buffer between what it holds and the list's commands (as mp_ui__diff, on local hashes). */
+static void layer_diff(const mp_ui__layer *e, const mp_ui__list *list, const mp_ui__list_layer *l, int k,
+                       mp_ui__damage *damage) {
+  enum { BITS = 12, SIZE = 1 << BITS };
+  static _Thread_local int32_t table[SIZE];
+  static _Thread_local uint8_t matched[SIZE];
+  int w = l->cbox.w, h = l->cbox.h;
+  memset(damage, 0, sizeof(*damage));
+  if (e->entry_count > SIZE / 2 || l->count > SIZE / 2) {
+    damage_full(damage, w, h);
+    return;
+  }
+  memset(table, 0xff, sizeof(table));
+  memset(matched, 0, (size_t)e->entry_count);
+  for (int i = 0; i < e->entry_count; ++i) {
+    uint32_t slot = e->entries[i].key & (SIZE - 1);
+    while (table[slot] >= 0)
+      slot = (slot + 1) & (SIZE - 1);
+    table[slot] = i;
+  }
+  for (int i = l->first; i <= l->last && !damage->full; ++i) {
+    const mp_ui__cmd *cmd = &list->cmds[i];
+    if (cmd->layer_index != k)
+      continue;
+    mp_ui_rect clip = {cmd->clip.x - l->cbox.x, cmd->clip.y - l->cbox.y, cmd->clip.w, cmd->clip.h};
+    int32_t found = -1;
+    for (uint32_t slot = cmd->key & (SIZE - 1); table[slot] >= 0; slot = (slot + 1) & (SIZE - 1)) {
+      int32_t j = table[slot];
+      if (e->entries[j].key == cmd->key && !matched[j]) {
+        found = j;
+        break;
+      }
+    }
+    if (found < 0) {
+      mp_ui__damage_add(damage, clip, w, h);
+      continue;
+    }
+    matched[found] = 1;
+    if (e->entries[found].hash != cmd->local_hash) {
+      mp_ui__damage_add(damage, e->entries[found].clip, w, h);
+      mp_ui__damage_add(damage, clip, w, h);
+    }
+  }
+  for (int j = 0; j < e->entry_count && !damage->full; ++j)
+    if (!matched[j])
+      mp_ui__damage_add(damage, e->entries[j].clip, w, h);
+}
+
+static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd);
+
+/* Makes the layer buffer hold layer k of the list, turned like the target. False when it cannot be kept. */
+static bool layer_update(mp_ui *ui, mp_ui__layer *e, const mp_ui__list *list, int k, int orient,
+                         mp_ui__canvas *out) {
+  const mp_ui__list_layer *l = &list->layers[k];
+  int w = l->cbox.w, h = l->cbox.h;
+  bool turn = orient == MP_UI_ORIENT_90 || orient == MP_UI_ORIENT_270;
+  size_t bytes = (size_t)w * (size_t)h * sizeof(uint32_t);
+  if (e->pixels && (e->width != w || e->height != h || e->orient != orient))
+    layer_release(ui, e);
+  if (!e->pixels) {
+    while (ui->layer_bytes + bytes > MP_UI__LAYER_BUDGET) { /* evict the least recently composed */
+      mp_ui__layer *victim = NULL;
+      for (int i = 0; i < MP_UI__LAYERS; ++i) {
+        mp_ui__layer *c = &ui->layers[i];
+        if (c != e && c->pixels && c->used != ui->frame && (!victim || c->used < victim->used))
+          victim = c;
+      }
+      if (!victim)
+        return false;
+      layer_release(ui, victim);
+    }
+    e->pixels = malloc(bytes);
+    if (!e->pixels)
+      return false;
+    ui->layer_bytes += bytes;
+    e->width = w, e->height = h, e->orient = orient;
+    e->valid = false;
+  }
+  mp_ui__canvas_wrap_oriented(out, e->pixels, turn ? h : w, turn ? w : h, 0, orient);
+  out->alpha = 1;
+  mp_ui__damage damage;
+  if (e->valid) {
+    layer_diff(e, list, l, k, &damage);
+    /* Most of it changed: painting it directly is cheaper than painting it into the buffer and composing that.
+     * The buffer is rebuilt once the content holds still again. */
+    if (damage.full && e->stable < MP_UI__LAYER_STABLE && l->opacity == 255) {
+      e->valid = false;
+      return false;
+    }
+  } else {
+    memset(&damage, 0, sizeof(damage));
+    damage_full(&damage, w, h);
+  }
+  for (int r = 0; r < damage.count; ++r) {
+    mp_ui_rect rect = damage.rects[r];
+    mp_ui__canvas_clip(out, rect.x, rect.y, rect.w, rect.h);
+    mp_ui__clear_rect(out, rect.x, rect.y, rect.w, rect.h);
+    for (int i = l->first; i <= l->last; ++i) {
+      if (list->cmds[i].layer_index != k)
+        continue;
+      mp_ui__cmd t = list->cmds[i];
+      t.box.x -= l->cbox.x, t.box.y -= l->cbox.y, t.clip.x -= l->cbox.x, t.clip.y -= l->cbox.y;
+      mp_ui_rect visible = mp_ui__rect_intersect(t.clip, rect);
+      if (rect_empty(visible))
+        continue;
+      mp_ui__canvas_clip(out, visible.x, visible.y, visible.w, visible.h);
+      paint_cmd(out, &t);
+    }
+  }
+  if (damage.count > 0) {
+    if (e->entry_capacity < l->count) {
+      mp_ui__layer_entry *grown = realloc(e->entries, (size_t)l->count * sizeof(*grown));
+      if (!grown) {
+        e->valid = false;
+        return false;
+      }
+      e->entries = grown;
+      e->entry_capacity = l->count;
+    }
+    e->entry_count = 0;
+    for (int i = l->first; i <= l->last; ++i) {
+      const mp_ui__cmd *cmd = &list->cmds[i];
+      if (cmd->layer_index == k)
+        e->entries[e->entry_count++] =
+            (mp_ui__layer_entry){cmd->key, cmd->local_hash,
+                                 {cmd->clip.x - l->cbox.x, cmd->clip.y - l->cbox.y, cmd->clip.w, cmd->clip.h}};
+    }
+    ui->stats.layer_misses++;
+  } else {
+    ui->stats.layer_hits++;
+  }
+  e->valid = true;
+  e->used = ui->frame;
+  return true;
+}
+
+/* Draws a kept layer within visible: its base fill directly around cbox, the buffer inside it. */
+static void compose_layer(mp_ui__canvas *canvas, const mp_ui__list_layer *l, const mp_ui__canvas *buffer,
+                          mp_ui_rect visible) {
+  mp_ui_rect inner = mp_ui__rect_intersect(visible, l->cbox);
+  if (l->has_base) {
+    uint32_t color = mp_ui__color_alpha(l->base, l->opacity);
+    int x0 = visible.x, y0 = visible.y, x1 = visible.x + visible.w, y1 = visible.y + visible.h;
+    mp_ui_rect parts[4];
+    int n = 0;
+    if (rect_empty(inner)) {
+      parts[n++] = visible;
+    } else {
+      int ix0 = inner.x, iy0 = inner.y, ix1 = inner.x + inner.w, iy1 = inner.y + inner.h;
+      parts[n++] = (mp_ui_rect){x0, y0, x1 - x0, iy0 - y0};   /* above */
+      parts[n++] = (mp_ui_rect){x0, iy1, x1 - x0, y1 - iy1};  /* below */
+      parts[n++] = (mp_ui_rect){x0, iy0, ix0 - x0, iy1 - iy0}; /* left */
+      parts[n++] = (mp_ui_rect){ix1, iy0, x1 - ix1, iy1 - iy0}; /* right */
+    }
+    for (int i = 0; i < n; ++i)
+      if (!rect_empty(parts[i])) {
+        mp_ui__canvas_clip(canvas, parts[i].x, parts[i].y, parts[i].w, parts[i].h);
+        mp_ui__fill_rect(canvas, parts[i].x, parts[i].y, parts[i].w, parts[i].h, color);
+      }
+  }
+  if (!rect_empty(inner)) {
+    mp_ui__canvas_clip(canvas, inner.x, inner.y, inner.w, inner.h);
+    mp_ui__canvas_composite(canvas, buffer, l->cbox.x, l->cbox.y, inner.x, inner.y, inner.w, inner.h, l->opacity);
+  }
+}
+
 /* ---- Oriented targets ---- */
 
 static mp_ui_target read_target(const mp_ui_target *target) {
@@ -305,17 +586,46 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
   mp_ui__canvas canvas;
   /* An oriented target is painted in place: each primitive writes its turned pixels. */
   mp_ui__canvas_wrap_oriented(&canvas, t.pixels, t.width, t.height, stride, (int)t.orientation);
+  /* Layers composed in place of their commands: those that stayed the same for a few steps, and those fading. */
+  mp_ui__canvas layers[MP_UI__LIST_LAYERS];
+  bool composed[MP_UI__LIST_LAYERS] = {false};
+  if (region.count > 0)
+    for (int k = 0; k < list->layer_count; ++k) {
+      const mp_ui__list_layer *l = &list->layers[k];
+      mp_ui__layer *e = layer_find(ui, l->id);
+      /* Composed when it fades, once it has stayed the same for a few steps, or while its buffer can be updated in
+       * place (same size): then only what changed inside it is painted again. */
+      bool kept = e && e->valid && e->width == l->cbox.w && e->height == l->cbox.h && e->orient == (int)t.orientation;
+      if (!e || !l->contiguous || rect_empty(l->box) ||
+          (l->opacity == 255 && e->stable < MP_UI__LAYER_STABLE && !kept))
+        continue;
+      composed[k] = rect_empty(l->cbox) || layer_update(ui, e, list, k, (int)t.orientation, &layers[k]);
+    }
   uint32_t background = mp_ui__color(ui, MP_UI_C_BG);
   for (int r = 0; r < region.count; ++r) {
     mp_ui_rect rect = region.rects[r];
     mp_ui__canvas_clip(&canvas, rect.x, rect.y, rect.w, rect.h);
     mp_ui__fill_rect(&canvas, rect.x, rect.y, rect.w, rect.h, background | 0xff000000u);
     for (int i = 0; i < list->count; ++i) {
-      mp_ui_rect visible = mp_ui__rect_intersect(list->cmds[i].clip, rect);
+      const mp_ui__cmd *cmd = &list->cmds[i];
+      if (cmd->layer_index >= 0 && composed[cmd->layer_index]) {
+        const mp_ui__list_layer *l = &list->layers[cmd->layer_index];
+        mp_ui_rect visible = mp_ui__rect_intersect(l->box, rect);
+        if (i == l->first && !rect_empty(visible))
+          compose_layer(&canvas, l, &layers[cmd->layer_index], visible);
+        continue;
+      }
+      mp_ui_rect visible = mp_ui__rect_intersect(cmd->clip, rect);
       if (rect_empty(visible))
         continue;
       mp_ui__canvas_clip(&canvas, visible.x, visible.y, visible.w, visible.h);
-      paint_cmd(&canvas, &list->cmds[i]);
+      if (cmd->fade && cmd->type != MP_UI__CMD_IMAGE) { /* a layer painted directly: its opacity per command */
+        mp_ui__cmd faded = *cmd;
+        faded.color = mp_ui__color_alpha(cmd->color, (uint8_t)(255 - cmd->fade));
+        paint_cmd(&canvas, &faded);
+      } else {
+        paint_cmd(&canvas, cmd);
+      }
     }
     if (ui->hud) {
       mp_ui_rect visible = mp_ui__rect_intersect(mp_ui__hud_rect(ui), rect);
@@ -329,6 +639,10 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
   for (int r = 0; r < region.count; ++r)
     painted += (uint64_t)region.rects[r].w * (uint64_t)region.rects[r].h;
   ui->stats.painted_px = (uint32_t)painted;
+  ui->stats.layer_bytes = (uint32_t)ui->layer_bytes;
+  ui->stats.layers = 0;
+  for (int i = 0; i < MP_UI__LAYERS; ++i)
+    ui->stats.layers += ui->layers[i].pixels != NULL;
   ui->stats.render_us = (uint32_t)(mp_ui__now_us() - started);
   int written = 0;
   for (int r = 0; r < region.count && out && written < max_rects; ++r)
@@ -437,6 +751,7 @@ static void layout_and_diff(mp_ui *ui, mp_ui__damage *damage, uint64_t *layout_u
       break;
   }
   mp_ui__presence_exits(ui, &ui->lists[ui->current], &ui->lists[next]);
+  mp_ui__list_layers(&ui->lists[next]);
   mp_ui__snapshot(ui);
   uint64_t t1 = mp_ui__now_us();
   if (ui->force_full) {
@@ -525,6 +840,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   } else {
     *damage = replaced;
   }
+  layers_step(ui, laid_out);
   ui->frame++;
   ui->stats.frames = ui->frame;
   if (ui->animating_paint || ui->animating_declare) {

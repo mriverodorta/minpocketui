@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
 
   /* Showing the HUD repaints only its corner. */
   mp_ui_rect hud = mp_ui__hud_rect(ui);
-  CHECK(hud.x == 20 && hud.y == 4 && hud.w == 296 && hud.h == 104);
+  CHECK(hud.x == 20 && hud.y == 4 && hud.w == 296 && hud.h == 128);
   mp_ui_set_perf_hud(ui, true);
   mp_ui_step(ui, declare, NULL, 0);
   CHECK(render(ui, pixels, 1, rects) == 1);

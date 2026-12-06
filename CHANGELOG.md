@@ -17,6 +17,21 @@ Phase 3 (layers and composition), as approved in [proposal 0003](docs/proposals/
   what changed even when idle wakeups happened in between; before, five steps of any kind forced a full repaint.
 - Callers that fill `mp_ui_target` positionally now get a missing-initializer warning under `-Wextra`; the examples
   and README use designated initializers.
+- Layer cache (`MP_UI_FEATURE_LAYER_CACHE`): `style.cache = MP_UI_CACHE_AUTO` makes an element a repaint boundary.
+  Once its content has stayed the same for two steps, `mp_ui_render()` keeps it in an offscreen buffer (turned like
+  the target) and composes that in place of its commands; while the buffer exists, only what changed inside it is
+  painted again. Moving the element costs a copy, and a `.presence` fade of the cached element applies to it as a
+  whole (group opacity). A first command that fills the whole element (a scrim, a background) is drawn directly, so the
+  buffer holds only the rest. At most 16 layers and 16 MiB, least recently composed first out; a layer that changes
+  most of itself in one step is painted directly that step. The pixels equal painting directly whenever nothing
+  fades. Off unless an element asks for it: on the MP1 the SDK's flat screens repaint faster than they compose
+  (proposal 0003, "Milestone 4 results"), so no component sets it.
+- `mp_ui_stats` gains `layers`, `layer_bytes`, `layer_hits` and `layer_misses`; the perf HUD shows them on a fifth
+  line.
+- Exact, faster blending: translucent fills and layer composition compute `(s*a + d*(255-a) + 127) / 255` two
+  channels at a time, and with NEON four pixels at a time, with identical results (checked for every input by the new
+  `canvas` test). On the MP1 a full-screen translucent fill went from 6.0 to 2.1 ms, and a dialog fade frame of the
+  settings example from 9.9 to 6.1 ms on average.
 - `mp-ui-bench --orientation` and `mp-ui-settings --headless ... --orientation`.
 - Milestone 1 measured how frames reach the MP1's portrait panel (proposal 0003, "Milestone 1 results").
 

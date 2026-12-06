@@ -80,14 +80,65 @@ typedef struct mp_ui__cmd {
   uint16_t icon;
   uint32_t group;      /* id of the nearest element with presence, 0 = none */
   uint32_t base_color; /* colour before presence opacity (for exit fades) */
+  /* Layer cache (2.0.0-pre.4): id of the nearest element with style.cache, 0 = none. The colour of a layer's
+   * command carries only the opacity of presences inside the layer; the layer's own opacity is 255 - fade and is
+   * applied when the layer is composed (or to each command when the layer is painted directly). */
+  uint32_t layer;
+  uint32_t local_hash; /* content hash relative to the layer's origin (equal = identical pixels in the layer) */
+  uint8_t fade;
+  int16_t layer_index; /* index in the list's layer table, -1 = none */
 } mp_ui__cmd;
+
+/* A layer as one render list holds it: its commands, bounds and opacity. */
+typedef struct mp_ui__list_layer {
+  uint32_t id;
+  int first, last, count; /* command indices */
+  bool contiguous;        /* no other command between first and last: it can be composed in their place */
+  mp_ui_rect box;         /* union of its commands' clips, in output pixels */
+  /* When the first command fills the whole box (a scrim, a panel's background), that fill is drawn directly when
+   * the layer is composed and the buffer holds only cbox, the union of the other commands' clips; else cbox = box.
+   * Local coordinates are relative to cbox. */
+  bool has_base;
+  uint32_t base;
+  mp_ui_rect cbox;
+  uint8_t opacity;
+  uint32_t sig;           /* content: keys and local hashes of its commands, and its size */
+} mp_ui__list_layer;
+
+enum { MP_UI__LIST_LAYERS = 32 };
 
 typedef struct mp_ui__list {
   mp_ui__cmd *cmds;
   int count, capacity;
   char *text;
   size_t text_used, text_capacity;
+  mp_ui__list_layer layers[MP_UI__LIST_LAYERS];
+  int layer_count;
 } mp_ui__list;
+
+/* ---- Layer cache: offscreen buffers of cached elements, kept across frames ---- */
+
+enum { MP_UI__LAYERS = 16, MP_UI__LAYER_STABLE = 2 };
+#define MP_UI__LAYER_BUDGET ((size_t)16 << 20) /* bytes of layer pixels, DESIGN.md 6.7 */
+
+typedef struct mp_ui__layer_entry { /* what a layer buffer holds, for its own damage */
+  uint32_t key, hash;
+  mp_ui_rect clip; /* relative to the layer */
+} mp_ui__layer_entry;
+
+typedef struct mp_ui__layer {
+  uint32_t id;       /* 0 = free */
+  uint32_t sig;      /* content at the last layout */
+  uint32_t stable;   /* steps since the content last changed */
+  uint32_t seen;     /* frame of the last step whose list held it */
+  uint32_t used;     /* frame of the last render that composed it (LRU) */
+  uint32_t *pixels;  /* NULL until it is composed */
+  int width, height; /* logical, as stored */
+  int orient;
+  bool valid;        /* pixels match entries */
+  mp_ui__layer_entry *entries;
+  int entry_count, entry_capacity;
+} mp_ui__layer;
 
 /* ---- Damage history ---- */
 
@@ -182,6 +233,10 @@ struct mp_ui {
   bool animating_paint;   /* a transition or presence fade is running: lay out again next frame */
   bool animating_declare; /* an mp_ui_animate() value is moving: declare again next frame */
 
+  /* layer cache (render.c) */
+  mp_ui__layer layers[MP_UI__LAYERS];
+  size_t layer_bytes;
+
   /* perf HUD */
   mp_ui_stats stats;
   bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
@@ -260,6 +315,10 @@ void mp_ui__list_reset(mp_ui__list *list);
 mp_ui__cmd *mp_ui__list_push(mp_ui *ui, mp_ui__list *list);
 const char *mp_ui__list_text(mp_ui *ui, mp_ui__list *list, const char *text, int32_t len);
 void mp_ui__cmd_finish(mp_ui__cmd *cmd); /* computes cmd->hash */
+/* After layout and exit fades: fills list->layers and each command's layer_index and local_hash. */
+void mp_ui__list_layers(mp_ui__list *list);
+/* Frees every layer buffer (engine destroy). */
+void mp_ui__layers_free(mp_ui *ui);
 
 /* Damage between two lists, merged to at most MP_UI_MAX_DAMAGE_RECTS. */
 void mp_ui__diff(const mp_ui__list *previous, const mp_ui__list *current, int out_w, int out_h,

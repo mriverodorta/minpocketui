@@ -191,3 +191,51 @@ CPU time, because the cores run at a lower clock once the system is no longer bu
 
 Rotation hardware is used only where it measures better. The RGA stays a candidate for apps that present whole
 landscape frames. UI 2 apps do not rotate at all.
+
+## Milestone 4 results (MP1, 2026-12-05)
+
+The layer cache is implemented as specified: `style.cache`, buffers turned like the target, damage inside each layer,
+group opacity for fades, moves as copies, 16 layers and 16 MiB with least-recently-composed eviction, and the figures
+in `mp_ui_stats` and the perf HUD. Whenever nothing fades, the pixels equal painting directly (test `layers`, upright,
+90 and 270, incremental renders against full ones, and the budget).
+
+Each animation of the settings example was timed per frame on the device (static profiler, the device host's portrait
+double buffers, 10 rounds, default governor). Mean and worst frame, step plus render:
+
+| Animation | before (pre.4 milestone 3) | exact NEON blending | blending + cached dialog | blending + cached page and rail | blending + cached root and dialog |
+|---|---|---|---|---|---|
+| Rail collapses | 3.05 / 13.99 ms | 3.09 / 14.54 | 3.10 / 13.33 | 3.41 / 7.34 | 3.23 / 16.99 |
+| Focus down | 0.87 / 1.04 | 0.91 / 1.06 | 0.89 / 1.11 | 1.05 / 3.91 | 0.93 / 1.14 |
+| Dialog fades in | 9.90 / 12.78 | 6.13 / 7.98 | 7.55 / 8.86 | 8.70 / 9.89 | 8.13 / 12.22 |
+| Dialog fades out | 8.89 / 11.42 | 5.73 / 7.55 | 5.60 / 8.85 | 6.35 / 10.50 | 5.82 / 9.03 |
+| Focus up (scrolls) | 1.14 / 3.18 | 1.19 / 3.20 | 1.18 / 3.13 | 2.60 / 3.89 | 2.60 / 3.45 |
+
+(The worst rail frame is the first one, while the governor raises the clock.)
+
+- The fade was dominated by blending: a full-screen translucent fill cost 6.0 ms. Exact two-channel arithmetic and a
+  NEON path make it 2.1 ms (an opaque fill is 0.86 ms, a full-screen copy 0.92 ms), which brings the dialog fade
+  within the 8 ms budget without any cache.
+- Composing a cached layer costs more than painting this SDK's screens directly: they are flat fills and a little
+  1-bit text, which repaint at close to copy speed, while a layer adds its copy (1.9 ms for a full-screen opaque layer,
+  4.3 ms at partial opacity) on top. Every caching variant measured slower than direct painting.
+- So the cache stays available for content that is expensive to paint (images, dense text, scaled artwork), where a
+  copy replaces real work, and no SDK component or example turns it on. A component can opt in once a measurement
+  shows a gain.
+
+## Milestone 5 results: composition backends
+
+The CPU compositor is the backend; it now blends with NEON where the CPU has it, and every path gives identical
+pixels. The RGA backend is not built, for three measured or checked reasons:
+
+- The RGA driver of the device's kernel (mainline V4L2 mem2mem, checked in the Linux 7.3.1 sources) only copies,
+  rotates, scales and converts: alpha blending is switched off in the driver and it has no fill mode. Fills and
+  blends, which are all of this UI's composition work, cannot run there.
+- Copies and rotation are not needed by UI 2 apps: they render portrait in place (milestone 2), and milestone 4 found
+  cached layers slower than painting for the SDK's screens.
+- An app's surface is shared memory, not a dmabuf the RGA can import; each job also costs about 0.26 ms of CPU
+  (milestone 1), more than a CPU copy below about 40,000 pixels.
+
+Cost table the engine works from (MP1, full 960x720 portrait frame): opaque fill 0.86 ms, translucent fill 2.1 ms,
+copy 0.92 ms, layer composition 1.9 ms opaque and 4.3 ms translucent; RGA rotate 0.24 ms CPU plus about 0.26 ms
+fixed per job. The RGA remains the candidate for rotating whole landscape frames of v1 apps in the OS, as decided for
+milestone 3.

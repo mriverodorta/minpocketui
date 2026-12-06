@@ -15,9 +15,11 @@ struct mp_layout {
   mp_ui *ui;
   Clay_Context *ctx;
   void *memory;
-  /* per node, filled before each run: presence group, opacity, inherited spring */
-  uint32_t *group;
-  uint8_t *alpha;
+  /* per node, filled before each run: presence group, opacity, inherited spring; for nodes inside a cached element
+   * (style.cache) also that element (cache) and its opacity (outer), while alpha then counts only presences inside
+   * it. cache and outer share the allocations of group and alpha. */
+  uint32_t *group, *cache;
+  uint8_t *alpha, *outer;
   uint8_t *spring;
   int capacity;
 };
@@ -63,9 +65,13 @@ mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
     return NULL;
   layout->ui = ui;
   layout->capacity = max_elements;
-  layout->group = calloc((size_t)max_elements, sizeof(*layout->group));
-  layout->alpha = calloc((size_t)max_elements, sizeof(*layout->alpha));
+  layout->group = calloc((size_t)max_elements * 2, sizeof(*layout->group));
+  layout->alpha = calloc((size_t)max_elements * 2, sizeof(*layout->alpha));
   layout->spring = calloc((size_t)max_elements, sizeof(*layout->spring));
+  if (layout->group && layout->alpha) {
+    layout->cache = layout->group + max_elements;
+    layout->outer = layout->alpha + max_elements;
+  }
   if (!layout->group || !layout->alpha || !layout->spring) {
     free(layout->group);
     free(layout->alpha);
@@ -346,6 +352,8 @@ static void scrollbar(mp_layout *layout, mp_ui *ui, mp_ui__list *list, int32_t i
     if (layout->alpha[index] != 255)
       cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[index]);
     cmd->group = layout->group[index];
+    cmd->layer = layout->cache[index];
+    cmd->fade = (uint8_t)(255 - layout->outer[index]);
     cmd->box = parts[i];
     cmd->clip = mp_ui__rect_intersect(clip, parts[i]);
     mp_ui__cmd_finish(cmd);
@@ -361,14 +369,25 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
   for (int32_t i = 0; i < ui->node_count && i < layout->capacity; ++i) {
     const mp_ui__node *n = &ui->nodes[i];
     int32_t p = n->parent;
-    uint32_t group = p >= 0 ? layout->group[p] : 0;
-    unsigned alpha = p >= 0 ? layout->alpha[p] : 255;
+    uint32_t group = p >= 0 ? layout->group[p] : 0, cache = p >= 0 ? layout->cache[p] : 0;
+    unsigned alpha = p >= 0 ? layout->alpha[p] : 255, outer = p >= 0 ? layout->outer[p] : 255;
+    if (n->style.cache) { /* a new layer: what is above it becomes the layer's opacity */
+      outer = cache ? outer * alpha / 255 : alpha;
+      alpha = 255;
+      cache = n->id;
+    }
     if (n->style.presence) {
       group = n->id;
-      alpha = alpha * mp_ui__presence_alpha(ui, n->id, n->style.presence) / 255;
+      unsigned presence = mp_ui__presence_alpha(ui, n->id, n->style.presence);
+      if (cache == n->id)
+        outer = outer * presence / 255;
+      else
+        alpha = alpha * presence / 255;
     }
     layout->group[i] = group;
     layout->alpha[i] = (uint8_t)alpha;
+    layout->cache[i] = cache;
+    layout->outer[i] = (uint8_t)(cache ? outer : 255);
     layout->spring[i] = n->style.transition ? n->style.transition : (p >= 0 ? layout->spring[p] : 0);
   }
   Clay_BeginLayout();
@@ -504,6 +523,8 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
           cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[node_index]);
       }
       cmd->group = layout->group[node_index];
+      cmd->layer = layout->cache[node_index];
+      cmd->fade = (uint8_t)(255 - layout->outer[node_index]);
       cmd->box = box;
       cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
       mp_ui__cmd_finish(cmd);

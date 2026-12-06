@@ -39,6 +39,9 @@ typedef struct mp_ui_stats {
   uint32_t damage_rects; /* damage of the last step */
   uint32_t damage_px;
   uint32_t painted_px; /* area the last mp_ui_render() repainted */
+  /* 2.0.0-pre.4 (MP_UI_FEATURE_LAYER_CACHE): cached layers held now and their pixel memory; renders that composed a
+   * layer as it was kept (hits) and renders that had to paint into it first (misses), counted since creation. */
+  uint32_t layers, layer_bytes, layer_hits, layer_misses;
 } mp_ui_stats;
 
 /* Copies the statistics; returns 0, or -1 for NULL arguments. */

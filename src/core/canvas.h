@@ -18,6 +18,8 @@ typedef struct mp_ui__canvas {
   /* Oriented canvases (mp_ui__canvas_wrap_oriented): width, height and the clip are logical (upright) and every
    * primitive writes the pixel (x, y) at its turned place in the buffer, so nothing is painted twice. */
   int orient;                             /* 0..3 = MP_UI_ORIENT_*; 0 = pixels are upright */
+  /* Layer buffers: pixels keep straight alpha (0 = transparent) and painting is source-over onto them. */
+  int alpha;
 } mp_ui__canvas;
 
 /* Allocates width*height pixels cleared to 0. Returns 0 on success. */
@@ -35,6 +37,12 @@ void mp_ui__canvas_clip(mp_ui__canvas *canvas, int x, int y, int w, int h);
 
 /* Fill, clipped; colours with alpha < 255 are blended (source over). */
 void mp_ui__fill_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, uint32_t argb);
+/* Sets the pixels of a rectangle (clipped) to 0, transparent, without blending. */
+void mp_ui__clear_rect(mp_ui__canvas *canvas, int x, int y, int w, int h);
+/* Draws layer (a canvas of the same orientation) with its logical origin at (ox, oy), limited to the logical
+ * rectangle (x, y, w, h) and the canvas clip, at opacity 0-255. Pixels source-over; opaque ones at full opacity copy. */
+void mp_ui__canvas_composite(mp_ui__canvas *canvas, const mp_ui__canvas *layer, int ox, int oy, int x, int y, int w,
+                             int h, unsigned opacity);
 /* Rectangle outline of the given width, drawn inside the box. */
 void mp_ui__stroke_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, int width, uint32_t argb);
 

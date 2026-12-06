@@ -41,6 +41,7 @@ void mp_ui_style_merge(mp_ui_style *style, const mp_ui_style *overlay) {
   TAKE(lines);
   TAKE(overflow);
   TAKE(text_align);
+  TAKE(cache);
 }
 
 void mp_ui_recipe_resolve(const mp_ui_recipe *recipe, unsigned variant, unsigned size_index, unsigned state_flags,

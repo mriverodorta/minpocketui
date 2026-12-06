@@ -7,7 +7,7 @@
 #include "core/canvas.h"
 #include "internal.h"
 
-enum { HUD_LINES = 4, HUD_COLUMNS = 24 };
+enum { HUD_LINES = 5, HUD_COLUMNS = 24 };
 
 static int hud_scale(const mp_ui *ui) { return mp_ui__type_scale(ui, MP_UI_T_XS); }
 
@@ -45,6 +45,9 @@ void mp_ui__hud_paint(const mp_ui *ui, mp_ui__canvas *canvas) {
   ms(b, sizeof(b), st->render_us);
   snprintf(line[2], sizeof(line[2]), "diff %s draw %s", a, b);
   snprintf(line[3], sizeof(line[3]), "dmg %upx el %u", (unsigned)st->damage_px, (unsigned)st->elements);
+  /* Layer cache: layers kept, their memory, renders that reused them / painted into them first. */
+  snprintf(line[4], sizeof(line[4]), "lyr %u %uK %u/%u", (unsigned)st->layers, (unsigned)(st->layer_bytes >> 10),
+           (unsigned)st->layer_hits, (unsigned)st->layer_misses);
   uint32_t fg = mp_ui__color(ui, MP_UI_C_FG) | 0xff000000u;
   uint32_t muted = mp_ui__color(ui, MP_UI_C_FG_MUTED) | 0xff000000u;
   for (int i = 0; i < HUD_LINES; ++i)

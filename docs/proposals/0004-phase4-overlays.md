@@ -250,4 +250,27 @@ Compared with today's drawing (960x720, same synthetic screen below):
   4. The task name sits about 10 px lower and the cells 5 px lower in the panel.
   5. The blur fades in on the snappy spring (about 200 ms) instead of today's 500 ms linear cross-fade, and fades out
      with the dialog when it closes.
+- Owner approved these differences (2026-12-06, "Approved").
 - Not yet done: the launcher integration (part 2) and the device trial.
+
+## Milestone 5 results, part 2: the launcher draws the power dialog and the switcher with UI 2 (2026-12-06)
+
+- The launcher keeps its input handling and state (the v1 key maps, L1/R1 moves, SELECT+X); each loop it passes the
+  power dialog's or the switcher's state to the system overlay, which declares the action dialog or the task
+  switcher over a Backdrop in a second engine and renders it with orientation 270 straight into the launcher's back
+  buffer, with that buffer's real age. A library without these symbols leaves the v1 drawing in place.
+- The screen below is what is already scanned out (a paused game's last frame, else the front buffer), copied upright
+  in 16-row bands; the page below is not painted again first.
+- Measured on the MP1 (kernel log, one line per frame for the first two frames of each opening):
+  - First trial: first frame 194-296 ms after the dialog opened (capture 97-130 ms, copy and blur in the first step
+    52 ms, render 10 ms).
+  - The blur now runs one step later and reads memory in order (38-41 ms to 15.5 ms, identical pixels), and the
+    capture copies in bands: first frame 53-80 ms after opening.
+  - The blur then faded in as a second full-screen image over the first, inside a full-screen layer that also faded;
+    blending those into uncached scanout memory read it back and took ~146 ms per frame. The Backdrop now composes
+    the cross-fade itself from its cached copies and declares one opaque image, and with a Backdrop only the dialog
+    fades: 26-29 ms per frame.
+  - Speed test with the trial: Home median 677.0 ms, boot-to-game 2154 ms (before: 674.5 / 2145).
+- Difference 5 above changed again on the device: the blur now cross-fades over 500 ms linearly, as today, and on
+  closing it disappears at once while the dialog fades out (today the page is repainted at once). Recorded for the
+  owner's review.

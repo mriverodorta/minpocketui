@@ -304,7 +304,12 @@ int main(int argc, char **argv) {
   mp_ui__canvas actual, golden;
   if (!ui || mp_ui__canvas_init(&actual, W, H) != 0)
     return 1;
-  mp_ui_step(ui, declare, NULL, 0);
+  /* Settle: the first frame mounts without motion, but work deferred from it (the Backdrop's blur, which then
+   * fades in) runs in later steps. */
+  uint64_t now = 0;
+  int64_t due = mp_ui_step(ui, declare, NULL, now);
+  for (int i = 0; i < 200 && due != MP_UI_IDLE && due < 500000; ++i)
+    due = mp_ui_step(ui, declare, NULL, now += (uint64_t)(due > 0 ? due : 1));
   if (mp_ui_last_error(ui) != 0) {
     fprintf(stderr, "scene %s: engine error %d\n", argv[1], mp_ui_last_error(ui));
     return 1;

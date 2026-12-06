@@ -168,13 +168,13 @@ void mp_ui__overlay_open(mp_ui *ui, const char *key, const mp_ui_backdrop_props 
     mp_ui__layer_open(ui, key);
     return;
   }
-  mp_ui_open_stack(ui, key, 0,
-                   ST(.layer = MP_UI_LAYER_MODAL, .presence = MP_UI_PRESENCE_FADE, .fg = MP_UI_C_FG,
-                      .type = MP_UI_T_SM));
+  /* The backdrop is opaque and starts as the screen below, so only the dialog fades: a fading full-screen layer
+   * would blend over (and read back) the whole output every frame. */
+  mp_ui_open_stack(ui, key, 0, ST(.layer = MP_UI_LAYER_MODAL, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
   mp_ui_backdrop(ui, "backdrop", backdrop);
   mp_ui_open(ui, "center", 0,
              ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
-                .justify = MP_UI_ALIGN_CENTER));
+                .justify = MP_UI_ALIGN_CENTER, .presence = MP_UI_PRESENCE_FADE));
 }
 
 void mp_ui__overlay_close(mp_ui *ui, const mp_ui_backdrop_props *backdrop) {

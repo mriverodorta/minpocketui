@@ -170,8 +170,9 @@ typedef struct mp_ui_backdrop_props {
   uint8_t blur;               /* box blur radius in output pixels; 0 = 6 */
 } mp_ui_backdrop_props;
 
-/* Fills the open element (declare it first in a stack). The copies are freed about a second after the backdrop
- * was last declared, once its exit fade is over. */
+/* Fills the open element (declare it first in a stack) with one opaque image: the copy of the source at once, then
+ * (from the next step) a crossfade to the blurred copy over 500 ms, composed from the cached copies so the output is
+ * never read back. The copies are freed about a second after the backdrop was last declared. */
 MP_UI_API void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props);
 
 /* ---- Action dialog (MP_UI_FEATURE_OVERLAYS): a title, a message and up to three actions on A, X and B, with their

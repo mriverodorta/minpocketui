@@ -24,8 +24,10 @@ Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-ov
   with the background, for a surface composed over other content (an overlay plane). Callers that fill
   `mp_ui_target` positionally get one more missing-initializer warning under `-Wextra`.
 - `mp_ui_painted_bounds()`: the union of everything the last step draws, so a host sizes its overlay surface to it.
-- Backdrop (`mp_ui_backdrop()`): the screen below a modal, shown sharp with a blurred copy fading in, copied once and
-  released a second after its last declaration.
+- Backdrop (`mp_ui_backdrop()`): the screen below a modal as one opaque image, sharp at once and then cross-fading to
+  a blurred copy over 500 ms; the cross-fade is composed from cached copies, so a renderer writing into uncached
+  scanout memory never reads it back. Copied once and released a second after its last declaration. With a Backdrop
+  the overlay dialogs fade their panel, not the whole layer.
 - Action dialog (`mp_ui_action_dialog()`): title, message and up to three actions; A and X are returned with the
   dialog left open, B closes it, and `pending` holds every button while an action runs. It takes an optional
   backdrop.

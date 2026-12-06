@@ -109,11 +109,14 @@ others leave it open. Each task enables Close, Stop and Force with `MP_UI_TASK_C
 mp_ui_backdrop(ui, "backdrop", &(mp_ui_backdrop_props){.source = &screen_below, .blur = 6});
 ```
 
-The screen below a modal: the source shown sharp with a blurred copy (a two-pass box blur of radius `blur`, 6 by
-default) fading in over it. It fills its parent. The copies are made once, when the source's pixels, size or
-`generation` change, so the caller can reuse or free its buffer afterwards; they are freed a second after the backdrop
-is last declared, after any exit fade. The action dialog and the task switcher take one in `props.backdrop`, which
-replaces the scrim and the dim; at 960x720 the copy and blur take about 4 ms on the host.
+The screen below a modal, as one opaque image: the source's copy at once, then from the next step a crossfade to a
+blurred copy (a two-pass box blur of radius `blur`, 6 by default) over 500 ms, or straight to it with reduced motion.
+The crossfade is composed from the cached copies, so a renderer that writes into uncached scanout memory never reads
+it back; with a backdrop the dialog fades, not the whole layer. It fills its parent. The copies are made once, when
+the source's pixels, size or `generation` change, so the caller can reuse or free its buffer afterwards; they are
+freed a second after the backdrop is last declared. The action dialog and the task switcher take one in
+`props.backdrop`, which replaces the scrim and the dim. On the MP1 the blur of 960x720 takes about 15 ms and each
+crossfade step a few milliseconds.
 
 ## Toasts
 

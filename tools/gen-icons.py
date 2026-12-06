@@ -20,7 +20,7 @@ ICONS = [
     ("CHEVRON_RIGHT", "chevron-right"), ("CHECK", "check"), ("CLOSE", "close"), ("INFO", "info-box"),
 ]
 # mp_ui_icon_id order from MP_UI_GLYPH_A (append only).
-GLYPHS = ["A", "B", "X", "Y", "L", "R", "START", "SELECT"]
+GLYPHS = ["A", "B", "X", "Y", "L", "R", "START", "SELECT", "L2", "R2"]
 GLYPH_GRID, GLYPH_SCALE = 14, 2
 
 

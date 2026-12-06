@@ -12,7 +12,7 @@ import sys
 
 COLOR_ROLES = ["bg", "surface", "surface-2", "overlay", "border", "border-strong", "fg", "fg-muted", "fg-subtle",
                "accent", "accent-fg", "focus", "focus-bg", "focus-fg", "selection", "info", "danger", "warning",
-               "success", "scrim", "track"]
+               "success", "scrim", "track", "scrim-light", "input"]
 SPACE_KEYS = ["0", "1", "1.5", "2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16"]
 RADIUS_KEYS = ["none", "sm", "md", "lg", "full"]
 TYPE_KEYS = ["xs", "sm", "md", "lg", "xl", "2xl"]

@@ -11,6 +11,7 @@ test('layers', executable('test-layers', 'test-layers.c', dependencies: minpocke
 test('toasts', executable('test-toasts', 'test-toasts.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('level-hud', executable('test-level-hud', 'test-level-hud.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('overlay-dialogs', executable('test-overlay-dialogs', 'test-overlay-dialogs.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('keyboard', executable('test-keyboard', 'test-keyboard.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
 foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher']
@@ -35,6 +36,9 @@ if get_option('examples')
   test('settings-headless-270', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-270.ppm', '--orientation', '270',
            '--actions', 'accept,down,info'], suite: 'smoke')
+  test('settings-headless-keyboard', settings_example,
+    args: ['--headless', meson.current_build_dir() / 'settings-keyboard.ppm',
+           '--actions', 'accept,down,down,down,down,accept,accept,r2,secondary,select'], suite: 'smoke')
   test('hello-headless', hello,
     args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke')
 endif

@@ -15,6 +15,7 @@ typedef struct settings_model {
   int refresh_hz;   /* 60 or 120 */
   int screen_off_s; /* 0 = never */
   bool dim_first;
+  char display_name[32]; /* edited with a TextField */
   bool confirm_reset;
   bool quit; /* BACK on the rail */
 } settings_model;

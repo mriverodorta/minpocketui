@@ -206,7 +206,9 @@ struct mp_ui {
   struct {
     bool down;
     uint64_t next_us;
+    uint64_t since_us; /* when it went down */
   } held[MP_UI_ACT_COUNT_];
+  uint16_t release_watch; /* bit per action: mp_ui_action_down() asked; its release declares again */
   mp_ui__handler *handlers;
   int handler_count, handler_capacity;
   mp_ui__pnode *prev;           /* last laid-out tree */
@@ -243,6 +245,7 @@ struct mp_ui {
   struct mp_ui__toasts *toasts;
   /* backdrop copies (components/backdrop.c), allocated when a backdrop is first declared */
   struct mp_ui__backdrops *backdrops;
+  struct mp_ui__keyboard *keyboard; /* components/keyboard.c: the open keyboard and the clipboard */
 
   /* perf HUD */
   mp_ui_stats stats;
@@ -290,6 +293,8 @@ void mp_ui__toasts_free(mp_ui *ui);
  * (engine destroy). */
 void mp_ui__backdrops_sweep(mp_ui *ui);
 void mp_ui__backdrops_free(mp_ui *ui);
+/* components/keyboard.c: erases and frees the keyboard state (engine destroy). */
+void mp_ui__keyboard_free(mp_ui *ui);
 
 /* Monotonic clock in microseconds. */
 uint64_t mp_ui__now_us(void);

@@ -48,12 +48,17 @@ int mp_ui_input(mp_ui *ui, mp_ui_action action, bool pressed, uint64_t now_us) {
   if (!ui || action <= MP_UI_ACT_NONE || action >= MP_UI_ACT_COUNT_)
     return -1;
   if (!pressed) {
+    if (ui->held[action].down && ui->release_watch & (1u << action)) {
+      ui->release_watch &= (uint16_t)~(1u << action);
+      ui->invalidated = true; /* a hold gesture ends */
+    }
     ui->held[action].down = false;
     return 0;
   }
   if (ui->held[action].down && is_direction((uint8_t)action))
     return 0; /* the host's own key repeat: the engine repeats directions itself */
   ui->held[action].down = true;
+  ui->held[action].since_us = now_us;
   ui->held[action].next_us = now_us + repeat_delay_us(ui);
   return enqueue(ui, (uint8_t)action);
 }
@@ -109,6 +114,12 @@ mp_ui_action mp_ui_action_from_evdev(const mp_ui *ui, uint16_t code) {
     return MP_UI_ACT_PAGE_NEXT;
   case 0x13b: /* BTN_START */
     return MP_UI_ACT_MENU;
+  case 0x13a: /* BTN_SELECT */
+    return MP_UI_ACT_SELECT;
+  case 0x138: /* BTN_TL2 */
+    return MP_UI_ACT_L2;
+  case 0x139: /* BTN_TR2 */
+    return MP_UI_ACT_R2;
   default:
     return MP_UI_ACT_NONE;
   }
@@ -131,9 +142,25 @@ uint16_t mp_ui_action_glyph(const mp_ui *ui, mp_ui_action action) {
     return MP_UI_GLYPH_L;
   case MP_UI_ACT_PAGE_NEXT:
     return MP_UI_GLYPH_R;
+  case MP_UI_ACT_SELECT:
+    return MP_UI_GLYPH_SELECT;
+  case MP_UI_ACT_L2:
+    return MP_UI_GLYPH_L2;
+  case MP_UI_ACT_R2:
+    return MP_UI_GLYPH_R2;
   default:
     return 0;
   }
+}
+
+bool mp_ui_action_down(mp_ui *ui, mp_ui_action action, uint64_t *since_us) {
+  if (!ui || action <= MP_UI_ACT_NONE || action >= MP_UI_ACT_COUNT_ || !ui->held[action].down)
+    return false;
+  if (since_us)
+    *since_us = ui->held[action].since_us;
+  if (ui->declaring)
+    ui->release_watch |= (uint16_t)(1u << action);
+  return true;
 }
 
 /* ---- Declaration side ---- */

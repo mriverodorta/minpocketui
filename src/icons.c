@@ -7,7 +7,7 @@
 
 _Static_assert(MP_UI_ICON_INFO - MP_UI_ICON_MONITOR + 1 == sizeof(mp_ui__icons) / sizeof(mp_ui__icons[0]),
                "icons.h and tools/gen-icons.py list different icons");
-_Static_assert(MP_UI_GLYPH_SELECT - MP_UI_GLYPH_A + 1 == sizeof(mp_ui__glyphs) / sizeof(mp_ui__glyphs[0]),
+_Static_assert(MP_UI_GLYPH_R2 - MP_UI_GLYPH_A + 1 == sizeof(mp_ui__glyphs) / sizeof(mp_ui__glyphs[0]),
                "icons.h and tools/gen-icons.py list different glyphs");
 
 const uint32_t *mp_ui__icon_mask(uint16_t icon, int *width, int *height) {

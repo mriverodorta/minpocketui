@@ -42,6 +42,8 @@ typedef enum mp_ui_icon_id {
   MP_UI_GLYPH_R,
   MP_UI_GLYPH_START,
   MP_UI_GLYPH_SELECT,
+  MP_UI_GLYPH_L2, /* 2.0.0-pre.5 */
+  MP_UI_GLYPH_R2, /* 2.0.0-pre.5 */
 } mp_ui_icon_id;
 
 /* An icon element. A FIT size is the icon's own size times the UI scale;

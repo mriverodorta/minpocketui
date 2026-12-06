@@ -25,7 +25,8 @@ static const mp_ui_choice screen_off[] = {{"30 seconds", 30}, {"1 minute", 60}, 
                                           {"10 minutes", 600}, {"Never", 0}};
 
 void settings_init(settings_model *m) {
-  *m = (settings_model){.brightness = 100, .refresh_hz = 60, .screen_off_s = 0, .dim_first = true};
+  *m = (settings_model){.brightness = 100, .refresh_hz = 60, .screen_off_s = 0, .dim_first = true,
+                        .display_name = "Built-in screen"};
 }
 
 static void display_page(mp_ui *ui, settings_model *m) {
@@ -37,6 +38,10 @@ static void display_page(mp_ui *ui, settings_model *m) {
                    &(mp_ui_row_props){.info = "Turns the screen off after this long without input."});
   mp_ui_switch_row(ui, "dim", "Dim before screen off", &m->dim_first,
                    &(mp_ui_row_props){.info = "Dims the screen shortly before it turns off."});
+  /* A TextField: Accept opens the keyboard; Start saves, B cancels. */
+  mp_ui_text_field(ui, "name", "Display name", m->display_name, sizeof(m->display_name),
+                   &(mp_ui_text_field_props){.title = "Rename display", .confirm = "Save",
+                                             .info = "The name shown for this screen."});
   if (mp_ui_nav_row(ui, "reset", "Reset display settings", NULL, NULL))
     m->confirm_reset = true;
   mp_ui_value_row(ui, "fallback", "Safe display fallback", "Enabled",

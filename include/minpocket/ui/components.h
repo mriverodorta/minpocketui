@@ -4,6 +4,7 @@
 #define MINPOCKET_UI_COMPONENTS_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include <minpocket/ui/engine.h>
@@ -236,6 +237,36 @@ typedef struct mp_ui_task_switcher_props {
  * every action but MP_UI_TASK_BACK refers to *selected and leaves *open to the caller. */
 MP_UI_API int mp_ui_task_switcher(mp_ui *ui, const char *key, bool *open, unsigned *selected, const mp_ui_task *tasks,
                                   unsigned count, const mp_ui_task_switcher_props *props);
+
+/* ---- TextField and Keyboard (MP_UI_FEATURE_TEXT_INPUT) ---- */
+
+typedef enum mp_ui_text_kind {
+  MP_UI_TEXT_PLAIN = 0,
+  MP_UI_TEXT_PASSWORD, /* shown as '*'; Select held reveals it in the keyboard; no copy, cut or suggestions */
+  MP_UI_TEXT_PIN,      /* digits only, on the number pad; shown as '*' */
+} mp_ui_text_kind;
+
+typedef struct mp_ui_text_field_props {
+  uint32_t size;           /* sizeof(mp_ui_text_field_props); 0 is accepted for literals */
+  uint8_t kind;            /* mp_ui_text_kind */
+  bool select_all;         /* the keyboard opens with the whole text selected, so typing replaces it */
+  bool disabled;           /* shown, focusable, but does not open */
+  const char *title;       /* over the text in the keyboard; NULL = "PocketKeys" */
+  const char *confirm;     /* Start's legend; NULL = "Done" */
+  const char *placeholder; /* the row's value while the text is empty */
+  const char *info;        /* text of the row's Info dialog (Y); NULL = no Info */
+  /* Called on Start with the edited text: NULL commits it; a message keeps the keyboard open and shows it. */
+  const char *(*validate)(void *user, const char *text);
+  void *user;
+} mp_ui_text_field_props;
+
+/* A settings row with the text as its value. Accept opens the Keyboard (PocketKeys) as a modal layer docked at the
+ * bottom with the text in a panel above it; Start commits (after validate) and B cancels, and focus returns to the
+ * row. text is written only when committed, as UTF-8 of at most capacity - 1 bytes (255 at most). Returns true once,
+ * when it was committed. Hosts feed SELECT, L2 and R2 as well as the usual actions; the keyboard's own help (Select)
+ * lists its buttons. */
+MP_UI_API bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text, size_t capacity,
+                                const mp_ui_text_field_props *props);
 
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \

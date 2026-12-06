@@ -37,6 +37,17 @@ Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-ov
   layer's own content.
 - MinPocket's launcher draws its system toasts and volume Hud with these components on an overlay plane over Home,
   apps and games (proposal 0004, milestone 4).
+- TextField and Keyboard (`MP_UI_FEATURE_TEXT_INPUT`): `mp_ui_text_field()` is a settings row whose Accept opens
+  MinPocket's PocketKeys keyboard as a modal layer, with today's layouts, accents on a held A, letter suggestions,
+  text focus and selection on L2, copy/cut/paste, X delete with repeat, R2 space, L/R layouts, a PIN pad, Start to
+  commit (after an optional `validate`), Select for help and, held, to reveal a password. The text is written only on
+  commit and erased from the engine's memory when the keyboard closes.
+- Input: `MP_UI_ACT_SELECT`, `MP_UI_ACT_L2` and `MP_UI_ACT_R2` (appended; `mp_ui_action_from_evdev()` maps
+  BTN_SELECT, BTN_TL2 and BTN_TR2), their glyphs `MP_UI_GLYPH_L2`/`MP_UI_GLYPH_R2` (Select had one), and
+  `mp_ui_action_down()`, which tells a component that a button is held and since when and declares it again on the
+  release, for long presses and holds without host timers. `MP_UI_ACT_COUNT_` grew by three.
+- Colours `MP_UI_C_SCRIM_LIGHT` (a light dim that keeps the page readable under a docked panel) and `MP_UI_C_INPUT`
+  (keys and other raised input controls), appended.
 
 ## 2.0.0-pre.4 (unreleased)
 

@@ -27,6 +27,9 @@ typedef enum mp_ui_action {
   MP_UI_ACT_MENU,      /* Start */
   MP_UI_ACT_PAGE_PREV, /* L1 */
   MP_UI_ACT_PAGE_NEXT, /* R1 */
+  MP_UI_ACT_SELECT,    /* 2.0.0-pre.5: Select */
+  MP_UI_ACT_L2,        /* 2.0.0-pre.5 */
+  MP_UI_ACT_R2,        /* 2.0.0-pre.5 */
   MP_UI_ACT_COUNT_     /* not an action; may grow */
 } mp_ui_action;
 
@@ -47,9 +50,14 @@ MP_UI_API int mp_ui_input(mp_ui *ui, mp_ui_action action, bool pressed, uint64_t
 
 /* Maps a Linux evdev key or button code to an action with the controls policy
  * (face buttons by position: east = A, south = B, north = X, west = Y; the
- * D-pad; L1/R1; Start; and the arrow, Enter, Escape and Backspace keys).
+ * D-pad; L1/R1; L2/R2; Select; Start; and the arrow, Enter, Escape and Backspace keys).
  * Returns MP_UI_ACT_NONE for other codes. */
 MP_UI_API mp_ui_action mp_ui_action_from_evdev(const mp_ui *ui, uint16_t code);
+
+/* True while the action's button is held (2.0.0-pre.5). since_us (may be NULL) receives when it went down. A
+ * component that asks during a declaration is declared again when the button is released, so hold gestures (hold
+ * to repeat, long presses, chords) need no timers of the host's own. */
+MP_UI_API bool mp_ui_action_down(mp_ui *ui, mp_ui_action action, uint64_t *since_us);
 
 /* Which button glyph an action shows in legends under the current policy:
  * an mp_ui_icon_id (MP_UI_GLYPH_A ...), or 0 when it has none. */

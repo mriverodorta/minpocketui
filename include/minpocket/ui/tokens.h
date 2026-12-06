@@ -37,6 +37,8 @@ typedef enum mp_ui_color {
   MP_UI_C_SUCCESS,
   MP_UI_C_SCRIM, /* 2.0.0-pre.3: translucent; dims what a modal layer covers */
   MP_UI_C_TRACK, /* 2.0.0-pre.3: unfilled part of a slider */
+  MP_UI_C_SCRIM_LIGHT, /* 2.0.0-pre.5: light dim under a docked panel that keeps the page readable (keyboard) */
+  MP_UI_C_INPUT,       /* 2.0.0-pre.5: background of keys and other raised input controls */
   MP_UI_C_COUNT_ /* not a colour; may grow */
 } mp_ui_color;
 

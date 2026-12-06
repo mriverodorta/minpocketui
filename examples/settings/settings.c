@@ -24,7 +24,9 @@ static const struct {
   mp_ui_action action;
 } action_names[] = {{"up", MP_UI_ACT_UP},         {"down", MP_UI_ACT_DOWN},       {"left", MP_UI_ACT_LEFT},
                     {"right", MP_UI_ACT_RIGHT},   {"accept", MP_UI_ACT_ACCEPT},   {"back", MP_UI_ACT_BACK},
-                    {"info", MP_UI_ACT_INFO},     {"secondary", MP_UI_ACT_SECONDARY}, {"menu", MP_UI_ACT_MENU}};
+                    {"info", MP_UI_ACT_INFO},     {"secondary", MP_UI_ACT_SECONDARY}, {"menu", MP_UI_ACT_MENU},
+                    {"select", MP_UI_ACT_SELECT}, {"l2", MP_UI_ACT_L2},           {"r2", MP_UI_ACT_R2},
+                    {"l1", MP_UI_ACT_PAGE_PREV},  {"r1", MP_UI_ACT_PAGE_NEXT}};
 
 static mp_ui_action parse_action(const char *name, size_t len) {
   for (size_t i = 0; i < sizeof(action_names) / sizeof(action_names[0]); ++i)
@@ -79,6 +81,11 @@ static mp_ui_action key_action(SDL_Keycode key) {
   case SDLK_i: return MP_UI_ACT_INFO;
   case SDLK_x: return MP_UI_ACT_SECONDARY;
   case SDLK_m: return MP_UI_ACT_MENU;
+  case SDLK_TAB: return MP_UI_ACT_SELECT;
+  case SDLK_q: return MP_UI_ACT_PAGE_PREV;
+  case SDLK_e: return MP_UI_ACT_PAGE_NEXT;
+  case SDLK_1: return MP_UI_ACT_L2;
+  case SDLK_SPACE: return MP_UI_ACT_R2;
   default: return MP_UI_ACT_NONE;
   }
 }

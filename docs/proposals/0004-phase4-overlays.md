@@ -274,3 +274,39 @@ Compared with today's drawing (960x720, same synthetic screen below):
 - Difference 5 above changed again on the device: the blur now cross-fades over 500 ms linearly, as today, and on
   closing it disappears at once while the dialog fades out (today the page is repainted at once). Recorded for the
   owner's review.
+
+## Milestone 6 results, part 1: TextField and Keyboard in the library (2026-12-06, overnight run)
+
+- `mp_ui_text_field()` with the Keyboard (PocketKeys) as described in COMPONENTS.md, ported from the v1 keyboard's
+  editing rules (`native/sdk/keyboard/keyboard.c`): layouts, the PIN pad, accents on a 400 ms A hold, the
+  suggestion cross with the 280 ms double tap, text focus and selection on L2 (300 ms hold), copy/cut/paste, X
+  delete repeat (375 ms, then 65 ms), R2 space, L/R layouts, Start to commit, Select help (five pages) and the 300 ms
+  password reveal. The panel and the dock keep the v1 geometry (panel at 224,119, 512 wide; keys 63x51 on a 69 px
+  step from y 497; dock 716 wide from y 480).
+- Input: `MP_UI_ACT_SELECT`, `MP_UI_ACT_L2`, `MP_UI_ACT_R2` and `mp_ui_action_down()`, so holds and releases reach
+  the component without host timers; glyphs L2 and R2.
+- Tests: `test-keyboard` (typing, the accent hold, suggestions and the double tap, delete repeat timing, layouts, the
+  PIN pad, validate keeping the keyboard open, cancel, text focus and word delete, selection with copy, cut and
+  paste across openings, help and reveal, rendering every state) and a headless run of the settings example through
+  the keyboard. Linux gcc (-Dwerror, 41 of 41), clang (-Dwerror) and gcc with ASan and UBSan (38 of 38 each, without
+  the SDL smoke tests). Renders for comparison with the v1 references (private): keyboard lower, upper, numbers,
+  symbols, accents, suggestions, selection, help.
+
+Decisions taken in the overnight run (for the owner's review):
+1. One field per TextField. v1's keyboard could hold up to eight fields and move between them with Up/Down; a screen
+   that needs several fields shows several rows.
+2. The clipboard is the engine's (lasts until the engine is destroyed). v1 offered an optional shared clipboard
+   callback; none is offered yet.
+3. No shortcut remapping. v1 read keyboard settings that could move Space/Delete/Cut/Accept to other buttons; the
+   UI 2 keyboard uses the default buttons (A/B still follow the controls policy).
+4. "Copied", "Cut" and "Pasted" show under the text for 1.5 s instead of a callback to the app.
+5. The keys stay sharp (quieter colours) while the text has focus; v1 blurred them.
+
+Compared with today's PocketKeys (same synthetic screen below):
+- Same: the panel's place and width, the accent bar, title and label; the dock's place, size and accent line; the
+  keys' size, step, rows and colours; the focused key; the accent picker's place; the suggestion cross; the legends'
+  order and labels; the help pages' text.
+- Different: key letters sit a few pixels lower (UI 2 centres the line box, v1 the ink); the text box is about 17 px
+  lower and the panel a little taller; legends and the help use the UI 2 glyphs (Start and Select pictograms instead
+  of "STA"/"SEL"); the help's footer names Left/Right in words; the page under the keyboard is dimmed by the new
+  `scrim-light` colour (v1's 30 % dim) without v1's dark band across the bottom 64 px.

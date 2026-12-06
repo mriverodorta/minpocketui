@@ -17,6 +17,11 @@ goes to the focused element and bubbles to its ancestors until one that declared
 shows the nearest legend for each action along the focused path. Hold-to-repeat and the A/B swap belong to the
 engine and the controls policy, never to a screen.
 
+Hold gestures belong to components too: `mp_ui_action_down(ui, action, &since_us)` tells whether a button is held
+and since when, and a component that asks is declared again when the button is released, so long presses, holds that
+repeat and chords need no timers in the host. Hosts feed every button they have, including Select, L2 and R2
+(`MP_UI_ACT_SELECT`, `MP_UI_ACT_L2`, `MP_UI_ACT_R2`; mapped by `mp_ui_action_from_evdev()`).
+
 ## Page
 
 ```c
@@ -164,8 +169,42 @@ element and its ancestors handle, each with the button glyph of the current cont
 dialog, it keeps showing the legends of the element that opened the dialog. `MP_UI_LEGEND_COMPACT` (the default)
 sizes items to their text; `MP_UI_LEGEND_SLOTS` divides the `legend-slots` width equally, as settings pages do.
 
+## TextField and Keyboard
+
+```c
+static char name[64] = "Pocket";
+if (mp_ui_text_field(ui, "name", "Name", name, sizeof(name),
+                     &(mp_ui_text_field_props){.title = "Rename folder", .confirm = "Save"}))
+  rename_folder(name); /* committed */
+```
+
+A settings row whose value is the text (`'*'` per character for `MP_UI_TEXT_PASSWORD` and `MP_UI_TEXT_PIN`, the
+`placeholder` while it is empty). Accept opens the Keyboard, MinPocket's PocketKeys, as a modal layer: the text in a
+panel near the top with its title and label, and a 716 px dock of keys at the bottom over a light dim of the page.
+Start commits (after `validate`, whose message keeps the keyboard open and is shown under the text), B cancels, and
+focus returns to the row. The text buffer is written only on commit; at most 255 bytes of UTF-8.
+
+The keyboard behaves as PocketKeys does today:
+
+- Keys: the D-pad moves between keys (rows wrap; Up and Down keep the nearest column), A types, L and R cycle lower
+  case, upper case, numbers and symbols, R2 types a space, X deletes and repeats while held (after 375 ms, every
+  65 ms). A PIN field shows the number pad only.
+- Accents: holding A for 400 ms on a letter opens its accents (or punctuation on the period key) above the key;
+  Left/Right pick and A types one, B closes the picker. A tap types the letter when A is released.
+- Suggestions: after a letter, four likely next letters appear around the focused key; a direction highlights one and
+  A types it; the same direction twice within 280 ms moves between keys instead. None in passwords.
+- Text: a tap of L2 moves focus between the keys and the text, where Left/Right move the cursor (twice quickly: a
+  word) and X deletes a word. Holding L2 for 300 ms selects with Left/Right; A copies, Y cuts, B pastes and X
+  deletes the selection. The clipboard is the engine's and lasts until it is destroyed; copy and cut are off in
+  passwords and PINs. "Copied", "Cut" and "Pasted" show under the text for 1.5 s.
+- Select: a tap opens five pages of help (Left/Right turn them, B closes); in a password, holding it 300 ms shows the
+  text until it is released.
+
+One keyboard is open at a time. Its text is erased from memory when it closes and when the engine is destroyed.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons
-(24 px) for categories and titles, and the original button glyphs (28 px) for legends. `mp_ui_action_glyph()` gives
+(24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
+L2 and R2. `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.

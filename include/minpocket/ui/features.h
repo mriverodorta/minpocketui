@@ -38,6 +38,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_ORIENTED_TARGETS = 13,    /* render.h: mp_ui_target.orientation, mp_ui_target_rect() */
   MP_UI_FEATURE_LAYER_CACHE = 14,         /* style.cache, layer figures in mp_ui_stats */
   MP_UI_FEATURE_OVERLAYS = 15,            /* toasts, Hud, toast layer, transparent targets, painted bounds, image fades, Backdrop, action dialog, task switcher */
+  MP_UI_FEATURE_TEXT_INPUT = 16,          /* TextField and its Keyboard; SELECT/L2/R2 actions, mp_ui_action_down() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

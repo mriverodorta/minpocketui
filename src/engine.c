@@ -93,6 +93,7 @@ void mp_ui_destroy(mp_ui *ui) {
   }
   mp_ui__layers_free(ui);
   mp_ui__toasts_free(ui);
+  mp_ui__backdrops_free(ui);
   free(ui->frame_text);
   free(ui->nodes);
   free(ui->handlers);

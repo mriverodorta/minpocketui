@@ -160,3 +160,78 @@ bool mp_ui_confirm_dialog(mp_ui *ui, const char *key, bool *open, const char *ti
     *open = false;
   return result > 0;
 }
+
+/* ---- Overlay dialogs (phase 4): over a Backdrop or the usual scrim. ---- */
+
+void mp_ui__overlay_open(mp_ui *ui, const char *key, const mp_ui_backdrop_props *backdrop) {
+  if (!backdrop || !backdrop->source) {
+    mp_ui__layer_open(ui, key);
+    return;
+  }
+  mp_ui_open_stack(ui, key, 0,
+                   ST(.layer = MP_UI_LAYER_MODAL, .presence = MP_UI_PRESENCE_FADE, .fg = MP_UI_C_FG,
+                      .type = MP_UI_T_SM));
+  mp_ui_backdrop(ui, "backdrop", backdrop);
+  mp_ui_open(ui, "center", 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
+                .justify = MP_UI_ALIGN_CENTER));
+}
+
+void mp_ui__overlay_close(mp_ui *ui, const mp_ui_backdrop_props *backdrop) {
+  if (backdrop && backdrop->source)
+    mp_ui_close(ui);
+  mp_ui_close(ui);
+}
+
+void mp_ui__legend(mp_ui *ui, const char *key, unsigned index, uint16_t glyph, uint16_t glyph2, const char *label) {
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_ROW, .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER));
+  mp_ui_icon(ui, "glyph", glyph, NULL);
+  if (glyph2)
+    mp_ui_icon(ui, "glyph2", glyph2, NULL);
+  mp_ui_text(ui, "label", label, ST(.lines = 1));
+  mp_ui_close(ui);
+}
+
+int mp_ui_action_dialog(mp_ui *ui, const char *key, bool *open, const mp_ui_action_dialog_props *props) {
+  if (!ui || !open || !*open || !props)
+    return MP_UI_DIALOG_NONE;
+  mp_ui_action_dialog_props p = {0};
+  memcpy(&p, props, props->size && props->size < sizeof(p) ? props->size : sizeof(p));
+  int result = MP_UI_DIALOG_NONE;
+  /* The v1 panel: 600 wide (less on a narrow screen), 24 padding, the title, the message and the legends. */
+  int width = ui->width - 2 * mp_ui_theme_space(ui->theme, MP_UI_SP_6);
+  if (width > 600)
+    width = 600;
+  mp_ui__overlay_open(ui, key, p.backdrop);
+  MP_UI_COL(ui, "panel", .w = MP_UI_PX(width), .px = MP_UI_SP_6, .pt = MP_UI_SP_4, .pb = MP_UI_SP_3, .gap = MP_UI_SP_1,
+            .bg = MP_UI_C_SURFACE,
+            .border = MP_UI_B_1, .border_color = MP_UI_C_BORDER, .focus = MP_UI_FOCUSABLE) {
+    static const struct { uint8_t act; int choice; } buttons[] = {
+        {MP_UI_ACT_ACCEPT, MP_UI_DIALOG_ACCEPT}, {MP_UI_ACT_SECONDARY, MP_UI_DIALOG_ALTERNATE},
+        {MP_UI_ACT_BACK, MP_UI_DIALOG_BACK}};
+    const char *labels[3] = {p.accept, p.alternate, p.back};
+    for (unsigned i = 0; i < 3; ++i) {
+      if (!labels[i] && !p.pending)
+        continue;
+      mp_ui_handles(ui, (mp_ui_action)buttons[i].act, NULL); /* while pending: held, so nothing below acts */
+      if (mp_ui_took(ui, (mp_ui_action)buttons[i].act) && !p.pending && labels[i])
+        result = buttons[i].choice;
+    }
+    if (result == MP_UI_DIALOG_BACK)
+      *open = false;
+    mp_ui_text(ui, "title", p.title ? p.title : "",
+               ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    mp_ui_text(ui, "message", p.message ? p.message : "", ST(.fg = MP_UI_C_FG_MUTED, .lines = 8));
+    if (!p.pending && (p.accept || p.alternate || p.back)) {
+      MP_UI_ROW(ui, "legends", .w = MP_UI_GROW(1), .gap = MP_UI_SP_6, .justify = MP_UI_ALIGN_END,
+                .align = MP_UI_ALIGN_CENTER) {
+        static const uint8_t acts[3] = {MP_UI_ACT_ACCEPT, MP_UI_ACT_SECONDARY, MP_UI_ACT_BACK};
+        for (unsigned i = 0; i < 3; ++i)
+          if (labels[i])
+            mp_ui__legend(ui, "legend", i, mp_ui_action_glyph(ui, (mp_ui_action)acts[i]), 0, labels[i]);
+      }
+    }
+  }
+  mp_ui__overlay_close(ui, p.backdrop);
+  return result;
+}

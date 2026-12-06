@@ -24,6 +24,15 @@ Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-ov
   with the background, for a surface composed over other content (an overlay plane). Callers that fill
   `mp_ui_target` positionally get one more missing-initializer warning under `-Wextra`.
 - `mp_ui_painted_bounds()`: the union of everything the last step draws, so a host sizes its overlay surface to it.
+- Backdrop (`mp_ui_backdrop()`): the screen below a modal, shown sharp with a blurred copy fading in, copied once and
+  released a second after its last declaration.
+- Action dialog (`mp_ui_action_dialog()`): title, message and up to three actions; A and X are returned with the
+  dialog left open, B closes it, and `pending` holds every button while an action runs. It takes an optional
+  backdrop.
+- Task switcher (`mp_ui_task_switcher()`): a row of task icons with the selected name and status, wraparound moves,
+  paging, and per-task Switch, Close, Stop job and Force close (X with SELECT held), as the MinPocket task manager.
+- Floating children of a stack inside a modal layer now draw in that layer. Before, they could draw below the
+  layer's own content.
 - MinPocket's launcher draws its system toasts and volume Hud with these components on an overlay plane over Home,
   apps and games (proposal 0004, milestone 4).
 

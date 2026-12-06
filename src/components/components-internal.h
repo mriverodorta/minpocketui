@@ -36,6 +36,12 @@ uint8_t mp_ui__row_value_color(bool lit, const mp_ui_row_props *props);
 /* The dialog layer over a scrim; returns the open panel's parent. The caller
  * closes it with mp_ui_close(). */
 void mp_ui__layer_open(mp_ui *ui, const char *key);
+/* A modal layer over a Backdrop (a stack: the backdrop, then a centred column the caller fills), or over the
+ * scrim when backdrop is NULL; close it with mp_ui__overlay_close(). */
+void mp_ui__overlay_open(mp_ui *ui, const char *key, const mp_ui_backdrop_props *backdrop);
+void mp_ui__overlay_close(mp_ui *ui, const mp_ui_backdrop_props *backdrop);
+/* A button legend: glyph (and a second one for a chord) and its label, in a row. */
+void mp_ui__legend(mp_ui *ui, const char *key, unsigned index, uint16_t glyph, uint16_t glyph2, const char *label);
 /* An editor dialog: title, a large value text, Cancel and accept buttons.
  * Left/Right call adjust with -1/+1 when it is set. Returns 1 when accepted,
  * -1 when cancelled, 0 otherwise. */

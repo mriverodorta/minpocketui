@@ -256,8 +256,13 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   }
   if (!s->layer && n->parent >= 0 && ui->nodes[n->parent].kind == MP_UI__NODE_STACK &&
       ui->nodes[n->parent].first != index) {
+    /* Floating children sort by zIndex: inside a layer they take the layer's, so they stay above its first child. */
+    int layer = 0;
+    for (int32_t p = n->parent; p >= 0 && !layer; p = ui->nodes[p].parent)
+      layer = ui->nodes[p].style.layer;
     d.floating = (Clay_FloatingElementConfig){
         .attachTo = CLAY_ATTACH_TO_PARENT,
+        .zIndex = (int16_t)(100 * layer),
         .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
         .pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH,
     };

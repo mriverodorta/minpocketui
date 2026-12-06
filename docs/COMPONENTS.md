@@ -71,6 +71,50 @@ closes and then returns to the element that opened it. Each takes a `bool *open`
 | `mp_ui_confirm_dialog(ui, key, &open, title, text, accept)` | title, text, Cancel and `accept` buttons; returns `true` when accepted | a button, or Back (cancel) |
 | `mp_ui_choice_dialog(ui, key, &open, title, &value, choices, count)` | the choices, focus on the current one; returns `true` when the value changed | Accept on a choice, or Back |
 
+### Action dialog
+
+```c
+int c = mp_ui_action_dialog(ui, "power", &power_open, &(mp_ui_action_dialog_props){
+    .title = "Power", .message = "Choose a power action.", .accept = "Power off", .alternate = "Restart",
+    .back = "Cancel", .pending = busy, .backdrop = &(mp_ui_backdrop_props){.source = &last_frame}});
+```
+
+A dialog with up to three actions, as the MinPocket power dialog: a title, a message of up to eight lines and the
+legends of its actions in a 600 px panel (narrower screens leave 24 px each side). Accept (A) and Secondary (X)
+return `MP_UI_DIALOG_ACCEPT` or `MP_UI_DIALOG_ALTERNATE` and leave it open, so the caller can set `pending` and change
+the message while the action runs; Back (B) closes it and returns `MP_UI_DIALOG_BACK`. A NULL label hides its legend
+and ignores its button. While `pending` is set the legends are hidden and every button is held but ignored, so
+nothing reaches the page below. With `backdrop` the dialog sits over a Backdrop instead of a scrim.
+
+## Task switcher
+
+```c
+int a = mp_ui_task_switcher(ui, "tasks", &open, &selected, tasks, count, &(mp_ui_task_switcher_props){
+    .accept = "Switch", .close = "Close", .stop = "Stop job", .force = "Force close", .back = "Back",
+    .select_held = select_down, .backdrop = &backdrop});
+```
+
+The open applications as a row of 80 px cells, as the MinPocket task manager: the selected task's name (with its
+`status` in parentheses) above, a 56 px icon per cell (its visible part scaled by whole multiples when it fits,
+otherwise the title's initial), and a frame on the selected cell. The panel is 600 px wide, 760 px when `stop` or
+`force` is set; when there are more tasks than fit, it shows the page holding the selection, with a bar on each side
+that has more. Left/Up and Right/Down move with wraparound. The results are `MP_UI_TASK_SWITCH` (A), `CLOSE` (X),
+`STOP` (Y), `FORCE` (X while the host reports SELECT held in `select_held`) and `BACK` (B, which also closes it); the
+others leave it open. Each task enables Close, Stop and Force with `MP_UI_TASK_CLOSABLE`, `STOPPABLE` and
+`FORCEABLE`, and can rename or hide (`""`) its Accept label; the legends follow the selected task.
+
+## Backdrop
+
+```c
+mp_ui_backdrop(ui, "backdrop", &(mp_ui_backdrop_props){.source = &screen_below, .blur = 6});
+```
+
+The screen below a modal: the source shown sharp with a blurred copy (a two-pass box blur of radius `blur`, 6 by
+default) fading in over it. It fills its parent. The copies are made once, when the source's pixels, size or
+`generation` change, so the caller can reuse or free its buffer afterwards; they are freed a second after the backdrop
+is last declared, after any exit fade. The action dialog and the task switcher take one in `props.backdrop`, which
+replaces the scrim and the dim; at 960x720 the copy and blur take about 4 ms on the host.
+
 ## Toasts
 
 ```c

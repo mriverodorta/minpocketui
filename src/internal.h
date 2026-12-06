@@ -241,6 +241,8 @@ struct mp_ui {
   uint64_t wake_us;
   /* toast queues (components/toasts.c), allocated by the first post */
   struct mp_ui__toasts *toasts;
+  /* backdrop copies (components/backdrop.c), allocated when a backdrop is first declared */
+  struct mp_ui__backdrops *backdrops;
 
   /* perf HUD */
   mp_ui_stats stats;
@@ -284,6 +286,10 @@ mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
 void mp_ui__wake_at(mp_ui *ui, uint64_t at_us);
 /* components/toasts.c: frees the toast queues (engine destroy). */
 void mp_ui__toasts_free(mp_ui *ui);
+/* components/backdrop.c: frees backdrop copies not declared for a while (after each declaration), or all of them
+ * (engine destroy). */
+void mp_ui__backdrops_sweep(mp_ui *ui);
+void mp_ui__backdrops_free(mp_ui *ui);
 
 /* Monotonic clock in microseconds. */
 uint64_t mp_ui__now_us(void);

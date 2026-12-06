@@ -219,3 +219,35 @@ Compared with today's indicator at 5 % (960x720):
 - Known difference: over a game, a toast wider than about 470 px can overlap the Hud while both show, as the v1
   drawing did.
 - Not measured: the one-time cost of the first load (library mapping, engine creation, first render).
+
+## Milestone 5 results, part 1: power dialog, task switcher and Backdrop in the library (2026-12-06)
+
+- `mp_ui_backdrop()`: the source copied once (alpha forced opaque), a two-pass box blur of radius 6 with the end
+  pixels repeated (as today), the sharp copy below and the blurred copy fading in on presence. The copies stay a
+  second after the last declaration, so an exit fade never draws freed pixels, and the engine wakes once to free
+  them. About 4 ms for the copy and blur at 960x720 on the host; not yet measured on the MP1.
+- `mp_ui_action_dialog()` and `mp_ui_task_switcher()` as described in COMPONENTS.md; both open a modal layer
+  holding the backdrop and a centred panel, so they own focus while open and return it when they close.
+- Fix found on the way: floating children of a stack inside a modal layer took zIndex 0 and drew below the layer's
+  first child; they now take the layer's.
+- Tests: `test-overlay-dialogs` (A and X returned with the dialog open, pending ignoring every button, B closing and
+  focus returning to the page; switcher clamping, wraparound, actions per task flag, force only with SELECT held, a
+  hidden Accept, B closing; the blur spreading the grid and the copies freed after one long wait) and the `power` and
+  `switcher` goldens. Linux gcc (-Dwerror, 39 of 39), clang (-Dwerror) and gcc with ASan and UBSan (37 of 37 each,
+  without the SDL smoke tests).
+
+Compared with today's drawing (960x720, same synthetic screen below):
+- Same: the backdrop's blur and its look; the power panel's width and place (180-780) and its 24 px padding; the
+  title; the pending state hiding the legends; the switcher panel (100-860, 240-478), the cells' size, gaps and
+  places, the initials and the selected cell's 3 px frame; legends right-aligned and shown per task.
+- Different, for approval:
+  1. Message, task name and legend text use the body text size, a little larger than today's 20 px: the power panel
+     is 154 px tall (today 150) and its legends extend further left.
+  2. Button glyphs are the UI 2 glyphs: a thin circle with a smaller letter, 8 px from the label (today a heavier
+     ring nearer the label).
+  3. The selected switcher cell is filled with the `selection` colour, a little lighter than today's, and its frame is
+     the `focus` colour.
+  4. The task name sits about 10 px lower and the cells 5 px lower in the panel.
+  5. The blur fades in on the snappy spring (about 200 ms) instead of today's 500 ms linear cross-fade, and fades out
+     with the dialog when it closes.
+- Not yet done: the launcher integration (part 2) and the device trial.

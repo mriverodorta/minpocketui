@@ -221,6 +221,57 @@ static void scene_level_hud(mp_ui *ui, void *user) {
   }
 }
 
+/* A synthetic screen for the overlay backdrops: a gradient with a grid, so the blur shows. */
+static uint32_t screen[800 * 400];
+static const mp_ui_image *backdrop_source(void) {
+  static mp_ui_image image;
+  for (int y = 0; y < H; y++)
+    for (int x = 0; x < W; x++) {
+      uint32_t r = 30u + (uint32_t)(x * 60 / W), g = 40u + (uint32_t)(y * 50 / H), b = 70;
+      if (x % 80 < 4 || y % 80 < 4)
+        r = g = b = 150;
+      if (y < 16) /* a black band (like a status bar): keeps NUL bytes at the start of the golden, so the audit
+                   * sees a binary image, not text */
+        r = g = b = 0;
+      screen[y * W + x] = r << 16 | g << 8 | b;
+    }
+  image = (mp_ui_image){.size = sizeof(image), .pixels = screen, .width = W, .height = H, .generation = 1};
+  return &image;
+}
+
+/* The power dialog over a Backdrop (the MinPocket power dialog). */
+static void scene_power(mp_ui *ui, void *user) {
+  (void)user;
+  static bool open = true;
+  mp_ui_backdrop_props backdrop = {.size = sizeof(backdrop), .source = backdrop_source()};
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    mp_ui_action_dialog(ui, "power", &open,
+                        &(mp_ui_action_dialog_props){.title = "Power", .message = "Choose a power action.",
+                                                     .accept = "Power off", .alternate = "Restart", .back = "Cancel",
+                                                     .backdrop = &backdrop});
+  }
+}
+
+/* The task switcher with task-manager actions over a Backdrop, the last task selected. */
+static void scene_switcher(mp_ui *ui, void *user) {
+  (void)user;
+  static bool open = true;
+  static unsigned selected = 3;
+  static const mp_ui_task tasks[] = {
+      {.title = "MinPocket"},
+      {.title = "File Manager", .flags = MP_UI_TASK_CLOSABLE},
+      {.title = "Settings", .flags = MP_UI_TASK_CLOSABLE},
+      {.title = "Scraper", .status = "45%", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_STOPPABLE},
+  };
+  mp_ui_backdrop_props backdrop = {.size = sizeof(backdrop), .source = backdrop_source()};
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    mp_ui_task_switcher(ui, "switcher", &open, &selected, tasks, 4,
+                        &(mp_ui_task_switcher_props){.title = "Open applications", .accept = "Switch",
+                                                     .close = "Close", .stop = "Stop job", .force = "Force close",
+                                                     .back = "Back", .backdrop = &backdrop});
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -229,7 +280,8 @@ static const struct {
               {"col", scene_col, 192, 128},        {"stack", scene_stack, 192, 128},
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
-              {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120}};
+              {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
+              {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

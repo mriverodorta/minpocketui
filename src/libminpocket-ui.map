@@ -6,8 +6,10 @@
 MINPOCKET_UI_2.0 {
   global:
     mp_ui_action_from_evdev;
+    mp_ui_action_dialog;
     mp_ui_action_glyph;
     mp_ui_animate;
+    mp_ui_backdrop;
     mp_ui_choice_dialog;
     mp_ui_close;
     mp_ui_confirm_dialog;
@@ -54,6 +56,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_style_merge;
     mp_ui_switch_row;
     mp_ui_target_rect;
+    mp_ui_task_switcher;
     mp_ui_text;
     mp_ui_theme_color;
     mp_ui_theme_default;

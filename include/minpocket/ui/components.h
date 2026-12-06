@@ -160,6 +160,82 @@ typedef struct mp_ui_hud_props {
 /* Declare it at the root, every frame, after the page (before or after a toast stack). */
 MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, const mp_ui_hud_props *props);
 
+/* ---- Backdrop (MP_UI_FEATURE_OVERLAYS): a blurred copy of the screen below a modal, as the MinPocket power dialog
+ * and task switcher show it. The host captures the screen once when the modal opens and passes it here; the
+ * component copies it, blurs the copy once, and fades the blurred copy in over the sharp one. ---- */
+typedef struct mp_ui_backdrop_props {
+  uint32_t size;              /* sizeof(mp_ui_backdrop_props); 0 is accepted for literals */
+  const mp_ui_image *source;  /* the screen below in output pixels, opaque (its alpha is ignored); copied again only
+                               * when its pixels pointer, size or generation changes. NULL declares nothing. */
+  uint8_t blur;               /* box blur radius in output pixels; 0 = 6 */
+} mp_ui_backdrop_props;
+
+/* Fills the open element (declare it first in a stack). The copies are freed about a second after the backdrop
+ * was last declared, once its exit fade is over. */
+MP_UI_API void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props);
+
+/* ---- Action dialog (MP_UI_FEATURE_OVERLAYS): a title, a message and up to three actions on A, X and B, with their
+ * button legends, as the MinPocket power dialog. B closes it; A and X are returned to the caller, which may show a
+ * pending state (no legends, the buttons ignored) while it carries the action out. ---- */
+typedef enum mp_ui_dialog_choice {
+  MP_UI_DIALOG_NONE = 0,
+  MP_UI_DIALOG_ACCEPT,    /* A (the confirm button) */
+  MP_UI_DIALOG_ALTERNATE, /* X */
+  MP_UI_DIALOG_BACK,      /* B (the cancel button); the dialog clears *open */
+} mp_ui_dialog_choice;
+
+typedef struct mp_ui_action_dialog_props {
+  uint32_t size;          /* sizeof(mp_ui_action_dialog_props); 0 is accepted for literals */
+  const char *title, *message;
+  const char *accept, *alternate, *back; /* legends; NULL hides one and ignores its button */
+  bool pending;           /* an action is under way: no legends, every button ignored */
+  const mp_ui_backdrop_props *backdrop;  /* NULL: the usual scrim */
+} mp_ui_action_dialog_props;
+
+/* Returns the button taken this declaration (mp_ui_dialog_choice), MP_UI_DIALOG_NONE otherwise. */
+MP_UI_API int mp_ui_action_dialog(mp_ui *ui, const char *key, bool *open, const mp_ui_action_dialog_props *props);
+
+/* ---- Task switcher (MP_UI_FEATURE_OVERLAYS): the open applications as a row of icons with the selected one's
+ * name and state above, as the MinPocket task manager. Left/Up and Right/Down move with wraparound; A switches, X
+ * closes, Y stops a background job, X while the host reports SELECT held force-closes, B goes back (and clears
+ * *open). Each legend appears only when the selected task allows it. ---- */
+enum {
+  MP_UI_TASK_CLOSABLE = 1u << 0,  /* X closes it */
+  MP_UI_TASK_STOPPABLE = 1u << 1, /* Y stops its background job */
+  MP_UI_TASK_FORCEABLE = 1u << 2, /* SELECT+X force-closes it */
+};
+
+typedef struct mp_ui_task {
+  uint32_t size;            /* sizeof(mp_ui_task); 0 is accepted for literals */
+  const char *title;        /* NULL or "": the switcher's title stands in */
+  const char *status;       /* shown after the name, "Scraper (45%)"; NULL: none */
+  const mp_ui_image *icon;  /* ARGB; fitted into 56x56 (whole multiples when smaller); NULL draws the initial */
+  const char *accept;       /* this task's A legend in place of the switcher's ("Open"); "" hides A; NULL keeps it */
+  uint8_t flags;            /* MP_UI_TASK_* */
+} mp_ui_task;
+
+typedef enum mp_ui_task_action {
+  MP_UI_TASK_NONE = 0,
+  MP_UI_TASK_SWITCH,
+  MP_UI_TASK_CLOSE,
+  MP_UI_TASK_STOP,
+  MP_UI_TASK_FORCE,
+  MP_UI_TASK_BACK,
+} mp_ui_task_action;
+
+typedef struct mp_ui_task_switcher_props {
+  uint32_t size;          /* sizeof(mp_ui_task_switcher_props); 0 is accepted for literals */
+  const char *title;      /* name for a task without one */
+  const char *accept, *close, *stop, *force, *back; /* legends; NULL hides one and ignores its button */
+  bool select_held;       /* the host's SELECT state: X force-closes instead of closing */
+  const mp_ui_backdrop_props *backdrop; /* NULL: the usual scrim */
+} mp_ui_task_switcher_props;
+
+/* *selected is the selected task (kept in range). Returns the action taken this declaration (mp_ui_task_action);
+ * every action but MP_UI_TASK_BACK refers to *selected and leaves *open to the caller. */
+MP_UI_API int mp_ui_task_switcher(mp_ui *ui, const char *key, bool *open, unsigned *selected, const mp_ui_task *tasks,
+                                  unsigned count, const mp_ui_task_switcher_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

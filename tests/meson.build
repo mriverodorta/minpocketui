@@ -10,9 +10,10 @@ test('orient', executable('test-orient', 'test-orient.c', dependencies: minpocke
 test('layers', executable('test-layers', 'test-layers.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('toasts', executable('test-toasts', 'test-toasts.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('level-hud', executable('test-level-hud', 'test-level-hud.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('overlay-dialogs', executable('test-overlay-dialogs', 'test-overlay-dialogs.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')

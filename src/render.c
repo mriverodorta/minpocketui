@@ -747,6 +747,7 @@ static void run_declare(mp_ui *ui, mp_ui_declare_fn declare, void *user) {
       break;
   }
   mp_ui__state_sweep(ui);
+  mp_ui__backdrops_sweep(ui);
   ui->invalidated = false;
 }
 

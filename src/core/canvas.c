@@ -267,9 +267,14 @@ void mp_ui__canvas_composite(mp_ui__canvas *canvas, const mp_ui__canvas *layer, 
   }
 }
 
+/* An image pixel at partial opacity: its alpha scaled, rounded like mp_ui__color_alpha(). */
+static inline uint32_t fade_px(uint32_t p, uint32_t opacity) {
+  return (p & 0x00ffffffu) | ((((p >> 24) * opacity + 127) / 255) << 24);
+}
+
 void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
-                       int img_h, int img_stride, int fit) {
-  if (!pixels || img_w <= 0 || img_h <= 0 || w <= 0 || h <= 0)
+                       int img_h, int img_stride, int fit, uint32_t opacity) {
+  if (!pixels || img_w <= 0 || img_h <= 0 || w <= 0 || h <= 0 || !opacity)
     return;
   /* Destination rectangle of the whole image, in canvas pixels. */
   int64_t dw = w, dh = h;
@@ -306,6 +311,8 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     if (canvas->orient) {
       for (int col = x0; col < x1; ++col) {
         uint32_t p = src[(col - ox) * img_w / dw], *d = canvas->pixels + at(canvas, col, row);
+        if (opacity < 255)
+          p = fade_px(p, opacity);
         uint32_t a = p >> 24;
         *d = a == 255 ? p : (a == 0 ? *d : paint_px(canvas, *d, p));
       }
@@ -314,6 +321,8 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     uint32_t *line = canvas->pixels + (size_t)row * (size_t)canvas->stride;
     for (int col = x0; col < x1; ++col) {
       uint32_t p = src[(col - ox) * img_w / dw];
+      if (opacity < 255)
+        p = fade_px(p, opacity);
       uint32_t a = p >> 24;
       line[col] = a == 255 ? p : (a == 0 ? line[col] : paint_px(canvas, line[col], p));
     }

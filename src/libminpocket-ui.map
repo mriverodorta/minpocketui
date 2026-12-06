@@ -62,6 +62,10 @@ MINPOCKET_UI_2.0 {
     mp_ui_theme_space;
     mp_ui_theme_spring;
     mp_ui_theme_type_scale;
+    mp_ui_toast_clear;
+    mp_ui_toast_count;
+    mp_ui_toast_post;
+    mp_ui_toast_stack;
     mp_ui_took;
     mp_ui_value_row;
     mp_ui_version;

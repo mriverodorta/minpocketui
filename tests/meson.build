@@ -8,9 +8,10 @@ test('input', executable('test-input', 'test-input.c', dependencies: minpocket_u
 test('components', executable('test-components', 'test-components.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('orient', executable('test-orient', 'test-orient.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('layers', executable('test-layers', 'test-layers.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('toasts', executable('test-toasts', 'test-toasts.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')

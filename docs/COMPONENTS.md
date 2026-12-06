@@ -71,6 +71,29 @@ closes and then returns to the element that opened it. Each takes a `bool *open`
 | `mp_ui_confirm_dialog(ui, key, &open, title, text, accept)` | title, text, Cancel and `accept` buttons; returns `true` when accepted | a button, or Back (cancel) |
 | `mp_ui_choice_dialog(ui, key, &open, title, &value, choices, count)` | the choices, focus on the current one; returns `true` when the value changed | Accept on a choice, or Back |
 
+## Toasts
+
+```c
+mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_INFO, .message = "Screenshot saved."});
+/* in the declare callback, last, at the root: */
+mp_ui_toast_stack(ui, "toasts", NULL);
+```
+
+Short messages in the upper right corner, in a layer above the page and its dialogs (`MP_UI_LAYER_TOAST`). They never
+take focus, so the page or the open dialog keeps its focus and actions. `mp_ui_toast_post()` can be called at any
+time, also outside a declaration, for example from a host's event; the stack shows the toast on its next step.
+
+- Types: `NEUTRAL`, `INFO`, `ALERT`, `WARNING`, `ERROR`. The type colours the accent bar and the glyph (`i`, `!`, `!`,
+  `X`; none for neutral). A 32x32 alpha mask in `icon` replaces the glyph and is drawn in the accent colour.
+- Text: up to 384 bytes, wrapped to at most six lines; a toast is as wide as its text, at most 3/5 of the screen.
+- Queue: three shown, eight held. A toast equal to one already held (type, text and icon) is dropped, and a full
+  queue refuses new ones (`mp_ui_toast_post()` returns `false`).
+- Time: each stays 2 s for up to 16 characters, 25 ms more per character, at most 5 s (or `duration_ms`), counted
+  from when it is first shown. It then fades out and the next one moves up. Between those moments the engine is idle:
+  `mp_ui_step()` returns the time to the next change.
+- `props.top` keeps space free above the stack, for example below a status bar; `mp_ui_toast_count()` and
+  `mp_ui_toast_clear()` let a host know when the layer is empty or empty it at once.
+
 ## Legend bar
 
 ```c

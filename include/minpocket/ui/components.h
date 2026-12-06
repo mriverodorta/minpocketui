@@ -103,6 +103,46 @@ typedef struct mp_ui_legend_props {
 /* props may be NULL (compact). */
 MP_UI_API void mp_ui_legend_bar(mp_ui *ui, const char *key, const mp_ui_legend_props *props);
 
+/* ---- Toasts (2.0.0-pre.5, MP_UI_FEATURE_OVERLAYS) ----
+ * Short messages in the upper right corner, above everything else on the screen, that never take focus. A stack
+ * shows at most three at a time and queues up to eight; each stays for its duration once it is shown, then fades out
+ * and the next one moves up. A toast equal to one already on the stack (type, text and icon) is dropped. */
+typedef enum mp_ui_toast_type {
+  MP_UI_TOAST_NEUTRAL = 0,
+  MP_UI_TOAST_INFO,
+  MP_UI_TOAST_ALERT,
+  MP_UI_TOAST_WARNING,
+  MP_UI_TOAST_ERROR,
+} mp_ui_toast_type;
+
+enum { MP_UI_TOAST_TEXT_MAX = 384, MP_UI_TOAST_ICON_SIZE = 32, MP_UI_TOAST_VISIBLE = 3, MP_UI_TOAST_QUEUE = 8 };
+
+typedef struct mp_ui_toast {
+  uint32_t size;        /* sizeof(mp_ui_toast); 0 is accepted for literals */
+  uint8_t type;         /* mp_ui_toast_type; the colour of its accent and glyph */
+  const char *message;  /* UTF-8, at most MP_UI_TOAST_TEXT_MAX bytes after leading spaces; copied */
+  const uint8_t *icon;  /* optional MP_UI_TOAST_ICON_SIZE squared alpha mask, drawn in the accent colour; copied.
+                         * NULL shows the type's glyph (none for NEUTRAL). */
+  uint32_t duration_ms; /* 0: 2 s for up to 16 characters, 25 ms more per character, at most 5 s */
+} mp_ui_toast;
+
+typedef struct mp_ui_toast_stack_props {
+  uint32_t size; /* sizeof(mp_ui_toast_stack_props); 0 is accepted for literals */
+  int top;       /* logical pixels kept free above the stack, for example a status bar; 0 = the margin */
+} mp_ui_toast_stack_props;
+
+/* Queues a toast on the stack named key. Callable at any time, also outside a declaration (a host posts from its
+ * events); the stack shows it on its next declaration. Returns false for an invalid toast, a duplicate or a full
+ * queue. */
+MP_UI_API bool mp_ui_toast_post(mp_ui *ui, const char *key, const mp_ui_toast *toast);
+/* Toasts shown and queued on the stack. */
+MP_UI_API unsigned mp_ui_toast_count(const mp_ui *ui, const char *key);
+/* Removes every toast of the stack at once, without fading. */
+MP_UI_API void mp_ui_toast_clear(mp_ui *ui, const char *key);
+/* Declares the stack: a layer over the whole output (style.layer = MP_UI_LAYER_TOAST). Declare it last, at the
+ * root, every frame; while nothing is shown it adds no pixels. props may be NULL. */
+MP_UI_API void mp_ui_toast_stack(mp_ui *ui, const char *key, const mp_ui_toast_stack_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

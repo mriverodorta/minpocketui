@@ -237,6 +237,11 @@ struct mp_ui {
   mp_ui__layer layers[MP_UI__LAYERS];
   size_t layer_bytes;
 
+  /* timers: a declaration asks to be run again at wake_us (absolute, 0 = none); reset when a declaration starts */
+  uint64_t wake_us;
+  /* toast queues (components/toasts.c), allocated by the first post */
+  struct mp_ui__toasts *toasts;
+
   /* perf HUD */
   mp_ui_stats stats;
   bool hud, hud_dirty; /* hud_dirty: its rectangle needs a repaint next step */
@@ -274,6 +279,11 @@ typedef struct mp_ui__scroll {
   int max;    /* largest offset from the last layout */
 } mp_ui__scroll;
 mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
+
+/* Declares again at at_us (absolute, step time) at the latest. Only inside a declaration. */
+void mp_ui__wake_at(mp_ui *ui, uint64_t at_us);
+/* components/toasts.c: frees the toast queues (engine destroy). */
+void mp_ui__toasts_free(mp_ui *ui);
 
 /* Monotonic clock in microseconds. */
 uint64_t mp_ui__now_us(void);

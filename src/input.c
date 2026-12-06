@@ -230,7 +230,7 @@ mp_ui_id mp_ui_focused(const mp_ui *ui) { return ui ? ui->focus_id : 0; }
 
 bool mp_ui__in_layer(const mp_ui *ui, int32_t node) {
   for (int32_t i = node; i >= 0; i = ui->nodes[i].parent)
-    if (ui->nodes[i].style.layer)
+    if (ui->nodes[i].style.layer == MP_UI_LAYER_MODAL)
       return true;
   return false;
 }
@@ -264,7 +264,7 @@ static void remember(mp_ui *ui, int32_t focused) {
 
 static int32_t prev_layer_of(const mp_ui *ui, int32_t i) {
   for (; i >= 0; i = ui->prev[i].parent)
-    if (ui->prev[i].layer)
+    if (ui->prev[i].layer == MP_UI_LAYER_MODAL)
       return i;
   return -1;
 }
@@ -359,7 +359,7 @@ void mp_ui__route(mp_ui *ui, uint8_t action) {
       ui->deliver_to = ui->prev[i].id;
       return;
     }
-    if (ui->prev[i].layer)
+    if (ui->prev[i].layer == MP_UI_LAYER_MODAL)
       break; /* a modal layer keeps its actions */
   }
   if (is_direction(action))
@@ -381,7 +381,7 @@ static bool inside(const mp_ui *ui, int32_t node, int32_t ancestor) {
 
 static int32_t layer_of(const mp_ui *ui, int32_t i) {
   for (; i >= 0; i = ui->nodes[i].parent)
-    if (ui->nodes[i].style.layer)
+    if (ui->nodes[i].style.layer == MP_UI_LAYER_MODAL)
       return i;
   return -1;
 }
@@ -433,7 +433,7 @@ bool mp_ui__focus_fixup(mp_ui *ui) {
   /* Modal layers: the topmost (declared last) holds focus. */
   int32_t top = -1;
   for (int32_t i = ui->node_count - 1; i >= 0; --i) {
-    if (ui->nodes[i].style.layer) {
+    if (ui->nodes[i].style.layer == MP_UI_LAYER_MODAL) {
       top = i;
       break;
     }

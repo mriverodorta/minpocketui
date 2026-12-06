@@ -227,7 +227,7 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   }
   case MP_UI__CMD_IMAGE:
     mp_ui__blit_image(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
-                      cmd->image.stride, cmd->fit);
+                      cmd->image.stride, cmd->fit, cmd->color >> 24);
     break;
   default:
     break;
@@ -619,7 +619,7 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
       if (rect_empty(visible))
         continue;
       mp_ui__canvas_clip(&canvas, visible.x, visible.y, visible.w, visible.h);
-      if (cmd->fade && cmd->type != MP_UI__CMD_IMAGE) { /* a layer painted directly: its opacity per command */
+      if (cmd->fade) { /* a layer painted directly: its opacity per command */
         mp_ui__cmd faded = *cmd;
         faded.color = mp_ui__color_alpha(cmd->color, (uint8_t)(255 - cmd->fade));
         paint_cmd(&canvas, &faded);
@@ -710,7 +710,13 @@ static bool scroll_fixup(mp_ui *ui) {
 
 /* ---- Frame step ---- */
 
+void mp_ui__wake_at(mp_ui *ui, uint64_t at_us) {
+  if (at_us && (!ui->wake_us || at_us < ui->wake_us))
+    ui->wake_us = at_us;
+}
+
 static void run_declare(mp_ui *ui, mp_ui_declare_fn declare, void *user) {
+  ui->wake_us = 0;
   for (int pass = 0; pass < 3; ++pass) {
     ui->node_count = 0;
     ui->frame_text_used = 0;
@@ -777,6 +783,10 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   ui->now_us = now_us;
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   int64_t next_due = MP_UI_IDLE;
+  if (ui->wake_us && now_us >= ui->wake_us) { /* a timer a declaration asked for */
+    ui->wake_us = 0;
+    ui->invalidated = true;
+  }
   mp_ui__repeat(ui, now_us, &next_due);
   /* This step's damage goes into the next history slot, which is kept only if the step changed something. */
   mp_ui__damage *damage = &ui->history[ui->history_count % MP_UI__HISTORY];
@@ -843,6 +853,8 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   layers_step(ui, laid_out);
   ui->frame++;
   ui->stats.frames = ui->frame;
+  if (ui->wake_us > now_us && (int64_t)(ui->wake_us - now_us) < next_due)
+    next_due = (int64_t)(ui->wake_us - now_us);
   if (ui->animating_paint || ui->animating_declare) {
     const int64_t frame_us = 33333; /* 30 fps while something moves */
     if (frame_us < next_due)

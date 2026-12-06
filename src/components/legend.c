@@ -16,7 +16,7 @@ static void collect(const mp_ui *ui, mp_ui_id focus, const char *legend[MP_UI_AC
       for (int h = 0; h < ui->handler_count; ++h)
         if (ui->handlers[h].node == i && !legend[ui->handlers[h].action])
           legend[ui->handlers[h].action] = ui->handlers[h].legend;
-      if (ui->nodes[i].style.layer)
+      if (ui->nodes[i].style.layer == MP_UI_LAYER_MODAL)
         break;
     }
     return;
@@ -29,7 +29,7 @@ static void collect(const mp_ui *ui, mp_ui_id focus, const char *legend[MP_UI_AC
       for (int h = 0; h < ui->prev_handler_count; ++h)
         if (ui->prev_handlers[h].node == n && !legend[ui->prev_handlers[h].action])
           legend[ui->prev_handlers[h].action] = ui->prev_handlers[h].legend;
-      if (ui->prev[n].layer)
+      if (ui->prev[n].layer == MP_UI_LAYER_MODAL)
         break;
     }
     return;

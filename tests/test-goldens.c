@@ -184,6 +184,30 @@ static void scene_dialog(mp_ui *ui, void *user) {
   }
 }
 
+
+/* Toasts over a page: three shown (glyph, icon, long wrapped text) below a 46 px status area, a fourth queued. */
+static void scene_toasts(mp_ui *ui, void *user) {
+  (void)user;
+  static bool posted;
+  if (!posted) {
+    static uint8_t icon[MP_UI_TOAST_ICON_SIZE * MP_UI_TOAST_ICON_SIZE];
+    for (int i = 0; i < MP_UI_TOAST_ICON_SIZE * MP_UI_TOAST_ICON_SIZE; ++i)
+      icon[i] = (uint8_t)((i / MP_UI_TOAST_ICON_SIZE + i % MP_UI_TOAST_ICON_SIZE) % 8 < 4 ? 255 : 96);
+    mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_INFO, .message = "Screenshot saved."});
+    mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_ERROR, .message = "Could not copy.", .icon = icon});
+    mp_ui_toast_post(ui, "toasts",
+                     &(mp_ui_toast){.type = MP_UI_TOAST_WARNING,
+                                    .message = "Battery low: 10% left. Connect the charger soon to keep playing."});
+    mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_NEUTRAL, .message = "Queued"});
+    posted = true;
+  }
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM, .p = MP_UI_SP_4) {
+    mp_ui_text(ui, "behind", "Page under the toasts", NULL);
+    mp_ui_toast_stack(ui, "toasts", &(mp_ui_toast_stack_props){.size = sizeof(mp_ui_toast_stack_props), .top = 46});
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -191,7 +215,8 @@ static const struct {
 } scenes[] = {{"box", scene_box, 192, 128},        {"row", scene_row, 192, 128},
               {"col", scene_col, 192, 128},        {"stack", scene_stack, 192, 128},
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
-              {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400}};
+              {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
+              {"toasts", scene_toasts, 800, 300}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

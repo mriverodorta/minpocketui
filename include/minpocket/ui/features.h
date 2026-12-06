@@ -37,6 +37,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_SETTINGS_COMPONENTS = 12, /* components.h: page, rail, rows, dialogs, legend bar */
   MP_UI_FEATURE_ORIENTED_TARGETS = 13,    /* render.h: mp_ui_target.orientation, mp_ui_target_rect() */
   MP_UI_FEATURE_LAYER_CACHE = 14,         /* style.cache, layer figures in mp_ui_stats */
+  MP_UI_FEATURE_OVERLAYS = 15,            /* MP_UI_LAYER_TOAST; toasts; images fade with style.presence */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestone 1 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-2 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 
@@ -150,3 +150,31 @@ listed for approval.
 
 Limits: the renders use the built-in default theme rather than the theme loaded on a device, task icons are initials
 instead of app artwork, and the toast icon is a synthetic mask. Colours on the device are checked in milestone 7.
+
+## Milestone 2 results: Toast and ToastStack (2026-12-05)
+
+`mp_ui_toast_post()`, `mp_ui_toast_stack()`, `mp_ui_toast_count()` and `mp_ui_toast_clear()` (2.0.0-pre.5,
+`MP_UI_FEATURE_OVERLAYS`), as sketched, with three additions the component needed:
+
+- `MP_UI_LAYER_TOAST`, a layer above modal layers that holds neither focus nor actions. Focus scopes, action routing
+  and the legend bar now look for modal layers only.
+- Engine timers: a declaration can ask to run again at a given time, and `mp_ui_step()` returns the time until then.
+  A toast costs no frames while it is simply shown; the engine wakes when one is due, fades it (200 ms) and sleeps.
+- Images fade with `style.presence`. Before, an image in a fading element appeared and disappeared at once, which
+  a toast's icon would have shown.
+
+Tests: `test-toasts` (validation, the queue of eight, duplicates, durations counted from when a toast is shown, the
+wakeup times, the page and an open dialog keeping focus and actions, idle once all are gone, the icon half-way
+through its fade) and the `toasts` golden. Linux gcc, clang and clang with ASan and UBSan: 34 of 34 tests pass.
+
+Compared with today's toasts, rendered at 960x720 with the same messages below a 46-pixel status area:
+
+- Same: the corner, the 16-pixel right margin and 8-pixel gap, the rows (y 54, 118, 182), the 56-pixel height of a
+  one-line toast, the 3-pixel accent bar, the 32-pixel glyph or icon cell, the glyphs, three shown and eight held,
+  the durations and duplicate rule.
+- Different, for approval:
+  - The text is Monogram at twice its size (the `xs` type token), crisp and about 10 % narrower than today's 17-pixel
+    text, so each toast is a little narrower.
+  - Colours come from the UI 2 tokens: the panel is `surface` with a `border` outline (today: the panel colour with
+    the lighter boundary colour), info uses `accent` (cyan) and alert uses `info` (blue) for the bar and glyph.
+  - Toasts fade in and out and the others move up, where today they appear and disappear at once.

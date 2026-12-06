@@ -510,18 +510,17 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->key = sub_key(n->id, 0x7fffffffu);
       cmd->image = n->image;
       cmd->fit = n->fit;
+      cmd->color = 0xff000000u; /* 2.0.0-pre.5: only the alpha is used, as the image's opacity (presence fades) */
       break;
     default:
       break;
     }
     if (cmd) {
-      if (cmd->type != MP_UI__CMD_IMAGE) {
-        if (layout->spring[node_index])
-          cmd->color = mp_ui__transition_color(ui, n->id, cmd->key, layout->spring[node_index], cmd->color);
-        cmd->base_color = cmd->color;
-        if (layout->alpha[node_index] != 255)
-          cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[node_index]);
-      }
+      if (cmd->type != MP_UI__CMD_IMAGE && layout->spring[node_index])
+        cmd->color = mp_ui__transition_color(ui, n->id, cmd->key, layout->spring[node_index], cmd->color);
+      cmd->base_color = cmd->color;
+      if (layout->alpha[node_index] != 255)
+        cmd->color = mp_ui__color_alpha(cmd->color, layout->alpha[node_index]);
       cmd->group = layout->group[node_index];
       cmd->layer = layout->cache[node_index];
       cmd->fade = (uint8_t)(255 - layout->outer[node_index]);

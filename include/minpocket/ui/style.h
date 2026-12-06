@@ -47,7 +47,13 @@ typedef enum mp_ui_scroll { MP_UI_SCROLL_NONE = 0, MP_UI_SCROLL_Y } mp_ui_scroll
 /* 2.0.0-pre.3: style.presence. */
 typedef enum mp_ui_presence { MP_UI_PRESENCE_NONE = 0, MP_UI_PRESENCE_FADE } mp_ui_presence;
 /* 2.0.0-pre.3: style.layer. */
-typedef enum mp_ui_layer { MP_UI_LAYER_FLOW = 0, MP_UI_LAYER_MODAL } mp_ui_layer;
+typedef enum mp_ui_layer {
+  MP_UI_LAYER_FLOW = 0,
+  MP_UI_LAYER_MODAL,
+  /* 2.0.0-pre.5 (MP_UI_FEATURE_OVERLAYS): above modal layers, fills the output, never holds focus or actions; the
+   * page and dialogs below keep working. For toasts and system feedback. */
+  MP_UI_LAYER_TOAST,
+} mp_ui_layer;
 /* 2.0.0-pre.4: style.cache (MP_UI_FEATURE_LAYER_CACHE). */
 typedef enum mp_ui_cache {
   MP_UI_CACHE_NONE = 0,
@@ -86,7 +92,8 @@ typedef struct mp_ui_style {
   uint8_t scroll;     /* mp_ui_scroll: clips its children, scrolls to keep focus visible, draws a scrollbar */
   uint8_t transition; /* mp_ui_spring: colours of this element ease to new values instead of jumping */
   uint8_t presence;   /* mp_ui_presence: the element and its children fade in, and fade out after it is gone */
-  uint8_t layer;      /* mp_ui_layer: MODAL lifts the element above the page, fills the output and holds focus */
+  uint8_t layer;      /* mp_ui_layer: MODAL lifts the element above the page, fills the output and holds focus; TOAST
+                       * lifts it above modal layers without focus */
   /* ---- 2.0.0-pre.4 ---- */
   uint8_t cache; /* mp_ui_cache: repaint boundary kept in an offscreen layer */
 } mp_ui_style;

@@ -4,7 +4,9 @@
  * editing rules follow MinPocket's v1 PocketKeys keyboard: four layouts and a PIN pad, accents on a held A, letter
  * suggestions, text focus and selection on L2, copy, cut and paste, X delete with repeat, R2 space, L/R layouts,
  * Start to confirm, Select for help and (held) to reveal a password. One keyboard is open at a time; its state is
- * the engine's and is erased when it closes. */
+ * the engine's and is erased when it closes.
+ * Licence: the rules and tables ported from the v1 keyboard (MinPocket native/sdk/keyboard/keyboard.c, GPL-2.0-only)
+ * are relicensed to LGPL-2.1-only here by their copyright holder (decision of 2026-12-06). */
 #include "components-internal.h"
 
 #include <ctype.h>

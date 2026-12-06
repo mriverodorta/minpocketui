@@ -7,6 +7,10 @@ are allowed during `2.0.0-pre.N`.
 
 Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-overlays.md).
 
+- Button glyphs: the letter in the round A, B, X and Y glyphs sat one row (2 px) above the circle's centre; it is
+  centred now.
+- Action dialog: the legends sit 12 px further below the message (16 px, as the panel's top padding), so they no
+  longer crowd it.
 - Toasts (`MP_UI_FEATURE_OVERLAYS`): `mp_ui_toast_post()`, `mp_ui_toast_stack()`, `mp_ui_toast_count()` and
   `mp_ui_toast_clear()`, with the behaviour of the MinPocket system toasts: five types, an optional 32x32 icon, three
   shown and eight queued, duplicates dropped, 2-5 s by length from when each is shown. They fade in and out and never

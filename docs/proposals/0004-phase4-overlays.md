@@ -1,6 +1,6 @@
 # Proposal 0004: phase 4, overlays
 
-Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-2 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
+Status: **approved 2026-12-05** (owner: "Approved"; answers to the review questions below); milestones 1-3 done. Scope: roadmap phase 4 in `docs/DESIGN.md` §12 (Toast/ToastStack, Hud, power dialog,
 task switcher, keyboard), with the design in §4.1 (overlay components), §5 (focus scopes) and §6.4 (z layers and
 process model). Like 0001-0003, the API shape and the order of work are reviewed before anything is built.
 
@@ -178,3 +178,22 @@ Compared with today's toasts, rendered at 960x720 with the same messages below a
   - Colours come from the UI 2 tokens: the panel is `surface` with a `border` outline (today: the panel colour with
     the lighter boundary colour), info uses `accent` (cyan) and alert uses `info` (blue) for the bar and glyph.
   - Toasts fade in and out and the others move up, where today they appear and disappear at once.
+
+## Milestone 3 results: Hud (2026-12-05)
+
+`mp_ui_hud(ui, key, &visible, &props)` with `kind`, `value`, `minimum`, `maximum`, `hide_after_ms` and `x` in a props
+struct (the sketch had them as arguments). The panel sits in the toast layer; it slides down from the top edge by
+opening a clipped box with the panel pinned to its bottom, on the snappy spring (today: 180 ms in, 155 ms out). It
+hides 2 s after the last change, as today, and the engine sleeps until then. A new value restarts the time and moves
+the fill on the same spring.
+
+Tests: `test-level-hud` (hidden until shown, the slide, the position and size, the wakeup time, a new value
+restarting it, the fill at 50 % and 100 %, "100%" fitting its place, focus and actions left to the page, idle after
+hiding) and the `level-hud` golden. Linux gcc, clang and clang with ASan and UBSan: 36 of 36 tests pass.
+
+Compared with today's indicator at 5 % (960x720):
+- Same: position (96, 0), size 380x54, the label, the track's place and height, the percentage and its place, the
+  2-second hide.
+- Different, for approval: the panel has an outline on all four sides (today the top edge has none); the track is the
+  `track` colour (lighter than today's recess colour) and the fill is `accent` (cyan; today a light blue); the fill
+  moves on a spring when the value changes, where today it jumps.

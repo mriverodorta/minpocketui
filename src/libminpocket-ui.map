@@ -19,6 +19,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_handles;
     mp_ui_has;
     mp_ui_has_focus;
+    mp_ui_hud;
     mp_ui_icon;
     mp_ui_icon_size;
     mp_ui_id_child;

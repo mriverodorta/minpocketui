@@ -94,6 +94,18 @@ time, also outside a declaration, for example from a host's event; the stack sho
 - `props.top` keeps space free above the stack, for example below a status bar; `mp_ui_toast_count()` and
   `mp_ui_toast_clear()` let a host know when the layer is empty or empty it at once.
 
+## Hud
+
+```c
+mp_ui_hud(ui, "volume", &volume_shown, &(mp_ui_hud_props){.kind = MP_UI_HUD_VOLUME, .value = volume, .maximum = 100});
+```
+
+A level indicator for volume or brightness: the label, a track filled to the value, and the percentage, in a 380x54
+panel 96 pixels from the left that slides down from the top edge. It is in the toast layer, so it never takes focus.
+The host sets `*visible` when the level changes; the Hud clears it after `hide_after_ms` (2 s) without a change and
+slides away. A new value restarts that time and moves the fill without sliding again. While it is simply shown the
+engine is idle until it is due to hide.
+
 ## Legend bar
 
 ```c

@@ -11,6 +11,8 @@ Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-ov
   `mp_ui_toast_clear()`, with the behaviour of the MinPocket system toasts: five types, an optional 32x32 icon, three
   shown and eight queued, duplicates dropped, 2-5 s by length from when each is shown. They fade in and out and never
   take focus.
+- Hud (`mp_ui_hud()`): the volume or brightness level, as the MinPocket volume indicator shows it: a 380x54 panel
+  that slides down from the top edge, hides 2 s after the last change, and moves its fill to a new value.
 - `MP_UI_LAYER_TOAST`: a layer above modal layers that holds neither focus nor actions. Code that tested
   `style.layer` for being non-zero now tests for `MP_UI_LAYER_MODAL`.
 - Timers: a component can ask the engine to declare again at a given time; `mp_ui_step()` returns the time until then

@@ -143,6 +143,23 @@ MP_UI_API void mp_ui_toast_clear(mp_ui *ui, const char *key);
  * root, every frame; while nothing is shown it adds no pixels. props may be NULL. */
 MP_UI_API void mp_ui_toast_stack(mp_ui *ui, const char *key, const mp_ui_toast_stack_props *props);
 
+/* ---- Hud (2.0.0-pre.5, MP_UI_FEATURE_OVERLAYS) ----
+ * A level indicator for volume or brightness: label, track and percentage in a 380x54 panel that slides down from
+ * the top edge (in the toast layer, never focused). The host sets *visible when the level changes; the Hud clears
+ * it after hide_after_ms without a change and slides away. A new value restarts the time and moves the fill. */
+typedef enum mp_ui_hud_kind { MP_UI_HUD_VOLUME = 0, MP_UI_HUD_BRIGHTNESS } mp_ui_hud_kind;
+
+typedef struct mp_ui_hud_props {
+  uint32_t size;          /* sizeof(mp_ui_hud_props); 0 is accepted for literals */
+  uint8_t kind;           /* mp_ui_hud_kind: the label */
+  int value, minimum, maximum;
+  uint32_t hide_after_ms; /* 0 = 2 s */
+  int x;                  /* logical pixels from the left edge; 0 = 96 */
+} mp_ui_hud_props;
+
+/* Declare it at the root, every frame, after the page (before or after a toast stack). */
+MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, const mp_ui_hud_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

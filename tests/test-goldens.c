@@ -208,6 +208,19 @@ static void scene_toasts(mp_ui *ui, void *user) {
   }
 }
 
+
+/* The volume Hud fully shown at 40 % over a page (it appears at once on the first frame). */
+static void scene_level_hud(mp_ui *ui, void *user) {
+  (void)user;
+  static bool visible = true;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM, .p = MP_UI_SP_4) {
+    mp_ui_text(ui, "behind", "Page under the HUD", NULL);
+    mp_ui_hud(ui, "volume", &visible,
+              &(mp_ui_hud_props){.kind = MP_UI_HUD_VOLUME, .value = 40, .minimum = 0, .maximum = 100});
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -216,7 +229,7 @@ static const struct {
               {"col", scene_col, 192, 128},        {"stack", scene_stack, 192, 128},
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
-              {"toasts", scene_toasts, 800, 300}};
+              {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

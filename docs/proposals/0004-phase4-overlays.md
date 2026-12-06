@@ -197,3 +197,25 @@ Compared with today's indicator at 5 % (960x720):
 - Different, for approval: the panel has an outline on all four sides (today the top edge has none); the track is the
   `track` colour (lighter than today's recess colour) and the fill is `accent` (cyan; today a light blue); the fill
   moves on a spring when the value changes, where today it jumps.
+
+## Milestone 4 results: the launcher draws its overlays with UI 2 (2026-12-06)
+
+- Library: `mp_ui_target.flags` with `MP_UI_TARGET_TRANSPARENT` (straight alpha, damage cleared to 0) and
+  `mp_ui_painted_bounds()`. The launcher declares a root without a background holding the toast stack and the
+  volume Hud, renders it into a 960x720 transparent buffer, and shows only the painted bounds, converted to
+  premultiplied ARGB, on the one overlay plane that takes linear buffers. Toasts and the Hud share that surface: with
+  both visible it spans their union (848x117 over Home and apps, 848x72 over a game, where no status bar sits above
+  the toasts).
+- Loading: the launcher opens `libminpocket-ui.so.2` with `dlopen` the first time a toast or a volume change needs
+  it, which is always after the second refresh. Boot never maps the library (checked on the device after the speed
+  test's six boots). If it does not load, the launcher keeps its own drawing.
+- Over games the RetroArch volume panel stays hidden; the Hud on the plane replaces it (the panel's area of the game
+  frame holds only game pixels while the Hud shows).
+- MP1, Home, a v1 app and a game in RetroArch: the Hud slides in, hides 2 s after the last change, and the plane is
+  released afterwards; a toast shows below the status bar (over the game at the top margin) and leaves after its
+  duration. Captured plane contents composed over the scanout match the approved milestone 2 and 3 looks.
+- Speed test (3 boots to Home, 3 boots into a resumed game) against the build before: Home median 674.5 ms (was
+  673.5), boot-to-game 2145 ms (was 2152): no change beyond run-to-run noise.
+- Known difference: over a game, a toast wider than about 470 px can overlap the Hud while both show, as the v1
+  drawing did.
+- Not measured: the one-time cost of the first load (library mapping, engine creation, first render).

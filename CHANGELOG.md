@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.11 (2026-12-07)
+
+Phase 5 (apps), milestone 7: the Picker, on List.
+
+- `mp_ui_file_picker()` with `mp_ui_picker_props`, `mp_ui_picker_entry` and `mp_ui_picker_event`: a file or folder
+  picker over the whole output (Screen, virtualised List, EmptyState, Places menu). The app supplies the directory
+  model; the picker reports enter, up, place, chosen file, chosen folder or cancelled (`MP_UI_FEATURE_PICKER`,
+  feature 19). The names do not clash with the v1 picker of minpocket-picker.h.
+- `examples/picker` (mp-ui-picker): the picker over a real folder tree with opendir/readdir, headless with actions.
+- Golden `picker`; test `picker`; smoke test `picker-headless`.
+
 ## 2.0.0-pre.10 (2026-12-07)
 
 Phase 5 (apps), milestone 5: Canvas, for the input tester.

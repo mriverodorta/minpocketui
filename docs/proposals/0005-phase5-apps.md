@@ -185,3 +185,21 @@ New functions go in a new symbol-version node; existing structures keep their me
   the A/B policy from the engine. On the MP1: held buttons light, the test and calibration flows work, the Home speed
   test is unchanged (678.0 ms). Look differences approved by the owner: the UI 2 Screen frame, integer text sizes in
   the diagram, theme role colours, the UI 2 legend order and a one-item Select + Start legend in test mode.
+
+## Milestone 6 results (2026-12-07)
+
+- **Scraper 1.7.0 on UI 2** (device), with no new component: Screen, TextField (password kind for the password),
+  select, slider, switch and nav rows, a List with EmptyState for the systems, and Progress on the job page. The
+  worker and its protocol did not change (its binary is byte-identical to 1.6.1). On the MP1: start page, systems,
+  content, other settings, account and the password keyboard, read-only. Look differences for the owner (the filter
+  page became a select row, notices in the uncoloured status line, the TextField value width) are listed in the
+  private review notes.
+
+## Milestone 7 results (2026-12-07)
+
+- **Picker** (2.0.0-pre.11, `MP_UI_FEATURE_PICKER`): `mp_ui_file_picker()` built on Screen, List, ListItem,
+  EmptyState and the menu dialog. The app keeps the directory model; the picker reports enter, up, place, chosen file,
+  chosen folder or cancelled. It is named `mp_ui_file_picker` rather than the sketch's `mp_ui_picker` so that its
+  names never clash with the v1 picker (`mp_ui_picker` is the v1 picker's type), which v1 apps keep. Test `picker`,
+  golden `picker`, example `examples/picker` (opendir model) with a headless smoke test. No first-party app uses it
+  yet.

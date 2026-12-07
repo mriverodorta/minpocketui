@@ -15,9 +15,10 @@ test('keyboard', executable('test-keyboard', 'test-keyboard.c', dependencies: mi
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('paint', executable('test-paint', 'test-paint.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('picker', executable('test-picker', 'test-picker.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')
@@ -33,6 +34,10 @@ test('golden-synthetic',
   suite: 'golden')
 
 if get_option('examples')
+  # The picker example browses this source tree: tests/golden -> Up -> choose the first file in tests.
+  test('picker-headless', picker_example,
+    args: [meson.project_source_root() / 'tests', '--headless', meson.current_build_dir() / 'picker.ppm',
+           '--actions', 'accept,back,down,accept'], suite: 'smoke')
   test('settings-headless', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings.ppm',
            '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke')

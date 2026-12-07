@@ -41,6 +41,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_TEXT_INPUT = 16,          /* TextField and its Keyboard; SELECT/L2/R2 actions, mp_ui_action_down() */
   MP_UI_FEATURE_COLLECTIONS = 17,         /* 2.0.0-pre.6: List, ListItem, EmptyState, Progress, Spinner; 2.0.0-pre.7: Grid, GridTile, ImageViewer; 2.0.0-pre.8: flow grid, Drawer, InfoSection/InfoField; 2.0.0-pre.9: InfoTitle/InfoFact */
   MP_UI_FEATURE_CANVAS = 18,              /* 2.0.0-pre.10: engine.h Canvas, mp_ui_paint_*() */
+  MP_UI_FEATURE_PICKER = 19,              /* 2.0.0-pre.11: components.h mp_ui_file_picker() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

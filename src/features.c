@@ -22,6 +22,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_TEXT_INPUT:
   case MP_UI_FEATURE_COLLECTIONS:
   case MP_UI_FEATURE_CANVAS:
+  case MP_UI_FEATURE_PICKER:
     return true;
   default:
     return false;

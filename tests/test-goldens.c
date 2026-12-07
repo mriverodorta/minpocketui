@@ -527,6 +527,32 @@ static void scene_canvas(mp_ui *ui, void *user) {
   }
 }
 
+/* 2.0.0-pre.11: Picker over a screen, in a folder with folders, files (one dimmed) and the location. */
+static const char *const picker_names[] = {"GBA", "NES", "Advance Wars.gba", "Metroid Fusion.gba", "notes.txt"};
+
+static void picker_entry(unsigned index, mp_ui_picker_entry *out, void *user) {
+  (void)user;
+  out->name = picker_names[index];
+  out->kind = index < 2 ? MP_UI_PICKER_ENTRY_FOLDER : MP_UI_PICKER_ENTRY_FILE;
+  out->detail = index < 2 ? NULL : index == 4 ? "1 KiB" : "16 MiB";
+  out->disabled = index == 4;
+}
+
+static void scene_picker(mp_ui *ui, void *user) {
+  (void)user;
+  static bool open = true;
+  static unsigned focused = 3, place = 0;
+  static const char *const places[] = {"Primary storage", "Games card"};
+  open = true;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    mp_ui_text(ui, "behind", "Behind the picker", &(mp_ui_style){.size = sizeof(mp_ui_style)});
+    mp_ui_file_picker(ui, "picker", &open, &focused,
+                      &(mp_ui_picker_props){.size = sizeof(mp_ui_picker_props), .title = "Choose a game",
+                                            .location = "Games / Roms", .count = 5, .entry = picker_entry,
+                                            .can_go_up = true, .places = places, .place_count = 2, .place = &place});
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -541,7 +567,8 @@ static const struct {
               {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},
               {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
               {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
-              {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200}};
+              {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200},
+              {"picker", scene_picker, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

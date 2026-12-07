@@ -21,6 +21,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_drawer_end;
     mp_ui_element_box;
     mp_ui_empty_state;
+    mp_ui_file_picker;
     mp_ui_focus;
     mp_ui_focused;
     mp_ui_grid;

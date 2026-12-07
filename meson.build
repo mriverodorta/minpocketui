@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.10',
+  version: '2.0.0-pre.11',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -71,7 +71,7 @@ core_lib = static_library('mp-ui-core',
   'src/components/common.c', 'src/components/page.c', 'src/components/rows.c', 'src/components/dialogs.c',
   'src/components/legend.c', 'src/components/toasts.c',
   'src/components/level-hud.c', 'src/components/backdrop.c', 'src/components/task-switcher.c', 'src/components/keyboard.c',
-  'src/components/collections.c',
+  'src/components/collections.c', 'src/components/picker.c',
   'src/layout/layout-clay.c',
   version_h, default_tokens_h, icons_data_h,
   include_directories: [root_inc, public_inc, src_inc, font_inc, clay_inc],
@@ -138,6 +138,7 @@ if get_option('examples')
   subdir('examples/hello')
   subdir('examples/bench')
   subdir('examples/settings')
+  subdir('examples/picker')
 endif
 if get_option('tests')
   subdir('tests')

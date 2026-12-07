@@ -533,6 +533,70 @@ typedef struct mp_ui_image_viewer_props {
 MP_UI_API bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, unsigned *index,
                                   mp_ui_viewer_image_fn image, void *user, const mp_ui_image_viewer_props *props);
 
+/* ---- Picker (2.0.0-pre.11, MP_UI_FEATURE_PICKER) ----
+ * A file or folder picker over the whole output, as a modal layer: a Screen with the title, a List of the entries of
+ * one folder and the folder's location in the status line. UI 2 does not read the file system: the app keeps the
+ * directory model (the OS SDK's mp_directory_*, or its own) and describes the shown folder through props; the picker
+ * reports what the user asked for and the app changes the folder. The names differ from the v1 picker in
+ * minpocket-picker.h (mp_ui_picker_open...), which v1 apps keep using.
+ *
+ * Buttons: Accept on a folder enters it; on a file (MP_UI_PICKER_FILES) chooses it. Back goes up while
+ * props->can_go_up, otherwise it cancels. Start (Menu) chooses the shown folder (MP_UI_PICKER_FOLDERS) or cancels
+ * (MP_UI_PICKER_FILES). Select opens Places when props->places is set. Choosing or cancelling clears *open and gives
+ * focus back to where it was. Declare it inside the screen, as the dialogs. */
+typedef enum mp_ui_picker_mode {
+  MP_UI_PICKER_FILES = 0,   /* choose a file; folders are entered */
+  MP_UI_PICKER_FOLDERS = 1, /* choose a folder (Start chooses the shown one); files are shown dimmed */
+} mp_ui_picker_mode;
+
+typedef enum mp_ui_picker_entry_kind {
+  MP_UI_PICKER_ENTRY_FILE = 0,
+  MP_UI_PICKER_ENTRY_FOLDER = 1,
+} mp_ui_picker_entry_kind;
+
+/* One entry of the shown folder, filled by the app. Strings must stay valid until the declaration ends. */
+typedef struct mp_ui_picker_entry {
+  uint32_t size;      /* set by the picker */
+  const char *name;
+  const char *detail; /* on the right, such as a size or a date; NULL = none */
+  uint8_t kind;       /* mp_ui_picker_entry_kind */
+  bool disabled;      /* shown dimmed; Accept does nothing on it */
+} mp_ui_picker_entry;
+/* Called only for the rows that fit (the List is virtualised). */
+typedef void (*mp_ui_picker_entry_fn)(unsigned index, mp_ui_picker_entry *out, void *user);
+
+/* What the user asked for on this declaration. */
+typedef enum mp_ui_picker_event {
+  MP_UI_PICKER_NONE = 0,
+  MP_UI_PICKER_ENTER,         /* enter the folder at *focused; show it with *focused = 0 */
+  MP_UI_PICKER_UP,            /* show the parent folder */
+  MP_UI_PICKER_PLACE,         /* show the place *props->place (picked in Places) */
+  MP_UI_PICKER_CHOSEN,        /* the file at *focused was chosen; *open is now false */
+  MP_UI_PICKER_CHOSEN_FOLDER, /* the shown folder was chosen; *open is now false */
+  MP_UI_PICKER_CANCELLED,     /* *open is now false */
+} mp_ui_picker_event;
+
+typedef struct mp_ui_picker_props {
+  uint32_t size;               /* sizeof(mp_ui_picker_props); 0 is accepted for literals */
+  uint8_t mode;                /* mp_ui_picker_mode */
+  const char *title;           /* NULL = "Choose a file" or "Choose a folder" */
+  const char *location;        /* the shown folder, in the status line (a path); NULL = none */
+  unsigned count;              /* entries in the shown folder */
+  mp_ui_picker_entry_fn entry; /* describes entry index */
+  void *user;
+  bool can_go_up;              /* the shown folder has a parent the user may open */
+  const char *const *places;   /* names of the places (storage roots) for Select; NULL = no Places */
+  unsigned place_count;
+  unsigned *place;             /* the shown place; the picker writes the one picked in Places */
+  const char *choose;          /* the choosing legend; NULL = "Choose" */
+  const mp_ui_empty_state_props *empty; /* an empty folder; NULL = "This folder is empty" */
+} mp_ui_picker_props;
+
+/* *focused is the focused entry, kept in range. Returns what the user asked for (MP_UI_PICKER_NONE while *open is
+ * false). props must not be NULL. */
+MP_UI_API mp_ui_picker_event mp_ui_file_picker(mp_ui *ui, const char *key, bool *open, unsigned *focused,
+                                               const mp_ui_picker_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

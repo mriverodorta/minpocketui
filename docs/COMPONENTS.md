@@ -457,6 +457,41 @@ Painting helpers: `mp_ui_paint_fill`, `mp_ui_paint_frame` (outline of a given wi
 `mp_ui_paint_circle`, `mp_ui_paint_disc`, `mp_ui_paint_text` and `mp_ui_paint_text_width` (usable outside paint). The
 `canvas` golden shows a plot in a panel; MinPocket's Input+ draws its controller diagram this way.
 
+## Picker (2.0.0-pre.11)
+
+`mp_ui_file_picker()` is a file or folder picker over the whole output, as a modal layer: a Screen with the title, a
+List of one folder's entries (folder and file icons, a detail such as the size, long names scroll on Left/Right) and
+the location in the status line (`MP_UI_FEATURE_PICKER`). UI 2 does not read the file system. The app keeps the
+directory model (the OS SDK's `mp_directory_*`, or its own) and describes the shown folder through
+`mp_ui_picker_props`; the picker returns what the user asked for and the app changes the folder:
+
+```c
+mp_ui_picker_props props = {.mode = MP_UI_PICKER_FILES, .location = path, .count = model.count, .entry = describe,
+                            .user = &model, .can_go_up = model.depth > 0, .places = places, .place_count = 2,
+                            .place = &model.place};
+switch (mp_ui_file_picker(ui, "picker", &picking, &model.focused, &props)) {
+case MP_UI_PICKER_ENTER: model_enter(&model, model.focused); model.focused = 0; break; /* a folder */
+case MP_UI_PICKER_UP: model_up(&model); break;
+case MP_UI_PICKER_PLACE: model_open_place(&model, model.place); break;               /* picked in Places */
+case MP_UI_PICKER_CHOSEN: use_file(&model, model.focused); break;                    /* picking is now false */
+case MP_UI_PICKER_CHOSEN_FOLDER: use_folder(&model); break;                          /* MP_UI_PICKER_FOLDERS */
+case MP_UI_PICKER_CANCELLED: break;
+default: break;
+}
+```
+
+`describe(index, out, user)` fills a `mp_ui_picker_entry` (name, detail, kind, disabled) and is called only for the
+rows that fit, so a folder of thousands of entries costs the same as a page of them. Buttons: Accept opens a folder or
+chooses a file (its legend says which; a disabled entry has none); Back goes up while `can_go_up`, otherwise it
+cancels; Start chooses the shown folder in `MP_UI_PICKER_FOLDERS` mode (where files are dimmed) and cancels in file
+mode below the top; Select opens Places (a menu dialog) when `places` is set; L1/R1 page. Choosing or cancelling
+clears `*open` and focus returns to where it was. An empty folder shows `props->empty` or "This folder is empty".
+
+The v1 picker (`minpocket-picker.h`, `mp_ui_picker_open()`...) stays for v1 apps; the UI 2 names do not clash with
+it. `examples/picker` browses a real folder with opendir/readdir as the model (`mp-ui-picker ROOT --headless OUT.ppm
+[--folders] [--actions ...]`); the `picker` golden shows a folder with a dimmed entry; `tests/test-picker.c` covers
+entering, leaving, an empty folder, choosing, cancelling, folder mode and Places.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

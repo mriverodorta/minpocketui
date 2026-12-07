@@ -106,3 +106,22 @@ New functions go in a new symbol-version node; existing structures keep their me
    rule for UI 2 says: apps use whichever version is available.
 3. The file manager keeps today's multi-select behaviour exactly.
 4. Small token-driven differences from today's look are allowed, each listed for approval, as in phase 4.
+
+## Milestone 1 results (2026-12-06)
+
+- **Reference captures** of today's file manager, scraper, input tester and gallery (main screens, menus, viewer and
+  the delete question) were taken on the MP1 for the side-by-side checks of later milestones. Transfers opens only
+  from a file operation, so it is captured in milestone 3.
+- **UI 2 app host** in the MinPocket SDK: `libminpocket-ui2-host.so.1` with `<minpocket-ui2-host.h>` (runtime
+  `minpocket-ui2-host` 1.0.0-r1, symbol node `MINPOCKET_UI2_HOST_1`). It renders the engine straight into the
+  session's surface buffers with `MP_UI_ORIENT_270`, presents only the damage, tracks each buffer's age, feeds the
+  controller with the system's controls policy (ignoring the session's own repeats) and repaints everything on a
+  return to the foreground. `mp_ui2_host_frame()` and `mp_ui2_host_event()` fit an app's own loop;
+  `mp_ui2_host_run()` is the whole loop. The SDK has its documentation, an example (a settings-style page) and a
+  check against a fake session (whole first frame, damage-only presents, swallowed repeats, app events, focus
+  repaint, run loop).
+- **Manifest**: the display integration stays `minpocket-v1` (same session protocol). A UI 2 app names the runtimes
+  `minpocket-ui2` (this library, 2.0.0-pre.5 on the device) and `minpocket-ui2-host` in `requires` with
+  `runtime_minimums`. Version strings compare like `strverscmp`, so the final release will be named `2.0.0-r1`.
+- **Device**: the OS image now installs both runtimes. Speed test unchanged: Home 675 ms (median of 6),
+  boot-to-game 2138 ms.

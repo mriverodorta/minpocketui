@@ -226,3 +226,22 @@ Not met, so phase 5 stays open: the idle wakeups of Input+ and Screenshots (and 
 1,000-picture scroll. Proposed fixes, for review: wait in `mp_client_wait()` (or let the transport sleep until the
 heartbeat) when nothing is animating; profile the gallery's held scroll (decode scheduling, cache size, per-frame
 cost of the grid) before changing it.
+
+## Phase 5 closed (2026-12-07)
+
+The open items, measured on the MP1 with the same methods:
+
+- **Idle wakeups**: the SDK's UI 2 host and the apps sleep in `mp_client_wait()` when nothing animates: File Manager,
+  Input+ and Screenshots 1.0 per second each (were 4).
+- **1,000 screenshots**, Down held 10 s: 30.0 fps with no slipped frame in five runs, 12.5-14.5 % CPU. The flow grid
+  eases its scroll (2.0.0-pre.12), Screenshots pauses decoding while the grid moves, and the OS raises the CPU clock
+  only while the screen moves on input (SDK motion boost).
+- **File Manager per Down tap**: 2.3-3.0 ms (v1 2.7). The owner chose to drop the focus fade (2.0.0-pre.14): focus
+  looks change at once, so a step draws one frame instead of about seven. The same release fixes layout slowing over
+  a session (Clay's records of undeclared clip elements are now dropped).
+- **Scraper questions**: the Screen status line takes a tone (`mp_ui_screen_end_tone`) and TextField values may be
+  400 px wide (2.0.0-pre.13); the owner chose both.
+- **Speed test**: Home 678.0 ms, unchanged.
+
+Every exit criterion above is met. Released as 2.0.0-pre.14; phase 6 follows proposal 0006.
+

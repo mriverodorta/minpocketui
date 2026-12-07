@@ -186,6 +186,12 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   }
   d.layout.sizing.width = sizing_axis(ui, w, s->min_w, s->max_w);
   d.layout.sizing.height = sizing_axis(ui, h, s->min_h, s->max_h);
+  if (n->kind == MP_UI__NODE_TEXT && s->lines > 1 && d.layout.sizing.height.type == CLAY__SIZING_TYPE_FIT) {
+    /* 2.0.0-pre.9: at most `lines` lines tall; the lines past it are not drawn (the last one ellipsized). */
+    float most = (float)(s->lines * GLYPH_HEIGHT * mp_ui__type_scale(ui, n->type));
+    if (d.layout.sizing.height.size.minMax.max <= 0 || d.layout.sizing.height.size.minMax.max > most)
+      d.layout.sizing.height.size.minMax.max = most;
+  }
   if (n->kind == MP_UI__NODE_IMAGE && n->image.pixels) {
     if (w.kind == MP_UI_LEN_FIT) {
       float px = (float)(n->image.width * ui->scale);
@@ -302,6 +308,30 @@ static mp_ui_rect to_rect(Clay_BoundingBox b) {
 }
 
 static uint32_t sub_key(mp_ui_id id, uint32_t sub) { return mp_ui__hash_bytes(id, &sub, sizeof(sub)); }
+
+/* The last allowed line of a wrapped text that goes on: cut so that it and "..." fit width (trailing spaces go). */
+static int32_t ellipsize_more(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
+  int fit = glyph_px > 0 ? width / glyph_px : 0;
+  int keep = fit - 3;
+  int32_t i = 0;
+  for (int cps = 0; i < len && keep > 0; ++i) {
+    if (((unsigned char)text[i] & 0xc0) != 0x80) {
+      if (cps == keep)
+        break;
+      ++cps;
+    }
+  }
+  if (keep <= 0)
+    i = 0;
+  while (i > 0 && text[i - 1] == ' ')
+    --i;
+  if (i + 3 > out_cap)
+    return 0;
+  memcpy(out, text, (size_t)i);
+  int dots = fit < 3 ? (fit > 0 ? fit : 0) : 3;
+  memcpy(out + i, "...", (size_t)dots);
+  return i + dots;
+}
 
 /* Fits single-line text into width by cutting code points and adding "...". */
 static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
@@ -466,6 +496,20 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       char buffer[1024];
       const char *text = td->stringContents.chars;
       int32_t len = td->stringContents.length;
+      if (n->style.lines > 1 && n->style.overflow == MP_UI_OVERFLOW_ELLIPSIS &&
+          text_line + 1 == (uint32_t)n->style.lines && len < (int32_t)sizeof(buffer) - 4) {
+        /* 2.0.0-pre.9: more text follows the last allowed line: end it with "..." within the text's width. */
+        const char *end = n->text + n->text_len, *after = text + len;
+        while (after < end && (*after == ' ' || *after == '\n'))
+          ++after;
+        mp_ui_rect own;
+        if (after < end && mp_layout__element_box(layout, n->id, &own) == 0) {
+          int avail = own.x + own.w - box.x;
+          len = ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
+          text = buffer;
+          box.w = len * GLYPH_ADVANCE * td->fontSize;
+        }
+      }
       if (n->style.lines == 1 && n->style.overflow == MP_UI_OVERFLOW_ELLIPSIS && n->parent >= 0) {
         /* Available width: the parent's content box from the text's left edge. */
         mp_ui_rect pbox;

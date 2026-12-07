@@ -3,7 +3,44 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## Unreleased (2.0.0-pre.7)
+## Unreleased (2.0.0-pre.9)
+
+Phase 5 (apps), milestone 4: the owner's compact drawer (round 5) and its animation.
+
+- `mp_ui_info_title()` and `mp_ui_info_fact()`: the compact form of the information rows. A title in small type,
+  at most two lines and ellipsized after that; a fact is one extra-small line, the muted label then its value.
+- Text with `lines > 1` and `MP_UI_OVERFLOW_ELLIPSIS` is now at most that many lines tall and ends its last line
+  with "..." when more text follows (before, the hidden lines kept their height and nothing showed the cut).
+- Drawer: slides over the new duration token `drawer` (`MP_UI_DUR_DRAWER`, 500 ms; it was `base`, 167 ms). Its
+  first frame no longer shows it fully open (a 0 px slide width meant "fit the content"). Content taller than the
+  room is clipped above the legend (vertical scroll clip) instead of pushing the legend off the screen.
+  While it slides out it keeps its rows' width: its footer stays the same height without legends (it showed the
+  screen's own legends, whose width stretched the panel and rewrapped the title).
+- Golden `drawer-compact`.
+
+## 2.0.0-pre.8 (2026-12-06)
+
+Phase 5 (apps), milestone 4 redesign: the Screenshots app as the owner approved it in the round 3 mockups.
+
+- `mp_ui_screen_props.compact`: the title is a label in the system tray bar's row, in the tray's text size; no
+  status line; the legend bar is inline with even space above and below.
+- `mp_ui_grid_props.layout = MP_UI_GRID_FLOW`: pictures only, filling the width at their shape with 10 px gaps; the
+  grid scrolls by pixels to keep the focused row whole, so the next row shows in part. The focus ring is inside the
+  focused picture; GridTile drops its caption in this layout.
+  Without pictures its EmptyState wraps inside the screen (golden `gallery-flow-empty`): the cells clip only while
+  they hold tiles.
+- `mp_ui_drawer_begin()`/`mp_ui_drawer_end()`: a panel that slides in from the right over the page as a modal layer,
+  on the new translucent `MP_UI_C_GLASS` colour (surface at 80 %), with its own inline legends.
+- `mp_ui_info_section()` and `mp_ui_info_field()`: rows of facts for drawers and details panes.
+- ImageViewer: `toggle` picks the button that hides and shows the strips; `info` adds an information drawer on Info
+  (Y), makes Accept (A) the toggle by default and hides the bottom strip's legends while the drawer is open; the top
+  strip leaves the tray bar's row free and splits the caption (left) and the detail (right); the bottom strip's
+  legends are inline. Open it with `*hidden` set to show the picture alone first.
+- `MP_UI_LEGEND_INLINE`: legend items as tall as their content, glyphs and labels centred on one line.
+- Tokens: colour `glass` (`recess/204`), sizes `tray` (44, the tray bar's row) and `drawer` (400).
+- Goldens `gallery-flow` and `drawer`; `viewer` updated for the new strips.
+
+## 2.0.0-pre.7 (2026-12-06)
 
 Phase 5 (apps), milestone 4: Grid and ImageViewer, for the Screenshots app.
 

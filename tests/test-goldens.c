@@ -413,6 +413,93 @@ static void scene_viewer(mp_ui *ui, void *user) {
   scene_gallery(ui, &with_viewer);
 }
 
+/* 2.0.0-pre.8: the redesigned Screenshots app: a compact Screen ("Gallery" in the tray's row) over a flow Grid of
+ * three columns, the third row in part; and its viewer with the strips shown and the information drawer open. */
+static void flow_cell(mp_ui *ui, unsigned index, void *user) {
+  (void)user;
+  mp_ui_grid_tile(ui, &(mp_ui_grid_tile_props){.size = sizeof(mp_ui_grid_tile_props),
+                                                .image = index == 4 ? NULL : &shot_image, .failed = index == 5});
+}
+
+static void flow_info(mp_ui *ui, unsigned index, void *user) {
+  (void)index;
+  (void)user;
+  mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Play");
+  mp_ui_info_section(ui, "section", 0, "GAME");
+  mp_ui_info_field(ui, "field", 0, "Title", "Metroid Fusion");
+  mp_ui_info_field(ui, "field", 1, "System", "Game Boy Advance");
+  mp_ui_info_section(ui, "section", 1, "PICTURE");
+  mp_ui_info_field(ui, "field", 2, "Taken", "6 Dec 2026, 21:14:05");
+  mp_ui_info_field(ui, "field", 3, "Size", "148 KB");
+}
+
+/* 2.0.0-pre.9: the owner's compact drawer (round 5): a two-line title cut with "...", then one-line facts. */
+static void flow_info_compact(mp_ui *ui, unsigned index, void *user) {
+  (void)index;
+  (void)user;
+  mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Play");
+  mp_ui_info_section(ui, "section", 0, "GAME");
+  mp_ui_info_title(ui, "title", 0, "The Legend of Zelda : A Link to the Past & Four Swords");
+  mp_ui_info_fact(ui, "fact", 0, "System:", "GBA");
+  mp_ui_info_fact(ui, "fact", 1, "Core:", "mGBA");
+  mp_ui_info_fact(ui, "fact", 2, "Released:", "2002");
+  mp_ui_info_fact(ui, "fact", 3, "Genre:", "Action Adventure");
+  mp_ui_info_section(ui, "section", 1, "PICTURE");
+  mp_ui_info_fact(ui, "fact", 4, "Taken:", "6 Dec 2026, 21:14:05");
+  mp_ui_info_fact(ui, "fact", 5, "Resolution:", "960 x 720");
+  mp_ui_info_fact(ui, "fact", 6, "Size:", "148 KB");
+}
+
+static mp_ui_viewer_info_fn flow_info_fn = flow_info;
+
+static void flow_scene(mp_ui *ui, bool viewer) {
+  static unsigned focused = 1, index = 1;
+  static bool open = true, hidden, info = true;
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "Gallery",
+                                                          .compact = true});
+  mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+  mp_ui_grid(ui, "grid", 12, &focused, flow_cell, NULL,
+             &(mp_ui_grid_props){.size = sizeof(mp_ui_grid_props), .columns = 3, .layout = MP_UI_GRID_FLOW,
+                                 .accept = "View", .actions = shot_actions});
+  if (viewer)
+    mp_ui_image_viewer(ui, "viewer", &open, 12, &index, shot_shown, NULL,
+                       &(mp_ui_image_viewer_props){.size = sizeof(mp_ui_image_viewer_props), .hidden = &hidden,
+                                                   .actions = shot_actions, .info = flow_info_fn, .info_open = &info});
+  mp_ui_screen_end(ui, NULL);
+}
+
+static void scene_gallery_flow(mp_ui *ui, void *user) {
+  (void)user;
+  flow_scene(ui, false);
+}
+
+/* 2.0.0-pre.8: the flow grid's empty state wraps its hint inside the screen (the cells clip only with tiles). */
+static void scene_gallery_flow_empty(mp_ui *ui, void *user) {
+  (void)user;
+  static unsigned focused;
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "Gallery",
+                                                          .compact = true});
+  mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+  mp_ui_grid(ui, "grid", 0, &focused, flow_cell, NULL,
+             &(mp_ui_grid_props){.size = sizeof(mp_ui_grid_props), .columns = 3, .layout = MP_UI_GRID_FLOW,
+                                 .empty = &(mp_ui_empty_state_props){
+                                     .size = sizeof(mp_ui_empty_state_props), .title = "No screenshots yet",
+                                     .hint = "Press M + R1 to save the screen. Your screenshots appear here."}});
+  mp_ui_screen_end(ui, NULL);
+}
+
+static void scene_drawer(mp_ui *ui, void *user) {
+  (void)user;
+  flow_info_fn = flow_info;
+  flow_scene(ui, true);
+}
+
+static void scene_drawer_compact(mp_ui *ui, void *user) {
+  (void)user;
+  flow_info_fn = flow_info_compact;
+  flow_scene(ui, true);
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -424,7 +511,10 @@ static const struct {
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
               {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
-              {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480}};
+              {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},
+              {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
+              {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
+              {"drawer-compact", scene_drawer_compact, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

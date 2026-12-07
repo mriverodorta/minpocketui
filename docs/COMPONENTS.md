@@ -168,7 +168,9 @@ Shows, right-aligned and in the order Left/Right (one "Browse" item with both gl
 Secondary, Menu, Accept, Back, L1, R1, L2, R2, the legends of the actions the focused
 element and its ancestors handle, each with the button glyph of the current controls policy. Declared outside a
 dialog, it keeps showing the legends of the element that opened the dialog. `MP_UI_LEGEND_COMPACT` (the default)
-sizes items to their text; `MP_UI_LEGEND_SLOTS` divides the `legend-slots` width equally, as settings pages do.
+sizes items to their text; `MP_UI_LEGEND_SLOTS` divides the `legend-slots` width equally, as settings pages do. `MP_UI_LEGEND_INLINE`
+(2.0.0-pre.8) sizes the bar to its content and centres glyphs and labels on one line, for strips that set their own
+padding (the image viewer, drawers).
 
 ## TextField and Keyboard
 
@@ -362,6 +364,67 @@ legends at the bottom. Left/Right step and stop at the ends, Info (Y) hides or s
 focus returns to where it was. The screen's own actions for the shown picture come from `actions`. Declare it inside
 the screen, as the dialogs; a dialog declared after it (the delete question) opens over it. The `viewer` golden shows
 it over the grid.
+
+### Flow grid, compact Screen, Drawer and info rows (2.0.0-pre.8)
+
+```c
+static void info(mp_ui *ui, unsigned index, void *user) {
+  if (game_present(user, index)) { /* the drawer's own actions come first */
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Play");
+    if (mp_ui_took(ui, MP_UI_ACT_ACCEPT))
+      ask_to_play(user, index);
+  }
+  mp_ui_info_section(ui, "section", 0, "GAME");
+  mp_ui_info_field(ui, "field", 0, "Title", title(user, index));
+  mp_ui_info_section(ui, "section", 1, "PICTURE");
+  mp_ui_info_field(ui, "field", 1, "Taken", taken(user, index));
+}
+
+mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.title = "Gallery", .compact = true});
+if (mp_ui_grid(ui, "grid", count, &focused, tile, model,
+               &(mp_ui_grid_props){.columns = 3, .layout = MP_UI_GRID_FLOW, .accept = "View", .view = &view})) {
+  viewing = true;
+  hidden = true; /* the picture alone first; A shows the strips */
+}
+if (viewing)
+  mp_ui_image_viewer(ui, "viewer", &viewing, count, &index, shown, model,
+                     &(mp_ui_image_viewer_props){.hidden = &hidden, .info = info, .info_user = model});
+mp_ui_screen_end(ui, NULL);
+```
+
+A compact Screen puts its title in the system tray bar's row, in the tray's text size, and has no status line. The
+flow grid fills the width with pictures at their shape (10 px gaps by default) and scrolls by pixels so the focused
+row is whole and the next one shows in part; `view` reports every tile at least partly in view. With `info`, the
+viewer's Info (Y) opens a Drawer for the shown picture, A hides and shows the strips, and the bottom strip leaves
+its legends to the drawer while it is open. A Drawer can also be used on its own:
+
+```c
+if (mp_ui_drawer_begin(ui, "details", &details_open, &(mp_ui_drawer_props){.toggle = MP_UI_ACT_INFO})) {
+  mp_ui_info_field(ui, "field", 0, "Size", "148 KB");
+  mp_ui_drawer_end(ui);
+}
+```
+
+It slides in from the right over the `drawer` duration (500 ms since 2.0.0-pre.9, ease-out; none with reduced
+motion) as a modal layer on the translucent `glass` colour, keeps the tray bar's row free at its top, closes with
+Back or `toggle`, and gives focus back at once while it slides out. Content taller than the room is clipped above
+the legend, which stays at the bottom. The `gallery-flow` and `drawer` goldens show them.
+
+### Compact info rows (2.0.0-pre.9)
+
+So a drawer fits without scrolling, the compact rows put each fact on one line:
+
+```c
+mp_ui_info_section(ui, "section", 0, "GAME");
+mp_ui_info_title(ui, "title", 0, title);          /* small type, at most two lines, then "..." */
+mp_ui_info_fact(ui, "fact", 0, "System:", "GBA"); /* extra-small: muted label, then the value, one line */
+mp_ui_info_fact(ui, "fact", 1, "Core:", "mGBA");
+mp_ui_info_section(ui, "section", 1, "PICTURE");
+mp_ui_info_fact(ui, "fact", 2, "Size:", "148 KB");
+```
+
+Give the label its punctuation. Any text with `lines > 1` and `MP_UI_OVERFLOW_ELLIPSIS` now stops at that many
+lines and ends the last one with "..." when more follows. The `drawer-compact` golden shows the Screenshots drawer.
 
 ## Icons and glyphs
 

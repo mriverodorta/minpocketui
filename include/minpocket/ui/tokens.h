@@ -39,6 +39,7 @@ typedef enum mp_ui_color {
   MP_UI_C_TRACK, /* 2.0.0-pre.3: unfilled part of a slider */
   MP_UI_C_SCRIM_LIGHT, /* 2.0.0-pre.5: light dim under a docked panel that keeps the page readable (keyboard) */
   MP_UI_C_INPUT,       /* 2.0.0-pre.5: background of keys and other raised input controls */
+  MP_UI_C_GLASS,       /* 2.0.0-pre.8: translucent surface (80 %) for panels laid over pictures, such as drawers */
   MP_UI_C_COUNT_ /* not a colour; may grow */
 } mp_ui_color;
 
@@ -116,6 +117,8 @@ typedef enum mp_ui_size {
   MP_UI_SZ_GLYPH, /* button glyph cell */
   MP_UI_SZ_LEGEND_SLOTS, /* width shared by slotted legend items */
   MP_UI_SZ_ROW_LIST,     /* 2.0.0-pre.6: list row height */
+  MP_UI_SZ_TRAY,         /* 2.0.0-pre.8: height of the system tray bar's row at the top of the screen */
+  MP_UI_SZ_DRAWER,       /* 2.0.0-pre.8: drawer width */
   MP_UI_SZ_COUNT_
 } mp_ui_size;
 
@@ -126,6 +129,7 @@ typedef enum mp_ui_duration {
   MP_UI_DUR_BASE,
   MP_UI_DUR_SLOW,
   MP_UI_DUR_PAGE,
+  MP_UI_DUR_DRAWER, /* 2.0.0-pre.9: a drawer sliding in or out (500 ms) */
   MP_UI_DUR_COUNT_
 } mp_ui_duration;
 

@@ -100,6 +100,9 @@ MP_UI_API bool mp_ui_menu_dialog(mp_ui *ui, const char *key, bool *open, const c
 typedef enum mp_ui_legend_layout {
   MP_UI_LEGEND_COMPACT = 0, /* items sized to their text (app screens) */
   MP_UI_LEGEND_SLOTS = 1,   /* equal slots across the legend-slots width (settings pages) */
+  /* 2.0.0-pre.8: items sized to their text, as tall as their content and centred on one line with the glyphs, for
+   * strips that set their own padding (the image viewer, drawers). */
+  MP_UI_LEGEND_INLINE = 2,
 } mp_ui_legend_layout;
 
 typedef struct mp_ui_legend_props {
@@ -380,10 +383,14 @@ typedef struct mp_ui_screen_props {
   uint32_t size;      /* sizeof(mp_ui_screen_props); 0 is accepted for literals */
   const char *title;
   const char *detail; /* 2.0.0-pre.7: muted text after the title, such as "3 of 12"; NULL = none */
+  /* 2.0.0-pre.8: the title is a label in the system tray bar's row, in the tray's text size, and the screen has no
+   * status line (mp_ui_screen_end() ignores status); the legend bar is inline with even space above and below. For
+   * screens whose content is the point, such as a picture grid. */
+  bool compact;
 } mp_ui_screen_props;
 
 MP_UI_API void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *props);
-/* Closes the content area, then the status line (NULL = empty) and the legend bar. */
+/* Closes the content area, then the status line (NULL = empty; none on a compact screen) and the legend bar. */
 MP_UI_API void mp_ui_screen_end(mp_ui *ui, const char *status);
 
 /* Grid (2.0.0-pre.7, MP_UI_FEATURE_COLLECTIONS): a page of tiles for a collection of pictures (screenshots). Like the
@@ -394,6 +401,16 @@ MP_UI_API void mp_ui_screen_end(mp_ui *ui, const char *status);
  * and stops at the ends, where the direction is left to the screen. The cells are sized from the last layout, so the
  * first frame declares none and the grid is declared again at once. */
 typedef void (*mp_ui_grid_cell_fn)(mp_ui *ui, unsigned index, void *user);
+
+/* 2.0.0-pre.8: how the grid lays out its tiles. */
+typedef enum mp_ui_grid_layout {
+  MP_UI_GRID_PAGES = 0, /* rows x columns cells with room for a caption; the page moves by whole rows (pre.7) */
+  /* Pictures only: the tiles fill the width at the picture's shape with gap between them (0 = MP_UI_SP_2_5), and the
+   * grid scrolls by pixels to keep the focused row whole, so the next row shows in part. rows and captions are
+   * ignored; the focus ring is drawn inside the focused picture; there is no scrollbar. The view reports every
+   * tile that is at least partly in view. */
+  MP_UI_GRID_FLOW = 1,
+} mp_ui_grid_layout;
 
 /* What the grid showed in its last declaration: decode these tiles first, at this size. */
 typedef struct mp_ui_grid_view {
@@ -414,6 +431,7 @@ typedef struct mp_ui_grid_props {
   void *actions_user;
   const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
   mp_ui_grid_view *view;                /* written on each declaration; NULL = not wanted */
+  uint8_t layout;                       /* 2.0.0-pre.8: mp_ui_grid_layout; 0 = pages */
 } mp_ui_grid_props;
 
 /* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the tile
@@ -434,12 +452,51 @@ typedef struct mp_ui_grid_tile_props {
 
 MP_UI_API void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props);
 
+/* Drawer (2.0.0-pre.8, MP_UI_FEATURE_COLLECTIONS): a panel that slides in from the right edge over the page as a
+ * modal layer, on the translucent glass colour so what is behind stays in view; the system tray bar's row at its top
+ * stays free. Call mp_ui_drawer_begin() on every declaration: it returns true while the drawer is open or sliding
+ * out; then declare its content and call mp_ui_drawer_end(). Right after begin the open element is the drawer's
+ * focusable content column: declare the drawer's own actions there first (mp_ui_handles(), mp_ui_took()), then its
+ * rows (mp_ui_info_section(), mp_ui_info_field() or any other component). Back (and props->toggle, such as the
+ * button that opened it) clear *open; focus returns to where it was at once while the drawer slides out. The legend
+ * bar at its bottom is inline. With reduced motion it opens and closes without sliding.
+ *
+ * 2.0.0-pre.9: it slides over MP_UI_DUR_DRAWER (500 ms by default; it was MP_UI_DUR_BASE), its first frame is no
+ * longer drawn fully open, and content taller than the room is clipped above the legend instead of pushing it off. */
+typedef struct mp_ui_drawer_props {
+  uint32_t size;     /* sizeof(mp_ui_drawer_props); 0 is accepted for literals */
+  uint8_t width;     /* mp_ui_size; 0 = MP_UI_SZ_DRAWER */
+  const char *close; /* Back's legend; NULL = "Close" */
+  uint8_t toggle;    /* another mp_ui_action that closes it, without a legend; 0 = none */
+} mp_ui_drawer_props;
+
+MP_UI_API bool mp_ui_drawer_begin(mp_ui *ui, const char *key, bool *open, const mp_ui_drawer_props *props);
+MP_UI_API void mp_ui_drawer_end(mp_ui *ui);
+
+/* InfoSection and InfoField (2.0.0-pre.8, MP_UI_FEATURE_COLLECTIONS): rows of facts about one thing, for drawers and
+ * details panes. A section is a small accent title over a rule; a field is a muted label over its value, which wraps
+ * within the width. */
+MP_UI_API void mp_ui_info_section(mp_ui *ui, const char *key, unsigned index, const char *title);
+MP_UI_API void mp_ui_info_field(mp_ui *ui, const char *key, unsigned index, const char *label, const char *value);
+/* InfoTitle and InfoFact (2.0.0-pre.9, MP_UI_FEATURE_COLLECTIONS): the compact form, so a drawer fits without
+ * scrolling. A title is the thing's name in small type, at most two lines, ellipsized after that; a fact is one line
+ * of extra-small type, the muted label and then its value, ellipsized. Give the label its punctuation
+ * ("System:"). */
+MP_UI_API void mp_ui_info_title(mp_ui *ui, const char *key, unsigned index, const char *title);
+MP_UI_API void mp_ui_info_fact(mp_ui *ui, const char *key, unsigned index, const char *label, const char *value);
+
 /* ImageViewer (2.0.0-pre.7, MP_UI_FEATURE_COLLECTIONS): one picture of a collection over the whole output, as a modal
  * layer, with a caption strip on top and a strip with the position and the legends at the bottom. Left/Right step
  * through 0 .. count - 1 and stop at the ends, Info (Y) hides or shows the strips, Back closes it (clears *open) and
  * focus returns to where it was. The screen's own actions for the shown picture (X to delete...) come from
  * props->actions, declared on the viewer. image(ui, index, out, user) describes the picture at *index. Declare it
- * inside the screen, as the dialogs. */
+ * inside the screen, as the dialogs.
+ *
+ * 2.0.0-pre.8: the top strip leaves the system tray bar's row free and puts the caption on the left and the detail
+ * on the right; the bottom strip's legends are inline (MP_UI_LEGEND_INLINE). props->toggle picks the button that
+ * hides and shows the strips. With props->info, Info (Y) opens a Drawer for the shown picture that info() fills,
+ * Accept (A) becomes the toggle by default, and the bottom strip hides its legends while the drawer is open (the
+ * drawer shows its own). Open the viewer with *hidden set to start with the picture alone. */
 typedef struct mp_ui_viewer_image {
   uint32_t size;              /* set by the viewer */
   const mp_ui_image *image;   /* NULL while it loads */
@@ -449,6 +506,9 @@ typedef struct mp_ui_viewer_image {
   const char *detail;         /* muted text after it, such as a date; NULL = none */
 } mp_ui_viewer_image;
 typedef void (*mp_ui_viewer_image_fn)(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user);
+/* 2.0.0-pre.8: called inside the viewer's Drawer for the picture at index: declare the drawer's own actions first
+ * (mp_ui_handles(), mp_ui_took()), then its rows (mp_ui_info_section(), mp_ui_info_field()). */
+typedef void (*mp_ui_viewer_info_fn)(mp_ui *ui, unsigned index, void *user);
 
 typedef struct mp_ui_image_viewer_props {
   uint32_t size;                 /* sizeof(mp_ui_image_viewer_props); 0 is accepted for literals */
@@ -459,6 +519,14 @@ typedef struct mp_ui_image_viewer_props {
   bool *hidden;                  /* the strips' state, kept by the caller across openings; NULL = shown on opening */
   mp_ui_list_actions_fn actions; /* may be NULL */
   void *actions_user;
+  /* ---- 2.0.0-pre.8 ---- */
+  uint8_t toggle;                /* mp_ui_action that hides and shows the strips; 0 = Info (Y), or Accept (A) when
+                                  * info is set */
+  const char *show;              /* the toggle's legend while the strips are hidden; NULL = "Show" */
+  mp_ui_viewer_info_fn info;     /* fills the information drawer that Info (Y) opens; NULL = no drawer */
+  void *info_user;
+  const char *info_label;        /* Info's legend; NULL = "Info" */
+  bool *info_open;               /* the drawer's state; NULL = kept by the viewer */
 } mp_ui_image_viewer_props;
 
 /* *index is kept in range. Returns true on the declaration where *index changed. props may be NULL. */

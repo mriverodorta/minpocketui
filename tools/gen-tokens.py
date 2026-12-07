@@ -12,16 +12,16 @@ import sys
 
 COLOR_ROLES = ["bg", "surface", "surface-2", "overlay", "border", "border-strong", "fg", "fg-muted", "fg-subtle",
                "accent", "accent-fg", "focus", "focus-bg", "focus-fg", "selection", "info", "danger", "warning",
-               "success", "scrim", "track", "scrim-light", "input"]
+               "success", "scrim", "track", "scrim-light", "input", "glass"]
 SPACE_KEYS = ["0", "1", "1.5", "2", "2.5", "3", "4", "5", "6", "8", "10", "12", "16"]
 RADIUS_KEYS = ["none", "sm", "md", "lg", "full"]
 TYPE_KEYS = ["xs", "sm", "md", "lg", "xl", "2xl"]
 BORDER_KEYS = ["0", "1", "2", "3"]
-DURATION_KEYS = ["instant", "fast", "base", "slow", "page"]
+DURATION_KEYS = ["instant", "fast", "base", "slow", "page", "drawer"]
 SPRING_KEYS = ["snappy", "smooth", "gentle", "bouncy"]
 SIZE_KEYS = ["icon-sm", "icon-md", "icon-lg", "row-sm", "row-md", "row-lg", "rail", "rail-expanded", "header",
              "page-top", "inset", "legend", "row-setting", "rail-item", "track", "switch-w", "switch-h", "dialog",
-             "dialog-min", "dialog-max", "glyph", "legend-slots", "row-list"]
+             "dialog-min", "dialog-max", "glyph", "legend-slots", "row-list", "tray", "drawer"]
 BREAKPOINT_KEYS = ["sm", "md", "lg"]
 
 

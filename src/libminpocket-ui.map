@@ -16,6 +16,8 @@ MINPOCKET_UI_2.0 {
     mp_ui_confirm_dialog;
     mp_ui_create;
     mp_ui_destroy;
+    mp_ui_drawer_begin;
+    mp_ui_drawer_end;
     mp_ui_element_box;
     mp_ui_empty_state;
     mp_ui_focus;
@@ -33,6 +35,10 @@ MINPOCKET_UI_2.0 {
     mp_ui_image_element;
     mp_ui_image_viewer;
     mp_ui_info_dialog;
+    mp_ui_info_fact;
+    mp_ui_info_field;
+    mp_ui_info_section;
+    mp_ui_info_title;
     mp_ui_input;
     mp_ui_invalidate;
     mp_ui_is_focused;

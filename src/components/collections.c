@@ -361,6 +361,21 @@ void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *pr
     return;
   mp_ui_screen_props p;
   COPY_PROPS(mp_ui_screen_props, p, props_in);
+  ui->screen_compact = p.compact;
+  if (p.compact) {
+    /* The label shares the tray bar's row; the content runs from under it to the legend bar. */
+    mp_ui_open(ui, key, 0,
+               ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_2_5, .bg = MP_UI_C_BG,
+                  .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+    MP_UI_ROW(ui, "heading", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_TRAY), .gap = MP_UI_SP_4,
+              .align = MP_UI_ALIGN_CENTER) {
+      mp_ui_text(ui, "title", p.title ? p.title : "", ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+      if (p.detail && *p.detail)
+        mp_ui_text(ui, "detail", p.detail, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+    }
+    mp_ui_open(ui, "content", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+    return;
+  }
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2_5, .gap = MP_UI_SP_2,
                 .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
@@ -381,6 +396,14 @@ void mp_ui_screen_end(mp_ui *ui, const char *status) {
   if (!ui)
     return;
   mp_ui_close(ui); /* content */
+  if (ui->screen_compact) {
+    ui->screen_compact = 0;
+    MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .py = MP_UI_SP_1, .align = MP_UI_ALIGN_CENTER)
+      mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.size = sizeof(mp_ui_legend_props),
+                                                            .layout = MP_UI_LEGEND_INLINE});
+    mp_ui_close(ui); /* screen */
+    return;
+  }
   mp_ui_text(ui, "status", status ? status : "",
              ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   mp_ui_legend_bar(ui, "legend", NULL);
@@ -393,7 +416,89 @@ enum { TILE_GROW = 4, TILE_SHADOW = 4, CAPTION_GAP = 6, GRID_MAX_COLUMNS = 8, GR
 
 typedef struct grid_state {
   unsigned first; /* first tile on the page, on a row boundary */
+  int offset;     /* flow layout: scroll position in logical pixels */
 } grid_state;
+
+/* Flow layout: the cells box scrolls by pixels so the focused row is whole; the row cut at the top is declared at its
+ * visible height with its tiles aligned to the bottom (the box clips it), the row cut at the bottom overflows. */
+static void grid_flow_cells(mp_ui *ui, grid_state *st, unsigned count, unsigned focused, bool lit, unsigned columns,
+                            bool measured, int view_h, int cell_w, int cell_h, int gap_px, mp_ui_grid_cell_fn cell,
+                            void *user, const mp_ui_grid_props *p, int scale) {
+  unsigned total_rows = count ? (count - 1) / columns + 1 : 0;
+  int pitch = cell_h + gap_px;
+  int first_row = 0, shift = 0;
+  unsigned first = 0, shown = 0;
+  if (measured && count) {
+    int content = (int)total_rows * pitch - gap_px;
+    int top = (int)(focused / columns) * pitch;
+    if (top < st->offset)
+      st->offset = top;
+    if (top + cell_h > st->offset + view_h)
+      st->offset = top + cell_h - view_h;
+    if (st->offset > content - view_h)
+      st->offset = content - view_h;
+    if (st->offset < 0)
+      st->offset = 0;
+    first_row = st->offset / pitch;
+    shift = st->offset - first_row * pitch;
+    int last_row = (st->offset + view_h - 1) / pitch;
+    if (last_row >= (int)total_rows)
+      last_row = (int)total_rows - 1;
+    first = (unsigned)first_row * columns;
+    unsigned end = (unsigned)(last_row + 1) * columns;
+    shown = (end < count ? end : count) - first;
+  }
+  if (p->view) {
+    p->view->size = sizeof(mp_ui_grid_view);
+    p->view->first = first;
+    p->view->shown = shown;
+    p->view->columns = columns;
+    p->view->image_width = cell_w * scale;
+    p->view->image_height = cell_h * scale;
+  }
+  /* Clipped only with tiles: a clip container does not narrow its children, so the empty state's text would not
+   * wrap inside it. */
+  mp_ui_open(ui, "cells", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .clip = count ? 1 : 0));
+  if (!count && p->empty) {
+    mp_ui_empty_state(ui, "empty", p->empty);
+  } else if (cell && shown) {
+    int16_t saved_w = ui->grid_image_w, saved_h = ui->grid_image_h;
+    uint8_t saved_row = ui->list_row, saved_flow = ui->grid_flow;
+    ui->grid_image_w = (int16_t)cell_w;
+    ui->grid_image_h = (int16_t)cell_h;
+    ui->grid_flow = 1;
+    unsigned r = (unsigned)first_row;
+    if (shift >= cell_h) { /* only the gap under the top row is in view */
+      mp_ui_open(ui, "lead", 0, ST(.h = MP_UI_PX(pitch - shift)));
+      mp_ui_close(ui);
+      ++r;
+      shift = 0;
+    }
+    for (bool lead = true; r * columns < first + shown; ++r, lead = false) {
+      if (!lead) {
+        mp_ui_open(ui, "gap", r, ST(.h = MP_UI_PX(gap_px)));
+        mp_ui_close(ui);
+      }
+      int visible = lead ? cell_h - shift : cell_h;
+      mp_ui_open(ui, "line", r,
+                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_PX(visible), .gap = p->gap ? p->gap : MP_UI_SP_2_5,
+                    .clip = 1, .align = MP_UI_ALIGN_END));
+      for (unsigned c = 0; c < columns && r * columns + c < count; ++c) {
+        unsigned index = r * columns + c;
+        mp_ui_open(ui, "cell", index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_PX(cell_w), .h = MP_UI_PX(cell_h)));
+        ui->list_row = index == focused ? (lit ? 2 : 3) : 1;
+        cell(ui, index, user);
+        mp_ui_close(ui);
+      }
+      mp_ui_close(ui);
+    }
+    ui->grid_image_w = saved_w;
+    ui->grid_image_h = saved_h;
+    ui->list_row = saved_row;
+    ui->grid_flow = saved_flow;
+  }
+  mp_ui_close(ui); /* cells */
+}
 
 bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_grid_cell_fn cell, void *user,
                 const mp_ui_grid_props *props_in) {
@@ -403,9 +508,9 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   COPY_PROPS(mp_ui_grid_props, p, props_in);
   unsigned columns = p.columns ? (p.columns < GRID_MAX_COLUMNS ? p.columns : GRID_MAX_COLUMNS) : 4;
   unsigned rows = p.rows ? (p.rows < GRID_MAX_ROWS ? p.rows : GRID_MAX_ROWS) : 3;
-  unsigned page = columns * rows;
+  bool flow = p.layout == MP_UI_GRID_FLOW;
   int aw = p.aspect_width ? p.aspect_width : 4, ah = p.aspect_height ? p.aspect_height : 3;
-  uint8_t gap = p.gap ? p.gap : MP_UI_SP_6;
+  uint8_t gap = p.gap ? p.gap : flow ? MP_UI_SP_2_5 : MP_UI_SP_6;
   int gap_px = mp_ui_theme_space(ui->theme, gap);
   int scale = ui->scale > 0 ? ui->scale : 1;
   mp_ui_id id = mp_ui_id_of(ui, key, 0);
@@ -417,7 +522,17 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   /* Cell and picture sizes from the last layout of the cells box (logical pixels). */
   mp_ui_rect box;
   int cell_w = 0, cell_h = 0, image_w = 0, image_h = 0;
-  if (mp_ui_element_box(ui, mp_ui_id_child(id, "cells", 0), &box) == 0 && box.w > 0 && box.h > 0) {
+  bool boxed = mp_ui_element_box(ui, mp_ui_id_child(id, "cells", 0), &box) == 0 && box.w > 0 && box.h > 0;
+  if (boxed && flow) {
+    /* Flow: the tiles fill the width at the picture's shape; as many rows as fit, the last one in part. */
+    cell_w = (box.w / scale - gap_px * (int)(columns - 1)) / (int)columns;
+    cell_h = cell_w * ah / aw;
+    if (cell_w > 0 && cell_h > 0) {
+      image_w = cell_w;
+      image_h = cell_h;
+      rows = (unsigned)((box.h / scale + gap_px + cell_h + gap_px - 1) / (cell_h + gap_px)) + 1;
+    }
+  } else if (boxed) {
     cell_w = (box.w / scale - gap_px * (int)(columns - 1)) / (int)columns;
     cell_h = (box.h / scale - gap_px * (int)(rows - 1)) / (int)rows;
     int caption = MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_SM) / scale;
@@ -432,6 +547,7 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
     }
   }
   bool measured = image_w > 0 && image_h > 0;
+  unsigned page = columns * rows;
   if (!measured)
     mp_ui__wake_at(ui, ui->now_us + 1);
 
@@ -471,6 +587,12 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
       p.actions(ui, *focused, p.actions_user);
   }
   bool lit = mp_ui_has_focus(ui, id, true);
+  if (flow) {
+    grid_flow_cells(ui, st, count, *focused, lit, columns, measured, box.h / scale, cell_w, cell_h, gap_px, cell, user,
+                    &p, scale);
+    mp_ui_close(ui); /* grid */
+    return accepted;
+  }
 
   /* The page: whole rows, the focused tile on it, filled at the end while there are rows above. */
   unsigned first = st->first / columns * columns;
@@ -546,6 +668,27 @@ void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props_in) {
   COPY_PROPS(mp_ui_grid_tile_props, p, props_in);
   bool focused = ui->list_row == 2;
   int iw = ui->grid_image_w > 0 ? ui->grid_image_w : 1, ih = ui->grid_image_h > 0 ? ui->grid_image_h : 1;
+  if (ui->grid_flow) {
+    /* Flow tile: the picture fills the cell; the focus ring is drawn inside it; no caption. */
+    MP_UI_STACK(ui, "tile", .w = MP_UI_PX(iw), .h = MP_UI_PX(ih), .bg = MP_UI_C_SURFACE, .align = MP_UI_ALIGN_CENTER,
+                .justify = MP_UI_ALIGN_CENTER) {
+      if (p.image)
+        mp_ui_image_element(ui, "image", p.image, MP_UI_FIT_CONTAIN, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+      else if (p.failed)
+        MP_UI_COL(ui, "notice", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_1_5, .align = MP_UI_ALIGN_CENTER,
+                  .justify = MP_UI_ALIGN_CENTER) {
+          mp_ui_text(ui, "text", p.failed_text ? p.failed_text : "Cannot open",
+                     ST(.type = MP_UI_T_XS, .fg = focused ? MP_UI_C_FG : MP_UI_C_FG_MUTED, .lines = 1,
+                        .overflow = MP_UI_OVERFLOW_ELLIPSIS, .text_align = MP_UI_TEXT_CENTER));
+        }
+      if (focused) {
+        mp_ui_open(ui, "ring", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .border = MP_UI_B_3,
+                                     .border_color = MP_UI_C_FOCUS));
+        mp_ui_close(ui);
+      }
+    }
+    return;
+  }
   /* The focused box grows around its centre (4 px each side, 3 px top and bottom, as the v1 gallery). */
   int bw = focused ? iw + 2 * TILE_GROW : iw, bh = focused ? ih + 2 * (TILE_GROW * 3 / 4) : ih;
   MP_UI_COL(ui, "room", .w = MP_UI_PX(iw + 2 * TILE_GROW + TILE_SHADOW), .h = MP_UI_PX(ih + 2 * TILE_GROW + TILE_SHADOW),
@@ -589,32 +732,50 @@ bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, 
   else if (*index >= count)
     *index = count - 1;
   unsigned before = *index;
-  bool own_hidden = false;
+  bool own_hidden = false, own_info = false;
   bool *hidden = p.hidden ? p.hidden : &own_hidden;
+  mp_ui_action toggle = p.toggle && p.toggle < MP_UI_ACT_COUNT_ ? (mp_ui_action)p.toggle
+                        : p.info                                  ? MP_UI_ACT_ACCEPT
+                                                                  : MP_UI_ACT_INFO;
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_COL, .layer = MP_UI_LAYER_MODAL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1),
                 .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+  mp_ui_id layer = mp_ui_last_id(ui);
   if (!p.hidden) {
-    bool *kept = mp_ui__state_get(ui, mp_ui__hash_bytes(mp_ui_last_id(ui), "hidden", 6), sizeof(bool), NULL);
+    bool *kept = mp_ui__state_get(ui, mp_ui__hash_bytes(layer, "hidden", 6), sizeof(bool), NULL);
     if (kept)
       hidden = kept;
   }
+  bool *info_open = p.info_open ? p.info_open : &own_info;
+  if (p.info && !p.info_open) {
+    bool *kept = mp_ui__state_get(ui, mp_ui__hash_bytes(layer, "info", 4), sizeof(bool), NULL);
+    if (kept)
+      info_open = kept;
+  }
+  if (!p.info || !count)
+    *info_open = false;
   MP_UI_STACK(ui, "view", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .focus = MP_UI_FOCUSABLE) {
     const char *browse = p.browse ? p.browse : "Browse";
     if (*index > 0)
       mp_ui_handles(ui, MP_UI_ACT_LEFT, *hidden ? NULL : browse);
     if (*index + 1 < count)
       mp_ui_handles(ui, MP_UI_ACT_RIGHT, *hidden ? NULL : browse);
-    mp_ui_handles(ui, MP_UI_ACT_INFO, p.hide ? p.hide : "Hide");
+    mp_ui_handles(ui, toggle, *hidden ? (p.show ? p.show : "Show") : (p.hide ? p.hide : "Hide"));
+    if (p.info && count)
+      mp_ui_handles(ui, MP_UI_ACT_INFO, p.info_label ? p.info_label : "Info");
     mp_ui_handles(ui, MP_UI_ACT_BACK, p.back ? p.back : "Back");
     if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *index > 0)
       --*index;
     if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *index + 1 < count)
       ++*index;
-    if (mp_ui_took(ui, MP_UI_ACT_INFO))
+    if (mp_ui_took(ui, toggle))
       *hidden = !*hidden;
-    if (mp_ui_took(ui, MP_UI_ACT_BACK))
+    if (p.info && count && mp_ui_took(ui, MP_UI_ACT_INFO))
+      *info_open = true;
+    if (mp_ui_took(ui, MP_UI_ACT_BACK)) {
       *open = false;
+      *info_open = false;
+    }
     if (p.actions && count)
       p.actions(ui, *index, p.actions_user);
 
@@ -635,27 +796,181 @@ bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, 
     }
     if (!*hidden) {
       MP_UI_COL(ui, "strips", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
-        MP_UI_ROW(ui, "top", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_HEADER), .px = MP_UI_SP_6,
-                  .gap = MP_UI_SP_4, .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SCRIM) {
-          if (shown.caption)
-            mp_ui_text(ui, "caption", shown.caption,
-                       ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
-          if (shown.detail)
-            mp_ui_text(ui, "detail", shown.detail, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+        /* The tray bar's row stays free; the caption and the detail share the row under it. */
+        MP_UI_COL(ui, "top", .w = MP_UI_GROW(1), .bg = MP_UI_C_SCRIM) {
+          mp_ui_open(ui, "tray-room", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_TRAY)));
+          mp_ui_close(ui);
+          MP_UI_ROW(ui, "names", .w = MP_UI_GROW(1), .px = MP_UI_SP_2_5, .pb = MP_UI_SP_2_5, .gap = MP_UI_SP_4,
+                    .align = MP_UI_ALIGN_END) {
+            mp_ui_text(ui, "caption", shown.caption ? shown.caption : "",
+                       ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .w = MP_UI_GROW(1)));
+            if (shown.detail)
+              mp_ui_text(ui, "detail", shown.detail, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+          }
         }
         mp_ui_spacer(ui, "middle");
-        MP_UI_ROW(ui, "bottom", .w = MP_UI_GROW(1), .pl = MP_UI_SP_6, .py = MP_UI_SP_3, .align = MP_UI_ALIGN_CENTER,
+        MP_UI_ROW(ui, "bottom", .w = MP_UI_GROW(1), .pl = MP_UI_SP_2_5, .py = MP_UI_SP_1, .align = MP_UI_ALIGN_CENTER,
                   .bg = MP_UI_C_SCRIM) {
           if (count) {
             char position[32];
             snprintf(position, sizeof position, "%u / %u", *index + 1, count);
             mp_ui_text(ui, "position", position, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
           }
-          mp_ui_legend_bar(ui, "legend", NULL);
+          mp_ui_spacer(ui, "between");
+          if (!*info_open) /* the drawer shows its own legends */
+            mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.size = sizeof(mp_ui_legend_props),
+                                                                  .layout = MP_UI_LEGEND_INLINE});
         }
       }
     }
   }
+  if (p.info) {
+    mp_ui_drawer_props drawer = {.size = sizeof drawer, .toggle = MP_UI_ACT_INFO};
+    if (mp_ui_drawer_begin(ui, "info", info_open, &drawer)) {
+      if (count)
+        p.info(ui, *index, p.info_user);
+      mp_ui_drawer_end(ui);
+    }
+  }
   mp_ui_close(ui); /* layer */
   return *index != before;
+}
+
+/* ---- Drawer (2.0.0-pre.8) ---- */
+
+typedef struct drawer_state {
+  uint64_t since; /* when it last started to open or close */
+  bool shown;     /* open, or sliding out */
+  bool opening;
+} drawer_state;
+
+/* Ease-out cubic of the slide, 0..1, over MP_UI_DUR_DRAWER (2.0.0-pre.9; it was MP_UI_DUR_BASE). */
+static int drawer_width(mp_ui *ui, drawer_state *st, int full) {
+  int64_t ms = mp_ui_theme_duration_ms(ui->theme, MP_UI_DUR_DRAWER);
+  int64_t t = (int64_t)(ui->now_us - st->since);
+  if (ui->reduced_motion || ms <= 0 || t >= ms * 1000)
+    return st->opening ? full : 0;
+  mp_ui__wake_at(ui, ui->now_us + 16000);
+  double f = (double)t / (double)(ms * 1000), e = 1.0 - (1.0 - f) * (1.0 - f) * (1.0 - f);
+  return (int)((st->opening ? e : 1.0 - e) * full + 0.5);
+}
+
+bool mp_ui_drawer_begin(mp_ui *ui, const char *key, bool *open, const mp_ui_drawer_props *props_in) {
+  if (!ui || !open)
+    return false;
+  mp_ui_drawer_props p;
+  COPY_PROPS(mp_ui_drawer_props, p, props_in);
+  mp_ui_id id = mp_ui_id_of(ui, key, 0);
+  drawer_state *st = mp_ui__state_get(ui, mp_ui__hash_bytes(id, "drawer", 6), sizeof(drawer_state), NULL);
+  if (!st)
+    return false;
+  if (*open != st->opening) {
+    st->opening = *open;
+    st->since = ui->now_us;
+    if (*open)
+      st->shown = true;
+  }
+  int full = mp_ui_theme_size(ui->theme, p.width ? p.width : MP_UI_SZ_DRAWER);
+  int width = drawer_width(ui, st, full);
+  if (!*open && !width) {
+    st->shown = false;
+    return false;
+  }
+  /* While it slides out it no longer holds focus (a toast layer), so focus is back with the opener at once. */
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_ROW, .layer = *open ? MP_UI_LAYER_MODAL : MP_UI_LAYER_TOAST, .w = MP_UI_GROW(1),
+                .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_END, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+  /* At least 1 px: a 0 px width is "fit the content", which showed the whole drawer on the first frame of the
+   * slide (2.0.0-pre.9 fix). */
+  mp_ui_open(ui, "room", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_PX(width > 0 ? width : 1), .h = MP_UI_GROW(1), .clip = 1));
+  mp_ui_open(ui, "panel", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_PX(full), .h = MP_UI_GROW(1)));
+  mp_ui_open(ui, "edge", 0, ST(.w = MP_UI_PX(2), .h = MP_UI_GROW(1), .bg = MP_UI_C_BORDER_STRONG));
+  mp_ui_close(ui);
+  mp_ui_open(ui, "body", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_GLASS));
+  /* The tray bar stays over the drawer's top. */
+  mp_ui_open(ui, "tray-room", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_TRAY)));
+  mp_ui_close(ui);
+  /* Vertical clip (2.0.0-pre.9): content taller than the room never pushes the legend off the bottom. */
+  mp_ui_open(ui, "content", 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_5, .gap = MP_UI_SP_2_5,
+                .focus = *open ? MP_UI_FOCUSABLE : 0, .scroll = MP_UI_SCROLL_Y));
+  if (*open) {
+    mp_ui_focus(ui, mp_ui_last_id(ui));
+    mp_ui_handles(ui, MP_UI_ACT_BACK, p.close ? p.close : "Close");
+    if (p.toggle && p.toggle < MP_UI_ACT_COUNT_ && p.toggle != MP_UI_ACT_BACK)
+      mp_ui_handles(ui, (mp_ui_action)p.toggle, NULL);
+    if (mp_ui_took(ui, MP_UI_ACT_BACK) ||
+        (p.toggle && p.toggle < MP_UI_ACT_COUNT_ && mp_ui_took(ui, (mp_ui_action)p.toggle)))
+      *open = false;
+  }
+  return true;
+}
+
+void mp_ui_drawer_end(mp_ui *ui) {
+  if (!ui)
+    return;
+  mp_ui_close(ui); /* content */
+  /* 2.0.0-pre.9: while it slides out the drawer no longer handles actions, so a legend bar would show the screen's
+   * own legends, whose width stretched the panel and rewrapped its text. It keeps the footer's height, empty. */
+  int32_t layer = ui->open_depth ? ui->open_stack[ui->open_depth - 1] : -1;
+  while (layer >= 0 && !ui->nodes[layer].style.layer)
+    layer = ui->nodes[layer].parent;
+  if (layer >= 0 && ui->nodes[layer].style.layer != MP_UI_LAYER_MODAL) {
+    mp_ui_rect last = {0};
+    int h = mp_ui_element_box(ui, mp_ui_id_of(ui, "footer", 0), &last) == 0 && ui->scale > 0 ? last.h / ui->scale : 0;
+    mp_ui_open(ui, "footer", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_PX(h > 0 ? h : 1)));
+    mp_ui_close(ui);
+  } else {
+    MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .py = MP_UI_SP_1, .align = MP_UI_ALIGN_CENTER)
+      mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.size = sizeof(mp_ui_legend_props),
+                                                            .layout = MP_UI_LEGEND_INLINE});
+  }
+  mp_ui_close(ui); /* body */
+  mp_ui_close(ui); /* panel */
+  mp_ui_close(ui); /* room */
+  mp_ui_close(ui); /* layer */
+}
+
+/* ---- InfoSection and InfoField (2.0.0-pre.8) ---- */
+
+void mp_ui_info_section(mp_ui *ui, const char *key, unsigned index, const char *title) {
+  if (!ui)
+    return;
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .pt = MP_UI_SP_2));
+  mp_ui_text(ui, "title", title ? title : "", ST(.type = MP_UI_T_XS, .fg = MP_UI_C_ACCENT, .lines = 1));
+  mp_ui_open(ui, "rule", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_PX(1), .bg = MP_UI_C_BORDER));
+  mp_ui_close(ui);
+  mp_ui_close(ui);
+}
+
+/* ---- InfoTitle and InfoFact (2.0.0-pre.9) ---- */
+
+void mp_ui_info_title(mp_ui *ui, const char *key, unsigned index, const char *title) {
+  if (!ui)
+    return;
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1)));
+  mp_ui_text(ui, "title", title ? title : "",
+             ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG, .w = MP_UI_GROW(1), .lines = 2,
+                .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  mp_ui_close(ui);
+}
+
+void mp_ui_info_fact(mp_ui *ui, const char *key, unsigned index, const char *label, const char *value) {
+  if (!ui)
+    return;
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .gap = MP_UI_SP_2));
+  mp_ui_text(ui, "label", label ? label : "", ST(.type = MP_UI_T_XS, .fg = MP_UI_C_FG_MUTED, .lines = 1));
+  mp_ui_text(ui, "value", value ? value : "",
+             ST(.type = MP_UI_T_XS, .fg = MP_UI_C_FG, .w = MP_UI_GROW(1), .lines = 1,
+                .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  mp_ui_close(ui);
+}
+
+void mp_ui_info_field(mp_ui *ui, const char *key, unsigned index, const char *label, const char *value) {
+  if (!ui)
+    return;
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1)));
+  mp_ui_text(ui, "label", label ? label : "", ST(.type = MP_UI_T_XS, .fg = MP_UI_C_FG_MUTED, .lines = 1));
+  mp_ui_text(ui, "value", value ? value : "", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG, .w = MP_UI_GROW(1)));
+  mp_ui_close(ui);
 }

@@ -160,3 +160,16 @@ New functions go in a new symbol-version node; existing structures keep their me
   icons, integer text scales, the UI 2 legend order and glyphs, a check for marked rows, menus without wraparound, and
   in Transfers a thinner full-width progress bar with the percentage at the row's end and clearer cancel legends
   ("Cancel copy", "Keep copying"). The actions menu gets its own redesign later.
+
+## Milestone 4 results (2026-12-07)
+
+- **Screenshots on UI 2** (device), redesigned with the owner over the milestone (round 3 mockups, then the compact
+  drawer of round 5): a 3-column flow grid of pictures without names (`MP_UI_GRID_FLOW`), a compact screen title in
+  the tray row, a viewer that opens with the UI hidden (A toggles it), and a right info drawer fed by the picture's
+  EXIF data (`mp_ui_info_title()`, `mp_ui_info_fact()`), sliding in over 500 ms. Play asks a Yes/No question.
+- On the OS side (not UI 2): in-process JPEG decode with the system's libjpeg-turbo (~15 ms instead of ~110 ms for a
+  960x720 picture), a 4-picture cache with read-ahead, the tray hidden over the picture alone, and the app as the
+  system's picture viewer for other apps (File Manager's A on a `.jpg`, B returns to the opener).
+- 2.0.0-pre.7 (Grid, GridTile, ImageViewer), pre.8 (flow grid, compact screen, Drawer) and pre.9 (compact info rows,
+  two-line ellipsis, drawer duration token and slide fixes). Speed test on the MP1 unchanged: Home 679.5 ms.
+- Left for the milestone 8 device run: the gallery's power A/B and the 1,000-screenshot scroll.

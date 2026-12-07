@@ -248,6 +248,8 @@ struct mp_ui {
   struct mp_ui__keyboard *keyboard; /* components/keyboard.c: the open keyboard and the clipboard */
   uint16_t *list_skip; /* components/collections.c: the focused row's title scroll while scroll_titles is set */
   int16_t grid_image_w, grid_image_h; /* components/collections.c: a grid tile's picture box, logical pixels */
+  uint8_t screen_compact; /* components/collections.c: the open Screen is compact (2.0.0-pre.8) */
+  uint8_t grid_flow;      /* components/collections.c: inside a flow grid's cell callback (2.0.0-pre.8) */
   uint8_t list_row; /* components/collections.c: inside a list row callback: 1 plain, 2 focused, 3 focused while the list is not */
 
   /* perf HUD */

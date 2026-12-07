@@ -1,6 +1,6 @@
 # Proposal 0006: phase 6, Home
 
-Status: **draft for owner review (2026-12-07)**. Nothing is built. Scope: roadmap phase 6 in `docs/DESIGN.md` §12
+Status: **approved 2026-12-07** (owner: "Approved proposal 0006"; answers below, as proposed). Nothing is built yet. Scope: roadmap phase 6 in `docs/DESIGN.md` §12
 ("Home screen in markup: shelves and carousel with layers and FLIP focus"), with the design in §7 (motion, FLIP), §8
 (markup) and §6 (layers). Like 0001-0005, the API shape and the order of work are reviewed before anything is built.
 
@@ -102,3 +102,16 @@ New functions go in a new symbol-version node; the `MPSCENE1` reader stays in th
    change with a converter and a new `runtime_minimums` entry?
 3. Order: Home first and the detail/Library pages after (as above), or the pages first as smaller steps?
 4. Differences from today's look: allow small token-driven ones listed for approval, as in phases 4 and 5?
+
+## Owner answers (2026-12-07)
+
+Approved as proposed:
+
+1. Draw path: decided by the milestone 1 measurement (UI 2 software rendering vs hybrid on the MP1); the owner then
+   picks.
+2. Themes: today's theme JSON keeps working through a compatible compiler (milestone 3); no format break.
+3. Order: Home first, the detail and Library pages after (milestone 6).
+4. Look: small token-driven differences are listed for approval, as in phases 4 and 5.
+
+Phase 6 starts after phase 5 is closed (its open items: File Manager per-tap CPU, the push of phase 5).
+

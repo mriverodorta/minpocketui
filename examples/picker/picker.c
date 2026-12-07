@@ -12,6 +12,7 @@
 #include <minpocket/ui/ui.h>
 
 #include <dirent.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ typedef struct entry {
 } entry;
 
 typedef struct model {
-  char root[1024], folder[4096], chosen[4096];
+  char root[PATH_MAX], folder[4096], chosen[4096]; /* realpath() writes up to PATH_MAX bytes */
   entry *entries;
   unsigned count, focused;
   bool open, done, folders;

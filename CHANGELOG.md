@@ -15,6 +15,8 @@ Phase 5 (apps): the cost of a D-pad step (owner decision on the File Manager per
   them all for every clip element, so layout slowed as a session browsed (about 4x after 4,000 list rows). The layout
   now drops the records of elements no longer declared after each pass.
 - Test `collections`: a step leaves nothing to animate; layout keeps its cost after a 4,000-row walk.
+- Fixed after the tag (examples only): `mp-ui-picker` passed a 1,024-byte buffer to `realpath()`, which needs
+  `PATH_MAX`; glibc builds with `_FORTIFY_SOURCE` aborted the `picker-headless` smoke test. The library is unchanged.
 
 ## 2.0.0-pre.13 (2026-12-07)
 

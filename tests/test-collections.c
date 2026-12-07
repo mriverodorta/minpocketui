@@ -20,9 +20,10 @@
 
 typedef struct model {
   unsigned count, focused, rows_declared, lowest, highest;
-  bool wrap, pages, opened, busy, spinner, renaming, renamed;
+  bool menu_open, wrap, opened, busy, spinner, renaming, renamed, long_title, scroll;
+  uint8_t pages;
   char name[64];
-  int refusals;
+  int refusals, menu_value, menu_picks;
   unsigned marked, marks;
   mp_ui_id list, button;
 } model;
@@ -34,8 +35,11 @@ static void row(mp_ui *ui, unsigned index, void *user) {
     m->lowest = index;
   if (index > m->highest)
     m->highest = index;
-  char title[32];
-  snprintf(title, sizeof(title), "Entry %u", index);
+  char title[128];
+  if (m->long_title && index == 0)
+    snprintf(title, sizeof(title), "A very long file name that cannot fit in one row of this list, ending here.txt");
+  else
+    snprintf(title, sizeof(title), "Entry %u", index);
   mp_ui_list_item(ui, &(mp_ui_list_item_props){.size = sizeof(mp_ui_list_item_props), .icon = MP_UI_ICON_FOLDER,
                                                 .title = title, .detail = "4 KiB", .selected = index == m->marked});
 }
@@ -68,7 +72,7 @@ static void declare(mp_ui *ui, void *user) {
     mp_ui_close(ui);
     m->list = mp_ui_id_of(ui, "list", 0);
     if (mp_ui_list(ui, "list", m->count, &m->focused, row, m,
-                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .wrap = m->wrap, .pages = m->pages,
+                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .wrap = m->wrap, .pages = m->pages, .scroll_titles = m->scroll,
                                        .accept = "Open", .actions = actions, .actions_user = m,
                                        .empty = &(mp_ui_empty_state_props){.title = "Empty folder"}}))
       m->opened = true;
@@ -77,6 +81,9 @@ static void declare(mp_ui *ui, void *user) {
                                                     .title = "Rename file", .confirm = "Save",
                                                     .validate = refuse_once, .user = m}))
       m->renamed = true;
+    static const mp_ui_choice commands[] = {{"View details", 0}, {"Rename", 1}, {"Refresh folder", 2}};
+    if (mp_ui_menu_dialog(ui, "menu", &m->menu_open, "Actions", &m->menu_value, commands, 3))
+      m->menu_picks++;
     if (m->busy)
       mp_ui_progress(ui, "busy", -1, NULL);
     if (m->spinner)
@@ -117,6 +124,19 @@ static mp_ui_id row_id(const model *m, unsigned index) {
 static bool declared(const mp_ui *ui, const model *m, unsigned index) {
   mp_ui_rect box;
   return mp_ui_element_box(ui, row_id(m, index), &box) == 0;
+}
+
+/* Renders the whole frame once things rest and returns a hash of it. */
+static uint64_t frame_hash(mp_ui *ui, model *m) {
+  static uint32_t px[640 * 600];
+  rest(ui, m);
+  mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = px, .width = 640, .height = 600, .age = 0};
+  mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+  uint64_t h = 1469598103934665603ull;
+  for (size_t i = 0; i < sizeof(px) / sizeof(px[0]); ++i)
+    h = (h ^ px[i]) * 1099511628211ull;
+  return h;
 }
 
 static double step_us(mp_ui *ui, model *m, int presses) {
@@ -208,7 +228,41 @@ int main(void) {
   CHECK(m.focused == 2 * fit);
   press(ui, &m, MP_UI_ACT_PAGE_PREV);
   CHECK(m.focused == fit);
-  m.pages = false;
+  /* With MP_UI_LIST_PAGES_TRIGGERS, L2/R2 page instead (a two-pane screen keeps L1/R1 for its panes). */
+  m.pages = MP_UI_LIST_PAGES_TRIGGERS;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_PAGE_NEXT);
+  CHECK(m.focused == fit);
+  press(ui, &m, MP_UI_ACT_R2);
+  CHECK(m.focused == 2 * fit);
+  press(ui, &m, MP_UI_ACT_L2);
+  CHECK(m.focused == fit);
+  m.pages = MP_UI_LIST_PAGES_NONE;
+
+  /* scroll_titles: Right scrolls the focused long title, stops at its end, Left comes back at once, and moving to
+   * another row starts over. Focus stays on the list. */
+  m.focused = 0;
+  m.long_title = m.scroll = true;
+  mp_ui_invalidate(ui);
+  uint64_t plain = frame_hash(ui, &m);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  uint64_t scrolled = frame_hash(ui, &m);
+  CHECK(scrolled != plain && m.focused == 0 && mp_ui_has_focus(ui, m.list, false));
+  for (int i = 0; i < 60; ++i)
+    press(ui, &m, MP_UI_ACT_RIGHT);
+  uint64_t end = frame_hash(ui, &m);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  CHECK(frame_hash(ui, &m) == end && end != scrolled);
+  press(ui, &m, MP_UI_ACT_LEFT);
+  CHECK(frame_hash(ui, &m) != end);
+  press(ui, &m, MP_UI_ACT_DOWN);
+  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(m.focused == 0 && frame_hash(ui, &m) == plain);
+  press(ui, &m, MP_UI_ACT_LEFT); /* at the start: taken, nothing moves */
+  CHECK(frame_hash(ui, &m) == plain && mp_ui_has_focus(ui, m.list, false));
+  m.long_title = m.scroll = false;
+  m.focused = fit;
 
   /* A shorter collection keeps *focused in range; an empty one shows the empty state and no rows. */
   m.count = 3;
@@ -242,6 +296,25 @@ int main(void) {
   press(ui, &m, MP_UI_ACT_MENU);
   CHECK(!m.renaming && m.renamed && !strcmp(m.name, "notes.txt") && mp_ui_has_focus(ui, m.list, false));
   CHECK(mp_ui_last_error(ui) == 0);
+
+  /* The menu dialog reports every pick, also of the choice it opened on (the choice dialog only reports changes). */
+  m.menu_value = 1;
+  m.menu_open = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_ACCEPT);
+  CHECK(!m.menu_open && m.menu_picks == 1 && m.menu_value == 1 && mp_ui_has_focus(ui, m.list, false));
+  m.menu_open = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_DOWN);
+  press(ui, &m, MP_UI_ACT_ACCEPT);
+  CHECK(m.menu_picks == 2 && m.menu_value == 2);
+  m.menu_open = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_BACK);
+  CHECK(!m.menu_open && m.menu_picks == 2 && m.menu_value == 2);
 
   /* Idle lists need no wakeups; a busy bar asks for about 30 frames a second, a spinner for ten steps. */
   m.count = 50;
@@ -278,6 +351,6 @@ int main(void) {
   }
   printf("list step: %.1f us with 50 entries, %.1f us with 5000 (rows declared: %u)\n", cost[0], cost[1], fit);
   CHECK(cost[1] < cost[0] * 3 + 50); /* virtualised: no cost per entry */
-  puts("collections: virtualised list, focus, repeat, pages, wrap, actions, empty state and timers passed.");
+  puts("collections: virtualised list, focus, repeat, pages, wrap, actions, empty state and timers passed (with trigger pages and title scrolling).");
   return 0;
 }

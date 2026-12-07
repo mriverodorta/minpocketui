@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 Maikel Dorta */
 /* Collections: List (virtualised), ListItem, EmptyState, Progress, Spinner, Pane and Screen. */
 #include "components-internal.h"
+#include "../core/canvas.h"
 
 #include <string.h>
 
@@ -37,6 +38,8 @@ void mp_ui_empty_state(mp_ui *ui, const char *key, const mp_ui_empty_state_props
 
 typedef struct list_state {
   unsigned first; /* index of the first declared row */
+  unsigned skipped_row; /* the row the title scroll belongs to */
+  uint16_t skip;  /* characters the focused row's title is scrolled by (scroll_titles) */
 } list_state;
 
 static unsigned rows_that_fit(const mp_ui *ui, mp_ui_id rows_id, int row_px, int gap_px) {
@@ -90,9 +93,19 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
       mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
     if (p.wrap || *focused + 1 < count)
       mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+    mp_ui_action page_prev = p.pages == MP_UI_LIST_PAGES_TRIGGERS ? MP_UI_ACT_L2 : MP_UI_ACT_PAGE_PREV;
+    mp_ui_action page_next = p.pages == MP_UI_LIST_PAGES_TRIGGERS ? MP_UI_ACT_R2 : MP_UI_ACT_PAGE_NEXT;
     if (p.pages) {
-      mp_ui_handles(ui, MP_UI_ACT_PAGE_PREV, NULL);
-      mp_ui_handles(ui, MP_UI_ACT_PAGE_NEXT, NULL);
+      mp_ui_handles(ui, page_prev, NULL);
+      mp_ui_handles(ui, page_next, NULL);
+    }
+    if (p.scroll_titles) {
+      mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
+      mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
+      if (mp_ui_took(ui, MP_UI_ACT_LEFT))
+        st->skip = st->skip > 2 ? st->skip - 2 : 0;
+      if (mp_ui_took(ui, MP_UI_ACT_RIGHT))
+        st->skip += 2; /* the ListItem stops it at the end of the title */
     }
     if (p.accept)
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
@@ -100,9 +113,9 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
       *focused = *focused > 0 ? *focused - 1 : count - 1;
     if (mp_ui_took(ui, MP_UI_ACT_DOWN))
       *focused = *focused + 1 < count ? *focused + 1 : 0;
-    if (p.pages && mp_ui_took(ui, MP_UI_ACT_PAGE_PREV))
+    if (p.pages && mp_ui_took(ui, page_prev))
       *focused = *focused > fit ? *focused - fit : 0;
-    if (p.pages && mp_ui_took(ui, MP_UI_ACT_PAGE_NEXT))
+    if (p.pages && mp_ui_took(ui, page_next))
       *focused = *focused + fit < count ? *focused + fit : count - 1;
     if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
       accepted = true;
@@ -111,6 +124,9 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   }
   if (*focused != before)
     lit = mp_ui_has_focus(ui, id, true);
+  if (!p.scroll_titles || !lit || st->skipped_row != *focused)
+    st->skip = 0;
+  st->skipped_row = *focused;
 
   /* The window: whole rows, the focused one inside, no empty rows at the end while there are more above. */
   unsigned first = st->first;
@@ -146,9 +162,12 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
         mp_ui_close(ui);
       }
       uint8_t saved = ui->list_row;
+      uint16_t *saved_skip = ui->list_skip;
       ui->list_row = here ? (lit ? 2 : 3) : 1;
+      ui->list_skip = here && lit && p.scroll_titles ? &st->skip : NULL;
       row(ui, i, user);
       ui->list_row = saved;
+      ui->list_skip = saved_skip;
       mp_ui_close(ui);
     }
   }
@@ -191,7 +210,25 @@ void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props_in) {
   else if (p.icon)
     mp_ui_icon(ui, "icon", p.icon, ST(.fg = icon_ink));
   const char *title = p.title ? p.title : "";
-  for (unsigned skip = p.title_skip; skip && *title; --skip) /* whole UTF-8 characters */
+  unsigned title_skip = p.title_skip;
+  if (ui->list_skip) {
+    /* The list's title scroll: stop once the rest of the title fits the room the title and the spacer had in the last
+     * layout (Monogram is monospaced), and keep the stopped value so Left starts back at once. */
+    mp_ui_rect name, room;
+    unsigned chars = 0;
+    for (const char *c = title; *c; ++c)
+      chars += ((unsigned char)*c & 0xc0) != 0x80;
+    int advance = MP_UI__GLYPH_ADVANCE * mp_ui__type_scale(ui, MP_UI_T_SM);
+    unsigned fits = chars;
+    if (mp_ui_element_box(ui, mp_ui_id_of(ui, "title", 0), &name) == 0 &&
+        mp_ui_element_box(ui, mp_ui_id_of(ui, "space", 0), &room) == 0 && advance > 0)
+      fits = (unsigned)((name.w + room.w) / advance);
+    unsigned most = chars > fits ? chars - fits : 0;
+    if (*ui->list_skip > most)
+      *ui->list_skip = (uint16_t)most;
+    title_skip = *ui->list_skip;
+  }
+  for (unsigned skip = title_skip; skip && *title; --skip) /* whole UTF-8 characters */
     for (++title; ((unsigned char)*title & 0xc0) == 0x80; ++title) {
     }
   mp_ui_text(ui, "title", title, ST(.type = MP_UI_T_SM, .fg = ink, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));

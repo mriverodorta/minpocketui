@@ -84,9 +84,15 @@ MP_UI_API void mp_ui_info_dialog(mp_ui *ui, const char *key, bool *open, const c
  * accept button was chosen. */
 MP_UI_API bool mp_ui_confirm_dialog(mp_ui *ui, const char *key, bool *open, const char *title, const char *text,
                                     const char *accept);
-/* A list of choices; Accept picks the focused one into *value and returns true. */
+/* A list of choices for a setting; it opens on the choice whose value is *value. Accept picks the focused one into
+ * *value and closes; returns true when that changed *value. */
 MP_UI_API bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
                                    const mp_ui_choice *choices, unsigned count);
+/* Menu dialog (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): the same list for commands (Places, Actions): it opens on the
+ * choice whose value is *value (the first one when none matches), and Accept returns true for every pick, also of
+ * the choice it opened on, with the picked value in *value. */
+MP_UI_API bool mp_ui_menu_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                                 const mp_ui_choice *choices, unsigned count);
 
 /* ---- Legend bar: the actions the focused element and its ancestors handle,
  * with their button glyphs, right-aligned. The legends themselves come from
@@ -291,17 +297,27 @@ typedef void (*mp_ui_list_row_fn)(mp_ui *ui, unsigned index, void *user);
  * the one open (X to mark, Y for actions...). */
 typedef void (*mp_ui_list_actions_fn)(mp_ui *ui, unsigned focused, void *user);
 
+/* Which buttons move a list by a page (the rows that fit). */
+typedef enum mp_ui_list_pages {
+  MP_UI_LIST_PAGES_NONE = 0,
+  MP_UI_LIST_PAGES_SHOULDERS = 1, /* L1/R1 */
+  MP_UI_LIST_PAGES_TRIGGERS = 2,  /* L2/R2, for screens whose shoulders switch panes */
+} mp_ui_list_pages;
+
 typedef struct mp_ui_list_props {
   uint32_t size;                        /* sizeof(mp_ui_list_props); 0 is accepted for literals */
   uint8_t row_height;                   /* mp_ui_size; 0 = MP_UI_SZ_ROW_LIST */
   uint8_t gap;                          /* mp_ui_space between rows; 0 = none */
   bool wrap;                            /* Up on the first row goes to the last one and Down on the last to the first */
-  bool pages;                           /* L1/R1 move a page up or down */
+  uint8_t pages;                        /* mp_ui_list_pages; true = MP_UI_LIST_PAGES_SHOULDERS */
   const char *accept;                   /* Accept's legend on a row; NULL: the list leaves Accept to the screen */
   mp_ui_list_actions_fn actions;        /* may be NULL */
   void *actions_user;
   const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
   bool stripes;                         /* alternate row backgrounds */
+  bool scroll_titles;                   /* Left/Right scroll the focused row's ListItem title two characters at a
+                                         * time, as far as its end, in place of moving focus; it starts over when
+                                         * focus moves to another row or leaves the list */
 } mp_ui_list_props;
 
 /* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the row
@@ -321,7 +337,8 @@ typedef struct mp_ui_list_item_props {
   bool selected;
   bool disabled;            /* dimmed */
   uint16_t detail_width;    /* logical pixels kept for the detail, right-aligned, so titles line up; 0 = its own width */
-  uint16_t title_skip;      /* characters left out at the start of the title, to scroll a long name into view */
+  uint16_t title_skip;      /* characters left out at the start of the title, to scroll a long name into view (the
+                             * list's scroll_titles does this for the focused row and wins over it there) */
 } mp_ui_list_item_props;
 
 MP_UI_API void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props);

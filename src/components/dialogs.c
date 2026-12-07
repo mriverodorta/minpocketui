@@ -52,8 +52,9 @@ void mp_ui_info_dialog(mp_ui *ui, const char *key, bool *open, const char *title
   mp_ui_close(ui);
 }
 
-bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
-                         const mp_ui_choice *choices, unsigned count) {
+/* menu: every pick counts (a command); otherwise only a pick that changes *value (a setting). */
+static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                           const mp_ui_choice *choices, unsigned count, bool menu) {
   if (!ui || !open || !*open || !value || !choices || !count)
     return false;
   bool chosen = false;
@@ -79,7 +80,7 @@ bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *tit
                     .transition = MP_UI__FOCUS_SPRING));
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, NULL);
       if (mp_ui_took(ui, MP_UI_ACT_ACCEPT)) {
-        chosen = *value != choices[i].value;
+        chosen = menu || *value != choices[i].value;
         *value = choices[i].value;
         *open = false;
       }
@@ -91,6 +92,16 @@ bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *tit
   }
   mp_ui_close(ui);
   return chosen;
+}
+
+bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                         const mp_ui_choice *choices, unsigned count) {
+  return choices_dialog(ui, key, open, title, value, choices, count, false);
+}
+
+bool mp_ui_menu_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                       const mp_ui_choice *choices, unsigned count) {
+  return choices_dialog(ui, key, open, title, value, choices, count, true);
 }
 
 static void toggle_focus(mp_ui *ui, mp_ui_id a, mp_ui_id b) { mp_ui_focus(ui, mp_ui_has_focus(ui, a, false) ? b : a); }

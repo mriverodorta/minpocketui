@@ -246,6 +246,7 @@ struct mp_ui {
   /* backdrop copies (components/backdrop.c), allocated when a backdrop is first declared */
   struct mp_ui__backdrops *backdrops;
   struct mp_ui__keyboard *keyboard; /* components/keyboard.c: the open keyboard and the clipboard */
+  uint16_t *list_skip; /* components/collections.c: the focused row's title scroll while scroll_titles is set */
   uint8_t list_row; /* components/collections.c: inside a list row callback: 1 plain, 2 focused, 3 focused while the list is not */
 
   /* perf HUD */

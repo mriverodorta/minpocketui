@@ -38,6 +38,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_list;
     mp_ui_list_item;
     mp_ui_legend_bar;
+    mp_ui_menu_dialog;
     mp_ui_nav_row;
     mp_ui_open;
     mp_ui_open_stack;

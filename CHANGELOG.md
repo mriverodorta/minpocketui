@@ -16,7 +16,12 @@ Phase 5 (apps), as approved in [proposal 0005](docs/proposals/0005-phase5-apps.m
   `mp_ui_pane_begin()`/`_end()` (one side of a two-pane screen), `mp_ui_text_dialog()` (the keyboard without a row),
   `MP_UI_ICON_FILE` (MinPocket's own icon), and list `stripes`, `detail_width` and `title_skip`. The list's focused
   row now has the v1 file manager's look: a raised background with an accent mark, muted icons, marked rows in the
-  success colour with a check in place of the icon.
+  success colour with a check in place of the icon. List `pages` takes `MP_UI_LIST_PAGES_TRIGGERS` (L2/R2; `true`
+  stays L1/R1) and `scroll_titles` scrolls the focused row's long title with Left/Right as far as its end.
+  `mp_ui_menu_dialog()`: the choice dialog for commands, which reports every pick (the choice dialog reports only a
+  changed value).
+- The legend bar shows Select, L2 and R2 legends too (they were declared but never drawn): Select first, L2/R2 after
+  the shoulders.
 
 ## 2.0.0-pre.5 (2026-12-06)
 

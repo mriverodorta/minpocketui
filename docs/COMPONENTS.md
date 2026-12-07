@@ -236,7 +236,11 @@ same as 50 (the test measures a step with both). The list scrolls by whole rows 
 draws a 2-pixel scrollbar when not every row fits.
 
 - Up and Down move, repeating while held. On the first and last row they are left to the screen, so focus can move
-  to whatever is above or below; `wrap` makes them go round instead. `pages` makes L1/R1 move by the rows that fit.
+  to whatever is above or below; `wrap` makes them go round instead. `pages` makes L1/R1 (`MP_UI_LIST_PAGES_SHOULDERS`, or `true`) or L2/R2
+  (`MP_UI_LIST_PAGES_TRIGGERS`, for a two-pane screen whose shoulders pick the pane) move by the rows that fit.
+- `scroll_titles` makes Left/Right scroll the focused row's ListItem title two characters at a time, stopping once
+  its end is in view (Left then comes back at once); the scroll starts over on another row or when focus leaves the
+  list. Left/Right then stay with the list instead of moving focus to a neighbour.
 - `accept` sets Accept's legend and makes `mp_ui_list()` return `true` when it is pressed on a row. Other actions on
   the focused row (mark, an actions menu) are declared by `actions`, which runs while the list element is open.
 - Rows are `row_height` tall (`MP_UI_SZ_ROW_LIST`, 39 pixels, the v1 file manager's rows) with `gap` between them.
@@ -245,6 +249,11 @@ draws a 2-pixel scrollbar when not every row fits.
 - The list lays itself out once before it declares rows: on its very first frame it is empty for one step and asks
   to be declared again at once.
 - With `count` 0 the list shows `empty`, an EmptyState, in its place.
+
+`mp_ui_menu_dialog()` shows a list of commands (Places, Actions) in the choice dialog's look. It opens on the choice
+whose value is `*value` (the first one when none matches) and returns `true` for every pick, also of the choice it
+opened on, with the picked value in `*value`; B closes it without a pick. `mp_ui_choice_dialog()` is the same list
+for a setting and returns `true` only when the pick changed `*value`.
 
 `mp_ui_list_item()` is the usual row content: an icon (or a small image fitted into the icon cell), the title on one
 line with an ellipsis, and a detail on the right. `selected` marks the row for multi-select (a check and the accent

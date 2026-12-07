@@ -5,8 +5,10 @@
 
 #include <string.h>
 
-static const uint8_t order[] = {MP_UI_ACT_INFO,      MP_UI_ACT_SECONDARY, MP_UI_ACT_MENU,     MP_UI_ACT_ACCEPT,
-                                MP_UI_ACT_BACK,      MP_UI_ACT_PAGE_PREV, MP_UI_ACT_PAGE_NEXT};
+/* Left to right. Select (2.0.0-pre.6) leads, as the v1 file manager's Places; L2/R2 follow the shoulders. */
+static const uint8_t order[] = {MP_UI_ACT_SELECT,    MP_UI_ACT_INFO,      MP_UI_ACT_SECONDARY, MP_UI_ACT_MENU,
+                                MP_UI_ACT_ACCEPT,    MP_UI_ACT_BACK,      MP_UI_ACT_PAGE_PREV, MP_UI_ACT_PAGE_NEXT,
+                                MP_UI_ACT_L2,        MP_UI_ACT_R2};
 
 /* Nearest legend for each action from node up to its modal layer. */
 static void collect(const mp_ui *ui, mp_ui_id focus, const char *legend[MP_UI_ACT_COUNT_]) {

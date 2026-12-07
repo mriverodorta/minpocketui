@@ -137,6 +137,7 @@ endif
 if get_option('examples')
   subdir('examples/hello')
   subdir('examples/bench')
+  subdir('examples/home-proto')
   subdir('examples/settings')
   subdir('examples/picker')
 endif

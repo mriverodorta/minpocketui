@@ -155,6 +155,7 @@ themes/default/         default design tokens
 examples/hello/         desktop / headless example
 examples/settings/      settings screen built from the components
 examples/bench/         timing of the engine
+examples/home-proto/    default Home on UI 2, timed while scrolling (phase 6 draw paths)
 tests/                  unit, golden, audit tests
 tools/                  token and icon generators, ABI check, audit and git hooks
 cross/                  Meson cross files

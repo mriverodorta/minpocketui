@@ -3,6 +3,11 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## Unreleased
+
+- `examples/home-proto` (`mp-ui-home-proto`): the MinPocket default Home declared with the public API and timed while
+  a direction is held, for the phase 6 draw-path decision (proposal 0006, milestone 1). Smoke tests for paths 1 and 3.
+
 ## 2.0.0-pre.14 (2026-12-07)
 
 Phase 5 (apps): the cost of a D-pad step (owner decision on the File Manager per-tap CPU).

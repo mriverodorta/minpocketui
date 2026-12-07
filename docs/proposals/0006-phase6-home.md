@@ -115,3 +115,35 @@ Approved as proposed:
 
 Phase 6 starts after phase 5 is closed (its open items: File Manager per-tap CPU, the push of phase 5).
 
+
+## Milestone 1 results (2026-12-07)
+
+Reference captures of v1 Home for all eight themes on the device (Home, menu/drawer, list and preview states) are
+kept with the private workspace; the empty library was not captured (no way to empty it without touching the owner's
+catalog), and the preview video sits on a plane the capture does not read.
+
+Prototype: `examples/home-proto` (`mp-ui-home-proto`) declares the default Home with the public API — background art,
+rail, details, the games shelf (focus on the third card, 248 px steps with a 220 ms ease-out, 108 % focus growth with
+a 3 px border, fading captions), "Recently added", consoles and the R2 legend — with synthetic pictures of the real
+sizes, and holds Right at a real 30 fps (`--paced`) into two flipped 720x960 buffers at 270 degrees. On the MP1 it ran
+against the installed 2.0.0-pre.14 library; v1 was measured on the live launcher with the same kind of hold.
+CPU as a share of one Cortex-A55 core, schedutil, three rounds:
+
+| | CPU while scrolling | GPU | Frame (median / p95) |
+|---|---|---|---|
+| v1 (GPU compositor): launcher + GPU worker + driver | 35 % (12.8 s window; at most ~46 % per held second) | 600-800 MHz | — |
+| Path 1: UI 2 draws everything but the video | 53 % | idle | 19.6 / 22.0 ms (1 frame of 1,080 over 33 ms) |
+| Path 1, background changed only once the shelf rests | 46 % | idle | 15.7 / 20.7 ms |
+| Path 1 into an upright buffer (no rotation) | 47 % | idle | 15.8 / 22.8 ms |
+| Path 3: UI 2 layer only (text, rail, captions, borders, legend) | 21 % + the GPU compositing (~10-20 % in v1) + layer upload | as v1 | 7.0 / 11.5 ms |
+
+Findings:
+- Both paths keep 30 fps. Path 1 uses more CPU than v1 and leaves the GPU idle; power was not measured.
+- Path 1's cost follows the picture pixels drawn more than the damaged area (art on rest cuts the damage by 73 % but
+  the CPU by 13 %); the rotated target adds 10-30 %. A cheaper path 1 needs faster rotated and scaled image drawing.
+- Path 3's UI 2 part is small; its total is today's GPU compositor plus a per-frame texture upload of the layer's
+  damage (about 0.7 MB), which was not measured.
+- Milestone 2 inputs: a horizontal scroll container for the Shelf (the prototype crops the card leaving on the left
+  itself), and caption fades that move with their card (a `presence` fade-out stays where the element was).
+
+The owner picks the draw path from these figures.

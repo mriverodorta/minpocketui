@@ -144,3 +144,19 @@ New functions go in a new symbol-version node; existing structures keep their me
   milestone 3).
 - One limit: the layout engine fits rows to the width only when they are not clipped, so a list lays itself out once
   before it declares rows: its very first frame is empty for one step.
+
+## Milestone 3 results (2026-12-06)
+
+- **File manager 1.8.0 on UI 2** (device): the v1 folder logic with the screen declared from Screen, Pane, List,
+  ListItem, EmptyState and the menu, action, info and text dialogs; folders come from the OS SDK's directory model
+  (MinPocket SDK 1.15.0), so the app no longer loads the v1 UI library. Multi-select, Places, Actions, Rename, copy and
+  Exit behave as before. Headless check: first frame 1.5-2.0 ms, 31-39 us per Down step. On the MP1 the Home speed
+  test is unchanged (674.5 ms).
+- **Transfers 1.7.0 on UI 2** (device), checked in a real copy: progress, the cancel question, the name-conflict menu
+  and the result line.
+- Added for them: list `pages` on L2/R2 (`MP_UI_LIST_PAGES_TRIGGERS`) and `scroll_titles`, `mp_ui_menu_dialog()`
+  (every pick reported), legends for Select, L2 and R2, Screen, Pane, `mp_ui_text_dialog()` and `MP_UI_ICON_FILE`.
+- Look differences approved by the owner for both apps: a taller title row (11 list rows instead of 12), 16 px row
+  icons, integer text scales, the UI 2 legend order and glyphs, a check for marked rows, menus without wraparound, and
+  in Transfers a thinner full-width progress bar with the percentage at the row's end and clearer cancel legends
+  ("Cancel copy", "Keep copying"). The actions menu gets its own redesign later.

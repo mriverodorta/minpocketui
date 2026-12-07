@@ -274,7 +274,7 @@ MP_UI_API bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, c
 typedef struct mp_ui_empty_state_props {
   uint32_t size;     /* sizeof(mp_ui_empty_state_props); 0 is accepted for literals */
   uint16_t icon;     /* mp_ui_icon_id; 0 = none */
-  const char *title; /* one line */
+  const char *title; /* wraps, centred */
   const char *hint;  /* wraps; NULL = none */
 } mp_ui_empty_state_props;
 
@@ -301,6 +301,7 @@ typedef struct mp_ui_list_props {
   mp_ui_list_actions_fn actions;        /* may be NULL */
   void *actions_user;
   const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
+  bool stripes;                         /* alternate row backgrounds */
 } mp_ui_list_props;
 
 /* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the row
@@ -309,8 +310,8 @@ MP_UI_API bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *
                           void *user, const mp_ui_list_props *props);
 
 /* ListItem: the usual content of a list row: an icon or a small image, the title (one line, ellipsis) and a detail
- * on the right (a size, a date). selected marks the row for multi-select: a check before the title, both in the
- * accent colour. Call it only inside a row callback of mp_ui_list(); it takes the row's focus look. */
+ * on the right (a size, a date). selected marks the row for multi-select: a check in place of the icon and the title
+ * in the success colour. Call it only inside a row callback of mp_ui_list(); it takes the row's focus look. */
 typedef struct mp_ui_list_item_props {
   uint32_t size;            /* sizeof(mp_ui_list_item_props); 0 is accepted for literals */
   uint16_t icon;            /* mp_ui_icon_id; 0 = none */
@@ -319,6 +320,8 @@ typedef struct mp_ui_list_item_props {
   const char *detail;       /* NULL = none */
   bool selected;
   bool disabled;            /* dimmed */
+  uint16_t detail_width;    /* logical pixels kept for the detail, right-aligned, so titles line up; 0 = its own width */
+  uint16_t title_skip;      /* characters left out at the start of the title, to scroll a long name into view */
 } mp_ui_list_item_props;
 
 MP_UI_API void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props);
@@ -331,6 +334,39 @@ MP_UI_API void mp_ui_progress(mp_ui *ui, const char *key, int percent, const mp_
 /* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
  * lit cell's colour). */
 MP_UI_API void mp_ui_spinner(mp_ui *ui, const char *key, const mp_ui_style *style);
+
+/* Text dialog (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): the TextField's keyboard on its own, for an action that edits
+ * text without a row (Rename in a file list). While *open it shows the keyboard as a modal layer with label over the
+ * text; Start commits (after props->validate) and returns true once, B cancels; both clear *open and give focus back.
+ * text is read when it opens and written only when committed. props may be NULL; the row fields (placeholder, info,
+ * disabled) are ignored. */
+MP_UI_API bool mp_ui_text_dialog(mp_ui *ui, const char *key, bool *open, const char *label, char *text,
+                                 size_t capacity, const mp_ui_text_field_props *props);
+
+/* Pane (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): one side of a two-pane screen: a header with a glyph (the shoulder
+ * button that selects the pane) and a title, a body the caller fills (usually a List), and a summary line under it.
+ * The active pane's header uses the focus colours. */
+typedef struct mp_ui_pane_props {
+  uint32_t size;     /* sizeof(mp_ui_pane_props); 0 is accepted for literals */
+  const char *title; /* one line, ellipsis */
+  uint16_t glyph;    /* mp_ui_icon_id, for example MP_UI_GLYPH_L; 0 = none */
+  bool active;
+} mp_ui_pane_props;
+
+MP_UI_API void mp_ui_pane_begin(mp_ui *ui, const char *key, const mp_ui_pane_props *props);
+/* Closes the body and adds the summary line (NULL = none). */
+MP_UI_API void mp_ui_pane_end(mp_ui *ui, const char *summary);
+
+/* Screen (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): an app screen: its title at the top left (the system status bar
+ * stays on the right), a content area the caller fills, a status line (a path, a notice) and the legend bar. */
+typedef struct mp_ui_screen_props {
+  uint32_t size;     /* sizeof(mp_ui_screen_props); 0 is accepted for literals */
+  const char *title;
+} mp_ui_screen_props;
+
+MP_UI_API void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *props);
+/* Closes the content area, then the status line (NULL = empty) and the legend bar. */
+MP_UI_API void mp_ui_screen_end(mp_ui *ui, const char *status);
 
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \

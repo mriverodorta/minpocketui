@@ -20,7 +20,9 @@
 
 typedef struct model {
   unsigned count, focused, rows_declared, lowest, highest;
-  bool wrap, pages, opened, busy, spinner;
+  bool wrap, pages, opened, busy, spinner, renaming, renamed;
+  char name[64];
+  int refusals;
   unsigned marked, marks;
   mp_ui_id list, button;
 } model;
@@ -47,6 +49,12 @@ static void actions(mp_ui *ui, unsigned focused, void *user) {
   }
 }
 
+static const char *refuse_once(void *user, const char *text) {
+  model *m = user;
+  (void)text;
+  return m->refusals++ ? NULL : "That name already exists.";
+}
+
 static void declare(mp_ui *ui, void *user) {
   model *m = user;
   m->rows_declared = 0;
@@ -64,6 +72,11 @@ static void declare(mp_ui *ui, void *user) {
                                        .accept = "Open", .actions = actions, .actions_user = m,
                                        .empty = &(mp_ui_empty_state_props){.title = "Empty folder"}}))
       m->opened = true;
+    if (mp_ui_text_dialog(ui, "rename", &m->renaming, "Current name", m->name, sizeof(m->name),
+                          &(mp_ui_text_field_props){.size = sizeof(mp_ui_text_field_props), .select_all = true,
+                                                    .title = "Rename file", .confirm = "Save",
+                                                    .validate = refuse_once, .user = m}))
+      m->renamed = true;
     if (m->busy)
       mp_ui_progress(ui, "busy", -1, NULL);
     if (m->spinner)
@@ -208,6 +221,26 @@ int main(void) {
   CHECK(m.focused == 0 && m.rows_declared == 0);
   mp_ui_rect box;
   CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_child(m.list, "rows", 0), "empty", 0), &box) == 0);
+  CHECK(mp_ui_last_error(ui) == 0);
+
+  /* The text dialog: the keyboard over the list; B cancels and gives focus back, Start commits after validate. */
+  m.count = 50;
+  snprintf(m.name, sizeof(m.name), "notes.txt");
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  m.renaming = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(!mp_ui_has_focus(ui, m.list, true));
+  press(ui, &m, MP_UI_ACT_BACK);
+  CHECK(!m.renaming && !m.renamed && mp_ui_has_focus(ui, m.list, false));
+  m.renaming = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_MENU); /* refused once: stays open */
+  CHECK(m.renaming && !m.renamed);
+  press(ui, &m, MP_UI_ACT_MENU);
+  CHECK(!m.renaming && m.renamed && !strcmp(m.name, "notes.txt") && mp_ui_has_focus(ui, m.list, false));
   CHECK(mp_ui_last_error(ui) == 0);
 
   /* Idle lists need no wakeups; a busy bar asks for about 30 frames a second, a spinner for ten steps. */

@@ -310,6 +310,51 @@ static void scene_collections(mp_ui *ui, void *user) {
   }
 }
 
+/* A two-pane browser as the MinPocket file manager lays it out: Screen, two Panes with striped Lists (sizes in a
+ * fixed column, a marked row), the status line and the legends. */
+static const char *const folders[] = {".ssh", "Apps", "Bios", "Palettes", "Roms", "Saves", "Screenshots", "States"};
+
+static void pane_row(mp_ui *ui, unsigned index, void *user) {
+  (void)user;
+  bool folder = index < 8;
+  char name[48], size[16];
+  snprintf(name, sizeof(name), "%s", folder ? folders[index] : "save-file-with-a-long-name.srm");
+  snprintf(size, sizeof(size), "%u KiB", index * 13 + 32);
+  mp_ui_list_item(ui, &(mp_ui_list_item_props){.size = sizeof(mp_ui_list_item_props),
+                                                .icon = folder ? MP_UI_ICON_FOLDER : MP_UI_ICON_FILE, .title = name,
+                                                .detail = folder ? NULL : size, .detail_width = 126,
+                                                .selected = index == 3});
+}
+
+static void browser_actions(mp_ui *ui, unsigned focused, void *user) {
+  (void)focused;
+  (void)user;
+  mp_ui_handles(ui, MP_UI_ACT_SECONDARY, "Mark");
+  mp_ui_handles(ui, MP_UI_ACT_INFO, "Actions");
+}
+
+static void scene_two_pane(mp_ui *ui, void *user) {
+  (void)user;
+  static unsigned left = 1, right = 0;
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "File Manager"});
+  mp_ui_handles(ui, MP_UI_ACT_MENU, "Exit");
+  mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+  mp_ui_pane_begin(ui, "left", &(mp_ui_pane_props){.size = sizeof(mp_ui_pane_props), .title = "Primary storage",
+                                                  .glyph = MP_UI_GLYPH_L, .active = true});
+  mp_ui_list(ui, "list", 30, &left, pane_row, NULL,
+             &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Open", .stripes = true,
+                                 .actions = browser_actions});
+  mp_ui_pane_end(ui, "30 items   2 GiB free");
+  mp_ui_pane_begin(ui, "right", &(mp_ui_pane_props){.size = sizeof(mp_ui_pane_props), .title = "Second SD card",
+                                                   .glyph = MP_UI_GLYPH_R});
+  mp_ui_list(ui, "list", 0, &right, pane_row, NULL,
+             &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .stripes = true,
+                                 .empty = &(mp_ui_empty_state_props){.size = sizeof(mp_ui_empty_state_props),
+                                                                     .title = "This folder is empty."}});
+  mp_ui_pane_end(ui, "0 items");
+  mp_ui_screen_end(ui, "Primary storage / Saves");
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -320,7 +365,7 @@ static const struct {
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
-              {"collections", scene_collections, 720, 448}};
+              {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

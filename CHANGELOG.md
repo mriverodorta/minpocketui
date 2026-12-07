@@ -12,6 +12,11 @@ Phase 5 (apps), as approved in [proposal 0005](docs/proposals/0005-phase5-apps.m
   scrollbar, hold-to-repeat, optional wrap and L1/R1 paging, an Accept legend and the screen's own row actions;
   `mp_ui_empty_state()`; `mp_ui_progress()` (determinate or busy) and `mp_ui_spinner()`, which time their own frames.
 - Token `MP_UI_SZ_ROW_LIST` (`row-list`, 39): list row height, as the v1 file manager's rows.
+- Milestone 3 pieces: `mp_ui_screen_begin()`/`_end()` (title, content, status line, legends),
+  `mp_ui_pane_begin()`/`_end()` (one side of a two-pane screen), `mp_ui_text_dialog()` (the keyboard without a row),
+  `MP_UI_ICON_FILE` (MinPocket's own icon), and list `stripes`, `detail_width` and `title_skip`. The list's focused
+  row now has the v1 file manager's look: a raised background with an accent mark, muted icons, marked rows in the
+  success colour with a check in place of the icon.
 
 ## 2.0.0-pre.5 (2026-12-06)
 

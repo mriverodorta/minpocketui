@@ -274,6 +274,37 @@ Both ask the engine for their next frame themselves (about 30 a second while bus
 nothing from the host; a determinate bar is idle until its value changes. With reduced motion the busy segment stays
 in the middle; the spinner keeps stepping, since it is the only sign that work goes on.
 
+### Screen and Pane
+
+```c
+mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.title = "File Manager"});
+mp_ui_pane_begin(ui, "left", &(mp_ui_pane_props){.title = "Primary storage", .glyph = MP_UI_GLYPH_L,
+                                                 .active = active == 0});
+mp_ui_list(ui, "list", count, &focused, row, model, &(mp_ui_list_props){.accept = "Open", .stripes = true});
+mp_ui_pane_end(ui, "12 items   2 GiB free");
+/* the right pane likewise */
+mp_ui_screen_end(ui, path_or_notice);
+```
+
+The Screen is an app screen: the title at the top left (the system status bar stays on the right), a content row,
+a status line and the legend bar. A Pane is one side of a two-pane screen: a header with the shoulder glyph that
+selects it and its title (in the focus colours while active), a body the caller fills, and a summary line. The
+`two-pane` golden shows both with striped lists. List rows can line titles up with `detail_width` (a fixed,
+right-aligned detail column) and scroll a long name with `title_skip` (characters left out at the start).
+
+### Text dialog
+
+```c
+if (mp_ui_text_dialog(ui, "rename", &renaming, "Current name: notes.txt", name, sizeof(name),
+                      &(mp_ui_text_field_props){.title = "Rename file", .confirm = "Save", .select_all = true,
+                                                .validate = check_name, .user = model}))
+  apply_rename(model, name);
+```
+
+The TextField's keyboard on its own, for an action that edits text without a settings row. While `*open` it is a
+modal layer; Start commits after `validate` (a message keeps it open and shows it), B cancels, and both clear `*open`
+and give focus back to where it was.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

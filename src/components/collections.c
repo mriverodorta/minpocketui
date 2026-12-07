@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
-/* Collections: List (virtualised), ListItem, EmptyState, Progress and Spinner. */
+/* Collections: List (virtualised), ListItem, EmptyState, Progress, Spinner, Pane and Screen. */
 #include "components-internal.h"
 
 #include <string.h>
@@ -27,8 +27,7 @@ void mp_ui_empty_state(mp_ui *ui, const char *key, const mp_ui_empty_state_props
     if (p.icon)
       mp_ui_icon(ui, "icon", p.icon, ST(.fg = MP_UI_C_FG_SUBTLE));
     if (p.title)
-      mp_ui_text(ui, "title", p.title,
-                 ST(.type = MP_UI_T_MD, .fg = MP_UI_C_FG, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+      mp_ui_text(ui, "title", p.title, ST(.type = MP_UI_T_MD, .fg = MP_UI_C_FG, .text_align = MP_UI_TEXT_CENTER));
     if (p.hint)
       mp_ui_text(ui, "hint", p.hint, ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .text_align = MP_UI_TEXT_CENTER));
   }
@@ -131,15 +130,21 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   } else if (row) {
     for (unsigned i = first; i < last; ++i) {
       bool here = i == *focused;
-      uint8_t bg = here ? (lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE_2) : MP_UI_C_BG;
+      /* The focused row is raised, with an accent mark while the list has focus; elsewhere it stays visible in the
+       * border colour (the other pane of a two-pane screen). */
+      uint8_t rest = p.stripes && (i & 1) ? MP_UI_C_SURFACE_2 : p.stripes ? MP_UI_C_SURFACE : MP_UI_C_NONE;
+      uint8_t bg = here ? (lit ? MP_UI_C_INPUT : MP_UI_C_BORDER) : rest;
       mp_ui_open(ui, "row", i,
-                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(row_token), .pr = MP_UI_SP_2,
-                    .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER, .bg = bg,
-                    .fg = here && lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG, .transition = MP_UI__FOCUS_SPRING));
-      mp_ui_open(ui, "mark", 0,
-                 ST(.w = MP_UI_PX(2), .h = MP_UI_GROW(1), .bg = here && lit ? MP_UI_C_ACCENT : bg,
+                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(row_token), .pr = MP_UI_SP_4,
+                    .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER, .bg = bg, .fg = MP_UI_C_FG,
                     .transition = MP_UI__FOCUS_SPRING));
-      mp_ui_close(ui);
+      if (here && lit) {
+        mp_ui_open(ui, "mark", 0, ST(.w = MP_UI_PX(2), .h = MP_UI_GROW(1), .bg = MP_UI_C_ACCENT));
+        mp_ui_close(ui);
+      } else {
+        mp_ui_open(ui, "mark", 0, ST(.w = MP_UI_PX(2), .h = MP_UI_PX(1)));
+        mp_ui_close(ui);
+      }
       uint8_t saved = ui->list_row;
       ui->list_row = here ? (lit ? 2 : 3) : 1;
       row(ui, i, user);
@@ -174,22 +179,32 @@ void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props_in) {
   mp_ui_list_item_props p;
   COPY_PROPS(mp_ui_list_item_props, p, props_in);
   bool focused = ui->list_row == 2;
-  uint8_t ink = p.disabled ? MP_UI_C_FG_SUBTLE : focused ? MP_UI_C_FOCUS_FG : p.selected ? MP_UI_C_ACCENT : MP_UI_C_FG;
-  uint8_t detail = p.disabled ? MP_UI_C_FG_SUBTLE : focused ? MP_UI_C_FOCUS_FG : MP_UI_C_FG_SUBTLE;
+  uint8_t ink = p.disabled ? MP_UI_C_FG_SUBTLE : p.selected ? MP_UI_C_SUCCESS : MP_UI_C_FG;
+  uint8_t icon_ink = p.disabled ? MP_UI_C_FG_SUBTLE : focused ? MP_UI_C_ACCENT : MP_UI_C_FG_MUTED;
   mp_ui_open(ui, "lead", 0, ST(.w = MP_UI_PX(6), .h = MP_UI_PX(1)));
   mp_ui_close(ui);
-  if (p.image)
+  if (p.selected)
+    mp_ui_icon(ui, "check", MP_UI_ICON_CHECK, ST(.fg = MP_UI_C_SUCCESS));
+  else if (p.image)
     mp_ui_image_element(ui, "image", p.image, MP_UI_FIT_CONTAIN,
                         ST(.w = MP_UI_FIXED(MP_UI_SZ_ICON_SM), .h = MP_UI_FIXED(MP_UI_SZ_ICON_SM)));
   else if (p.icon)
-    mp_ui_icon(ui, "icon", p.icon, ST(.fg = ink));
-  if (p.selected)
-    mp_ui_icon(ui, "check", MP_UI_ICON_CHECK, ST(.fg = focused ? MP_UI_C_FOCUS_FG : MP_UI_C_ACCENT));
-  mp_ui_text(ui, "title", p.title ? p.title : "",
-             ST(.type = MP_UI_T_SM, .fg = ink, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    mp_ui_icon(ui, "icon", p.icon, ST(.fg = icon_ink));
+  const char *title = p.title ? p.title : "";
+  for (unsigned skip = p.title_skip; skip && *title; --skip) /* whole UTF-8 characters */
+    for (++title; ((unsigned char)*title & 0xc0) == 0x80; ++title) {
+    }
+  mp_ui_text(ui, "title", title, ST(.type = MP_UI_T_SM, .fg = ink, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   mp_ui_spacer(ui, "space");
-  if (p.detail && *p.detail)
-    mp_ui_text(ui, "detail", p.detail, ST(.type = MP_UI_T_SM, .fg = detail, .lines = 1));
+  bool has_detail = p.detail && *p.detail;
+  if (p.detail_width) {
+    MP_UI_ROW(ui, "detail-box", .w = MP_UI_PX(p.detail_width), .justify = MP_UI_ALIGN_END) {
+      if (has_detail)
+        mp_ui_text(ui, "detail", p.detail, ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1));
+    }
+  } else if (has_detail) {
+    mp_ui_text(ui, "detail", p.detail, ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1));
+  }
 }
 
 /* ---- Progress ---- */
@@ -268,4 +283,59 @@ void mp_ui_spinner(mp_ui *ui, const char *key, const mp_ui_style *style) {
     mp_ui_close(ui);
   }
   mp_ui_close(ui);
+}
+
+/* ---- Pane ---- */
+
+void mp_ui_pane_begin(mp_ui *ui, const char *key, const mp_ui_pane_props *props_in) {
+  if (!ui)
+    return;
+  mp_ui_pane_props p;
+  COPY_PROPS(mp_ui_pane_props, p, props_in);
+  mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_1_5));
+  uint8_t ink = p.active ? MP_UI_C_ACCENT : MP_UI_C_FG_MUTED;
+  MP_UI_ROW(ui, "header", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_HEADER), .pl = MP_UI_SP_2_5, .pr = MP_UI_SP_3,
+            .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER, .bg = p.active ? MP_UI_C_INPUT : MP_UI_C_SURFACE, .fg = ink,
+            .transition = MP_UI__FOCUS_SPRING) {
+    if (p.glyph)
+      mp_ui_icon(ui, "glyph", p.glyph, NULL);
+    mp_ui_text(ui, "title", p.title ? p.title : "",
+               ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  }
+  mp_ui_open(ui, "body", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE));
+}
+
+void mp_ui_pane_end(mp_ui *ui, const char *summary) {
+  if (!ui)
+    return;
+  mp_ui_close(ui); /* body */
+  if (summary)
+    mp_ui_text(ui, "summary", summary,
+               ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  mp_ui_close(ui); /* pane */
+}
+
+/* ---- Screen ---- */
+
+void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *props_in) {
+  if (!ui)
+    return;
+  mp_ui_screen_props p;
+  COPY_PROPS(mp_ui_screen_props, p, props_in);
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2_5, .gap = MP_UI_SP_2,
+                .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+  mp_ui_text(ui, "title", p.title ? p.title : "",
+             ST(.type = MP_UI_T_LG, .fg = MP_UI_C_ACCENT, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  mp_ui_open(ui, "content", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_2_5));
+}
+
+void mp_ui_screen_end(mp_ui *ui, const char *status) {
+  if (!ui)
+    return;
+  mp_ui_close(ui); /* content */
+  mp_ui_text(ui, "status", status ? status : "",
+             ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  mp_ui_legend_bar(ui, "legend", NULL);
+  mp_ui_close(ui); /* screen */
 }

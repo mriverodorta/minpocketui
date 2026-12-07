@@ -47,9 +47,13 @@ MINPOCKET_UI_2.0 {
     mp_ui_rail;
     mp_ui_recipe_resolve;
     mp_ui_painted_bounds;
+    mp_ui_pane_begin;
+    mp_ui_pane_end;
     mp_ui_progress;
     mp_ui_render;
     mp_ui_resize;
+    mp_ui_screen_begin;
+    mp_ui_screen_end;
     mp_ui_select_row;
     mp_ui_set_controls;
     mp_ui_set_perf_hud;
@@ -64,6 +68,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_target_rect;
     mp_ui_task_switcher;
     mp_ui_text;
+    mp_ui_text_dialog;
     mp_ui_text_field;
     mp_ui_theme_color;
     mp_ui_theme_default;

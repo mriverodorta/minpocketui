@@ -960,6 +960,38 @@ static int keyboard_layer(mp_ui *ui, keyboard *k, char *text, const char *label,
   return result;
 }
 
+/* ---- Text dialog: the keyboard without a row ---- */
+
+bool mp_ui_text_dialog(mp_ui *ui, const char *key, bool *open, const char *label, char *text, size_t capacity,
+                       const mp_ui_text_field_props *props_in) {
+  if (!ui || !open || !text || !capacity)
+    return false;
+  mp_ui_text_field_props p = {0};
+  if (props_in)
+    memcpy(&p, props_in, props_in->size && props_in->size < sizeof(p) ? props_in->size : sizeof(p));
+  /* An empty box in the flow carries the dialog's identity; the keyboard itself is a modal layer. */
+  mp_ui_open(ui, key, 0, ST(.w = MP_UI_PX(0), .h = MP_UI_PX(0)));
+  mp_ui_id id = mp_ui_last_id(ui);
+  keyboard *k = ui->keyboard && ui->keyboard->field == id ? ui->keyboard : NULL;
+  bool committed = false;
+  if (!*open) {
+    if (k)
+      close_keyboard(k); /* closed by the screen */
+  } else {
+    if (!k)
+      k = open_keyboard(ui, id, text, capacity, &p);
+    int result = k ? keyboard_layer(ui, k, text, label, &p) : -1;
+    if (result > 0)
+      committed = true;
+    else if (result < 0 && k)
+      close_keyboard(k);
+    if (result)
+      *open = false;
+  }
+  mp_ui_close(ui);
+  return committed;
+}
+
 /* ---- TextField ---- */
 
 bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text, size_t capacity,

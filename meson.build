@@ -51,7 +51,7 @@ icons_data_h = custom_target('icons-data.h',
     'vendor/pixelarticons/svg/grid-3x3.svg', 'vendor/pixelarticons/svg/tools.svg', 'vendor/pixelarticons/svg/folder.svg',
     'vendor/pixelarticons/svg/globe.svg', 'vendor/pixelarticons/svg/sliders-vertical.svg',
     'vendor/pixelarticons/svg/chevron-right.svg', 'vendor/pixelarticons/svg/check.svg',
-    'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg'),
+    'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg', 'icons/file.svg'),
   command: [py, files('tools/gen-icons.py'), icon_svg_dir, '@INPUT0@', '@OUTPUT@'])
 
 # Internal core: canvas, Monogram text, PPM I/O, Clay. Linked whole into the

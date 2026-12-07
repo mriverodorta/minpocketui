@@ -96,6 +96,8 @@ typedef struct mp_ui_style {
                        * lifts it above modal layers without focus */
   /* ---- 2.0.0-pre.4 ---- */
   uint8_t cache; /* mp_ui_cache: repaint boundary kept in an offscreen layer */
+  /* ---- 2.0.0-pre.15 ---- */
+  uint8_t opacity; /* the element and its children drawn at this opacity: 0 = unset (opaque), 1-255 */
 } mp_ui_style;
 
 /* State flags for recipes. */

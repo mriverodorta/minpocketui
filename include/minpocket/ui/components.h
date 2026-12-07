@@ -611,6 +611,113 @@ typedef struct mp_ui_picker_props {
 MP_UI_API mp_ui_picker_event mp_ui_file_picker(mp_ui *ui, const char *key, bool *open, unsigned *focused,
                                                const mp_ui_picker_props *props);
 
+/* ---- Home (2.0.0-pre.15, MP_UI_FEATURE_HOME) ----
+ * The pieces of a launcher home screen. With external pictures (engine.h mp_ui_set_external_pictures()) the UI draws
+ * text, fills and icons and the host composes the pictures under it; without, everything draws in software. */
+
+/* Shelf: a horizontal row of fixed-size cards, virtualised (only the cards in view are declared). It is one
+ * focusable element that keeps *focused: Left and Right move it (Left on the first card and Right on the last are
+ * left to the screen, so focus can move on to a rail), Accept is taken with props->accept. The row scrolls by pixels
+ * with a spring; the focused card grows around its centre while the shelf holds focus; cards cut by the edges are
+ * clipped. The row is sized from the last layout, so the first declaration places no cards and the shelf is
+ * declared again at once. */
+typedef enum mp_ui_shelf_scroll {
+  MP_UI_SHELF_END = 0, /* focus rests on the last whole card in view, as v1 Home: the row moves on every step past it */
+  MP_UI_SHELF_START,   /* the focused card is the first in view (until the row's end is in view) */
+  MP_UI_SHELF_NEAREST, /* the row moves only as far as needed to keep the focused card whole */
+} mp_ui_shelf_scroll;
+
+/* What the shelf showed in its last declaration, and what to have ready next (the preload hint). */
+typedef struct mp_ui_shelf_view {
+  uint32_t size;               /* sizeof(mp_ui_shelf_view); 0 is accepted */
+  unsigned first, shown;       /* cards at least partly in view: first .. first + shown - 1 */
+  unsigned preload_first, preload_count; /* the cards in view and props->preload more on each side, within count */
+  int card_width, card_height; /* a card's box at rest, in output pixels */
+} mp_ui_shelf_view;
+
+/* One card, as the card callback gets it. */
+typedef struct mp_ui_shelf_card {
+  uint32_t size;      /* sizeof(mp_ui_shelf_card) */
+  unsigned index;
+  bool focused;       /* index is *focused */
+  bool lit;           /* focused and the shelf holds focus */
+  float grow;         /* 0 at rest .. 1 fully grown (eased) */
+  int width, height;  /* the card's box at its growth, logical pixels: declare the card at this size */
+} mp_ui_shelf_card;
+
+/* Declares card->index's card inside the slot the shelf has opened: usually mp_ui_shelf_card_view(). */
+typedef void (*mp_ui_shelf_card_fn)(mp_ui *ui, const mp_ui_shelf_card *card, void *user);
+
+typedef struct mp_ui_shelf_props {
+  uint32_t size;                /* sizeof(mp_ui_shelf_props); 0 is accepted for literals */
+  int card_width, card_height;  /* logical pixels; 0 = 224 x 160 */
+  uint8_t gap;                  /* mp_ui_space between cards; 0 = MP_UI_SP_6 */
+  uint8_t focus_percent;        /* the grown card's size, percent of the card; 0 = 108, 100 = no growth */
+  uint8_t scroll;               /* mp_ui_shelf_scroll; 0 = END */
+  uint8_t spring;               /* mp_ui_spring of the scroll and the growth; 0 = MP_UI_SPRING_SNAPPY */
+  unsigned preload;             /* cards past each side of the view in the view's preload window; 0 = 2 */
+  const char *accept;           /* Accept's legend on a card; NULL leaves Accept to the screen */
+  mp_ui_list_actions_fn actions; /* the screen's own actions for the focused card; may be NULL */
+  void *actions_user;
+  mp_ui_shelf_view *view;       /* written on each declaration; NULL = not wanted */
+} mp_ui_shelf_props;
+
+/* The shelf grows along its parent's main axis like a spacer across, and is as tall as a grown card. *focused is
+ * kept in range (0 when count is 0). Returns true on the declaration where Accept was taken (only with
+ * props->accept). props may be NULL. */
+MP_UI_API bool mp_ui_shelf(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_shelf_card_fn card,
+                           void *user, const mp_ui_shelf_props *props);
+
+/* The default card: a picture filling the card, framed in the focus colour while lit, and a caption band at its
+ * bottom that fades out as the card grows. The card is a repaint boundary (style.cache). */
+typedef struct mp_ui_shelf_card_props {
+  uint32_t size;            /* sizeof(mp_ui_shelf_card_props); 0 is accepted for literals */
+  const mp_ui_image *image; /* drawn stretched over the card; NULL = none (or the host's, by handle) */
+  uint32_t handle;          /* the picture's handle for mp_ui_pictures() */
+  const char *caption;      /* at most two lines; NULL = none */
+} mp_ui_shelf_card_props;
+MP_UI_API void mp_ui_shelf_card_view(mp_ui *ui, const mp_ui_shelf_card *card, const mp_ui_shelf_card_props *props);
+
+/* NavRail: a column of icons at the left of a screen, with a logo at the top. When focus enters it, it opens into
+ * a drawer with labels (eased width) over the content; Up and Down move *selected, Accept returns it, Right and Back
+ * close it and focus `content`. show_shortcuts fades in each item's button glyph beside its icon on a band (the
+ * shortcut legend shown while a menu button is held); it does not change focus. Declare the rail as the last child
+ * of a stack over the content, and leave `width` free at the content's left: the closed rail fills that strip. */
+typedef struct mp_ui_nav_item {
+  const char *label;
+  uint16_t icon;  /* mp_ui_icon_id */
+  uint16_t glyph; /* the item's shortcut button (MP_UI_GLYPH_*); 0 = none */
+} mp_ui_nav_item;
+
+typedef struct mp_ui_nav_rail_props {
+  uint32_t size;                 /* sizeof(mp_ui_nav_rail_props); 0 is accepted for literals */
+  const mp_ui_image *logo;       /* at the top of the closed rail; NULL = none */
+  const mp_ui_image *logo_open;  /* at the top of the open drawer; NULL = logo */
+  int width, open_width;         /* logical pixels; 0 = 60 and 288 */
+  mp_ui_id content;              /* focused by Right and Back; 0 = focus stays */
+  bool show_shortcuts;
+  uint8_t spring;                /* opening, and the shortcuts' fade; 0 = MP_UI_SPRING_SNAPPY */
+} mp_ui_nav_rail_props;
+
+/* Returns the item Accept was taken on in this declaration, or -1. *selected is kept in range. */
+MP_UI_API int mp_ui_nav_rail(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_nav_item *items,
+                             unsigned count, const mp_ui_nav_rail_props *props);
+
+/* BackdropArt: a picture filling its parent (a stack's first child, under the screen), such as the focused game's
+ * art. When the picture changes (another handle, or other pixels) it cross-fades with props->spring: the new picture
+ * fades in over the old, whose pixels the caller keeps alive until the fade ends (about the spring's duration).
+ * spring 0 switches at once (v1 Home). */
+typedef struct mp_ui_backdrop_art_props {
+  uint32_t size;            /* sizeof(mp_ui_backdrop_art_props); 0 is accepted for literals */
+  const mp_ui_image *image; /* NULL = none (or the host's, by handle) */
+  uint32_t handle;
+  uint8_t fit;              /* mp_ui_fit; 0 = stretch */
+  uint8_t spring;           /* mp_ui_spring of the cross-fade; 0 = none */
+  uint8_t mask, mask_left, mask_inset; /* as mp_ui_picture_props */
+  uint8_t fade[4];
+} mp_ui_backdrop_art_props;
+MP_UI_API void mp_ui_backdrop_art(mp_ui *ui, const char *key, const mp_ui_backdrop_art_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

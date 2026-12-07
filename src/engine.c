@@ -3,11 +3,13 @@
 #include "internal.h"
 
 #include <errno.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
 /* The 2.0.0 base layout of each config struct: what size == 0 means. */
-#define STYLE_BASE_SIZE sizeof(mp_ui_style)
+/* What a style with size 0 covers: the fields up to 2.0.0-pre.4 (fields appended later read as unset). */
+#define STYLE_BASE_SIZE offsetof(mp_ui_style, opacity)
 #define CONFIG_BASE_SIZE sizeof(mp_ui_config)
 #define IMAGE_BASE_SIZE sizeof(mp_ui_image)
 
@@ -252,17 +254,73 @@ void mp_ui_text(mp_ui *ui, const char *key, const char *utf8, const mp_ui_style 
   n->text_len = (int32_t)len;
 }
 
-void mp_ui_image_element(mp_ui *ui, const char *key, const mp_ui_image *image, mp_ui_fit fit,
-                         const mp_ui_style *style) {
+static mp_ui__node *image_node(mp_ui *ui, const char *key, const mp_ui_image *image, mp_ui_fit fit,
+                               const mp_ui_style *style) {
   mp_ui__node *n = add_node(ui, MP_UI__NODE_IMAGE, key, 0, style);
   if (!n)
-    return;
+    return NULL;
   copy_sized(&n->image, sizeof(n->image), image, image ? image->size : 0, IMAGE_BASE_SIZE);
   if (!n->image.stride)
     n->image.stride = n->image.width;
   if (!n->image.pixels || n->image.width <= 0 || n->image.height <= 0 || n->image.stride < n->image.width)
     memset(&n->image, 0, sizeof(n->image));
   n->fit = (uint8_t)fit;
+  return n;
+}
+
+void mp_ui_image_element(mp_ui *ui, const char *key, const mp_ui_image *image, mp_ui_fit fit,
+                         const mp_ui_style *style) {
+  image_node(ui, key, image, fit, style);
+}
+
+void mp_ui_picture(mp_ui *ui, const char *key, const mp_ui_picture_props *props, const mp_ui_style *style) {
+  mp_ui_picture_props p;
+  copy_sized(&p, sizeof(p), props, props ? props->size : 0, sizeof(p));
+  mp_ui__node *n = image_node(ui, key, p.image, (mp_ui_fit)p.fit, style);
+  if (!n)
+    return;
+  n->picture.on = 1;
+  n->picture.handle = p.handle;
+  for (int i = 0; i < 4; ++i)
+    n->picture.fade[i] = p.fade[i] > 100 ? 100 : p.fade[i];
+  n->picture.mask = p.mask == MP_UI_MASK_CURVE ? MP_UI_MASK_CURVE : MP_UI_MASK_NONE;
+  n->picture.mask_left = p.mask_left > 99 ? 99 : p.mask_left;
+  n->picture.mask_inset = p.mask_inset > 49 ? 49 : p.mask_inset;
+}
+
+void mp_ui_set_external_pictures(mp_ui *ui, bool external) {
+  if (ui)
+    ui->external_pictures = external;
+}
+
+int mp_ui_pictures(const mp_ui *ui, mp_ui_placed_picture *out, int max) {
+  if (!ui || max < 0 || (max > 0 && !out))
+    return -1;
+  const mp_ui__list *list = &ui->lists[ui->current];
+  int n = 0;
+  for (int i = 0; i < list->count; ++i) {
+    const mp_ui__cmd *cmd = &list->cmds[i];
+    if (cmd->type != MP_UI__CMD_IMAGE || !cmd->picture.on)
+      continue;
+    if (n < max) {
+      mp_ui_placed_picture *o = &out[n];
+      memset(o, 0, sizeof(*o));
+      o->size = sizeof(*o);
+      o->handle = cmd->picture.handle;
+      o->id = cmd->node;
+      o->image = cmd->image;
+      o->box = cmd->box;
+      o->clip = cmd->clip;
+      o->alpha = (uint8_t)(((cmd->color >> 24) * (255u - cmd->fade) + 127) / 255);
+      o->fit = cmd->fit;
+      o->mask = cmd->picture.mask;
+      o->mask_left = cmd->picture.mask_left;
+      o->mask_inset = cmd->picture.mask_inset;
+      memcpy(o->fade, cmd->picture.fade, sizeof(o->fade));
+    }
+    ++n;
+  }
+  return n;
 }
 
 void mp_ui_canvas(mp_ui *ui, const char *key, const mp_ui_canvas_props *props, const mp_ui_style *style) {

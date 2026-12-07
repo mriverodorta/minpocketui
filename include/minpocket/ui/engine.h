@@ -3,6 +3,7 @@
 #ifndef MINPOCKET_UI_ENGINE_H
 #define MINPOCKET_UI_ENGINE_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -99,6 +100,47 @@ MP_UI_API int mp_ui_paint_text(mp_ui_painter *painter, int x, int y, const char 
 MP_UI_API int mp_ui_paint_text_width(const char *utf8, int scale);
 /* The colour of a role in the engine's theme, opaque. */
 MP_UI_API uint32_t mp_ui_paint_color(const mp_ui_painter *painter, mp_ui_color role);
+
+/* 2.0.0-pre.15 (MP_UI_FEATURE_HOME): Picture, an image element with edge fades, an optional curved mask and a host
+ * handle. A picture draws like mp_ui_image_element(), its alpha further scaled by:
+ * - fade[side] (left, right, top, bottom): the side fades in linearly over that percent of the box;
+ * - mask MP_UI_MASK_CURVE: v1 Home's background mask, an ellipse feathered toward the left. With the box w x h,
+ *   x and y from its top left, rx = w * (100 - mask_left) / 100 and ry = h * (50 - mask_inset) / 100,
+ *   q = ((w - x) / rx)^2 + ((y - h / 2) / ry)^2 and alpha = smoothstep(1 - q) (3t^2 - 2t^3), 0 where q >= 1;
+ *   the software renderer orders-dithers it with a 4 x 4 Bayer matrix.
+ * In external mode (mp_ui_set_external_pictures()) pictures are not drawn: each one clears its box in the UI's
+ * output (transparent) and is listed by mp_ui_pictures() for the host to compose under the UI. */
+typedef enum mp_ui_picture_mask { MP_UI_MASK_NONE = 0, MP_UI_MASK_CURVE } mp_ui_picture_mask;
+typedef struct mp_ui_picture_props {
+  uint32_t size;              /* sizeof(mp_ui_picture_props); 0 is accepted for literals */
+  const mp_ui_image *image;   /* what software rendering draws; may be NULL in external mode */
+  uint32_t handle;            /* the host's name for the picture, reported by mp_ui_pictures() */
+  uint8_t fit;                /* mp_ui_fit */
+  uint8_t fade[4];            /* left, right, top, bottom: percent of the box, 0-100 */
+  uint8_t mask;               /* mp_ui_picture_mask */
+  uint8_t mask_left;          /* MP_UI_MASK_CURVE: percent of the width left clear of the ellipse, 0-99 */
+  uint8_t mask_inset;         /* MP_UI_MASK_CURVE: percent of the height inset at the top and bottom, 0-49 */
+} mp_ui_picture_props;
+/* A FIT size uses the image's own size times the scale, as mp_ui_image_element() does. */
+MP_UI_API void mp_ui_picture(mp_ui *ui, const char *key, const mp_ui_picture_props *props, const mp_ui_style *style);
+/* Off by default. Takes effect from the next layout (call mp_ui_invalidate() to lay out now). */
+MP_UI_API void mp_ui_set_external_pictures(mp_ui *ui, bool external);
+/* A picture of the last layout, for the host's compositor. Boxes and clips are in output pixels (as
+ * mp_ui_element_box()); turn them with mp_ui_target_rect() for an oriented target. */
+typedef struct mp_ui_placed_picture {
+  uint32_t size;      /* set by mp_ui_pictures() */
+  uint32_t handle;
+  mp_ui_id id;        /* the picture element */
+  mp_ui_image image;  /* as declared, or zero when none was given */
+  mp_ui_rect box;     /* the element's box */
+  mp_ui_rect clip;    /* the part that may show (already within the output) */
+  uint8_t alpha;      /* final opacity: presence, style.opacity and layer fades of its ancestors */
+  uint8_t fit, mask, mask_left, mask_inset;
+  uint8_t fade[4];
+} mp_ui_placed_picture;
+/* Writes up to max pictures of the last layout, bottom first, and returns how many there are (which may be more
+ * than max). Pictures fading out after their element has gone are included. -1 on invalid arguments. */
+MP_UI_API int mp_ui_pictures(const mp_ui *ui, mp_ui_placed_picture *out, int max);
 
 /* An empty element that grows along its parent's main axis. */
 MP_UI_API void mp_ui_spacer(mp_ui *ui, const char *key);

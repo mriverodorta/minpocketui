@@ -497,6 +497,86 @@ it. `examples/picker` browses a real folder with opendir/readdir as the model (`
 [--folders] [--actions ...]`); the `picker` golden shows a folder with a dimmed entry; `tests/test-picker.c` covers
 entering, leaving, an empty folder, choosing, cancelling, folder mode and Places.
 
+## Home (2.0.0-pre.15)
+
+The pieces of a launcher home screen (`MP_UI_FEATURE_HOME`): the Shelf of cards, the NavRail with its drawer and
+shortcut legend, and the BackdropArt behind them. They are built on two engine additions, `style.opacity` and the
+Picture, and can leave every picture to the host's compositor.
+
+**`style.opacity`** (appended to `mp_ui_style`): 0 is unset (opaque), 1-255 draws the element and its children at
+that opacity, like a presence fade that holds still. Use it for a fade that follows a value, such as a caption that
+fades as its card grows: a presence fade-out keeps its last place, an opacity moves with its element.
+
+**Picture** (`mp_ui_picture()`): an image element with a host handle, edge fades (`fade[4]`: left, right, top,
+bottom, in percent of the box) and an optional curved mask (`MP_UI_MASK_CURVE`: v1 Home's background, an ellipse
+feathered toward the left; `mask_left` percent of the width stays clear, `mask_inset` percent of the height at the top
+and bottom; the formula is in `engine.h`). In software the factors are computed per pixel and ordered-dithered.
+
+**External pictures**: after `mp_ui_set_external_pictures(ui, true)` pictures are not drawn. Each one clears its
+part of the UI's output to transparent, and `mp_ui_pictures()` lists them bottom first with handle, element id, box,
+clip, final opacity (presences, `style.opacity` and layer fades of its ancestors), fit, fades and mask. The host
+draws them, then the UI's output over them (render it into a `MP_UI_TARGET_TRANSPARENT` target and leave the root
+without a background where pictures show). This is draw path 3 of proposal 0006: the UI's layer holds text, fills
+and icons only and changes only when they do; a picture changing or moving costs the compositor, not the UI.
+
+```c
+mp_ui_set_external_pictures(ui, true);
+/* each frame: */
+mp_ui_step(ui, declare, model, now);
+mp_ui_render(ui, &layer_target, damage, MP_UI_MAX_DAMAGE_RECTS);
+int n = mp_ui_pictures(ui, placed, MAX_PICTURES);
+for (int i = 0; i < n && i < MAX_PICTURES; ++i)
+  gpu_draw(texture_of(placed[i].handle), placed[i].box, placed[i].clip, placed[i].alpha, placed[i].mask, ...);
+gpu_draw_layer(&layer_target); /* the UI over the pictures */
+```
+
+### Shelf
+
+`mp_ui_shelf()` is a horizontal row of fixed-size cards (224 x 160 by default), virtualised like List: only the cards
+in view are declared, through a card callback that gets an `mp_ui_shelf_card` (index, focused, lit, `grow` 0..1 and
+the card's size at that growth). Left and Right move the focus and stop at the ends, where the direction is left to
+the screen (Left on the first card reaches a rail); Accept is taken with `props->accept`. The row scrolls by pixels
+with a spring (snappy by default). `scroll` picks where the focused card rests: `MP_UI_SHELF_END` (v1: the last
+whole card in view, so the row moves on every step past it), `MP_UI_SHELF_START` or `MP_UI_SHELF_NEAREST`. While
+the shelf holds focus the focused card grows to `focus_percent` (108) around its centre; cards cut by the edges are
+clipped. The view reports the cards in view and the **preload window** (`preload` cards past each side, 2 by
+default): decode those next.
+
+`mp_ui_shelf_card_view()` is the default card: the picture stretched over the card, a 3 px focus frame while lit, and
+a caption band at the bottom whose opacity is `1 - grow`. The card is a repaint boundary (`style.cache`).
+
+```c
+static void game_card(mp_ui *ui, const mp_ui_shelf_card *card, void *user) {
+  const struct library *lib = user;
+  mp_ui_shelf_card_view(ui, card, &(mp_ui_shelf_card_props){.image = cover(lib, card->index),
+                                                            .handle = card->index + 1,
+                                                            .caption = lib->titles[card->index]});
+}
+mp_ui_shelf(ui, "games", lib.count, &lib.focused, game_card, &lib,
+            &(mp_ui_shelf_props){.accept = "Play", .view = &view});
+```
+
+### NavRail
+
+`mp_ui_nav_rail()` is a column of icons at the screen's left with a logo at the top. Declare it as the last child of
+a stack over the content and leave its width (60) free at the content's left. When focus enters it, it opens into a
+drawer (288) with labels over the content; Up and Down move the selection and stay in the drawer at the ends, Accept
+returns the item, Right and Back close it and focus `content`. `show_shortcuts` (for example while a menu button is
+held) widens the closed rail by a band and fades in each item's button glyph beside its icon: the shortcut legend. It
+does not take focus.
+
+### BackdropArt
+
+`mp_ui_backdrop_art()` fills its parent with a picture, usually a stack's first child under the screen, with the
+Picture's fades and mask. When the picture changes (another handle or other pixels) it cross-fades with `spring`: the
+new picture fades in over the old one, whose pixels the caller keeps alive meanwhile. `spring` 0 switches at once,
+as v1 Home does.
+
+The `home`, `home-drawer` and `home-shortcuts` goldens show the three states; `tests/test-home.c` covers opacity,
+fades, the mask, external pictures (also inside a faded layer), the shelf's scrolling, growth, preload window and
+edges, the rail, and the cross-fade. `examples/home-proto` is the default Home built from these components, with a
+held-direction scroll benchmark (`--path 1` draws every picture in software, `--path 3` leaves them to the host).
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

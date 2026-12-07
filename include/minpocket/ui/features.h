@@ -43,6 +43,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_CANVAS = 18,              /* 2.0.0-pre.10: engine.h Canvas, mp_ui_paint_*() */
   MP_UI_FEATURE_PICKER = 19,              /* 2.0.0-pre.11: components.h mp_ui_file_picker() */
   MP_UI_FEATURE_SCREEN_TONE = 20,         /* 2.0.0-pre.13: mp_ui_screen_end_tone(), mp_ui_tone; MP_UI_SZ_FIELD */
+  MP_UI_FEATURE_HOME = 21,                /* 2.0.0-pre.15: style.opacity, Picture and external pictures, Shelf, NavRail, BackdropArt */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

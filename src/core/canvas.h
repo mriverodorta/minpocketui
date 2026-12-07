@@ -63,6 +63,20 @@ int mp_ui__text_width(const char *utf8, int scale);
 void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
                        int img_h, int img_stride, int fit, uint32_t opacity, bool opaque);
 
+/* 2.0.0-pre.15: a picture's edge fades (percent of the box per side: left, right, top, bottom) and curved mask
+ * (mask 1: engine.h MP_UI_MASK_CURVE). */
+typedef struct mp_ui__picture_shape {
+  uint8_t mask, mask_left, mask_inset;
+  uint8_t fade[4];
+} mp_ui__picture_shape;
+/* mp_ui__blit_image() with each pixel's alpha further scaled by the shape over the box (x, y, w, h), ordered-dithered
+ * (4 x 4 Bayer) so that slow gradients do not band. */
+void mp_ui__blit_picture(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
+                         int img_h, int img_stride, int fit, uint32_t opacity, bool opaque,
+                         const mp_ui__picture_shape *shape);
+/* The shape's factor at (px, py) of a w x h box, Q16 (65536 = 1). For tests and hosts' reference. */
+uint32_t mp_ui__picture_factor(const mp_ui__picture_shape *shape, int w, int h, int px, int py);
+
 /* Binary PPM (P6) I/O for headless output and golden tests. */
 int mp_ui__ppm_write(const mp_ui__canvas *canvas, const char *path);
 int mp_ui__ppm_read(mp_ui__canvas *canvas, const char *path);

@@ -126,6 +126,8 @@ def scan_file(path, data, sums, findings):
         if not approved:
             findings.append(f"{path}: binary file not listed in {GOLDEN_SUMS}")
         return
+    if approved:  # a reviewed golden image without zero bytes: its pixels are not text
+        return
     scan_text(path, data.decode("utf-8", "replace"), findings)
 
 

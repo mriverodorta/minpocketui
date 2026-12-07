@@ -154,3 +154,30 @@ Draw path 3, hybrid: UI 2 lays out the whole Home and draws its own layer (text,
 legends) with the layer cache; the GPU compositor composes that layer with the background art, the card pictures and
 the preview video. Milestone 2 builds the Shelf, Rail drawer, background art and legend components for this split,
 and measures the layer upload that milestone 1 left out.
+
+## Milestone 2 design (2.0.0-pre.15, `MP_UI_FEATURE_HOME`)
+
+Built for path 3; every piece also draws in software, so the snapshot renderer (milestone 5) and apps without a GPU
+use the same tree.
+
+- **Style opacity** (`mp_ui_style.opacity`, appended): 0 = unset (opaque), 1-255 = the element and its children at
+  that opacity. Caption fades use it, so they move with their card (a `presence` fade-out keeps its last place).
+- **Picture** (`mp_ui_picture()`): an image element with a host handle, edge fades (percent of the box per side) and
+  an optional curved mask (the v1 background: an elliptical fade from the right-middle, clear `mask_left` percent
+  from the left edge, `mask_inset` percent top and bottom). In software the factors are computed per pixel (a column
+  table per draw) and ordered-dithered; a prepared masked copy is left for later if path 1 is ever needed.
+- **External pictures** (`mp_ui_set_external_pictures()`, `mp_ui_pictures()`): pictures are not drawn; each clears
+  its box in the UI layer (so UI drawn before it does not cover it) and is listed bottom to top with its box, clip,
+  final opacity, fit, fades and mask for the host's compositor. The layer then holds only text, fills and icons.
+- **Shelf** (`mp_ui_shelf()`): a horizontal, virtualised row of fixed-size cards. Left and Right move focus (Left on
+  the first card is not taken, so it can reach the rail); the row scrolls by pixels with a spring so the focused card
+  rests at the last whole slot (v1), the first slot or anywhere in view; the focused card grows by `focus_percent`
+  around its centre, eased; cards cut at the edges are clipped. The view reports the cards in view and a preload
+  window around them (the Preload hint). `mp_ui_shelf_card()` is the default card: a picture, a 3 px focus border
+  and a caption band that fades out on the focused card.
+- **Nav rail** (`mp_ui_nav_rail()`): the Home rail of icons with a logo; when focus enters it, it opens into a drawer
+  with labels and the open logo over the content (eased width). Up/Down select (and keep focus in the drawer at
+  the ends), Accept returns the item, Right and Back close it and return focus to the content. `show_shortcuts` fades in a button glyph beside each icon on a band
+  (the M-hold shortcut legend).
+- **Backdrop art** (`mp_ui_backdrop_art()`): fills the open element with a picture; a changed picture cross-fades
+  with a spring (0 = at once, as v1).

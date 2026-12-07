@@ -74,6 +74,14 @@ const char *mp_ui__list_text(mp_ui *ui, mp_ui__list *list, const char *text, int
 void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   uint32_t h = 2166136261u;
   HASH_FIELD(h, cmd->type);
+  if (cmd->type == MP_UI__CMD_IMAGE && cmd->picture.external) {
+    /* A hole: the same pixels (none) whatever the picture and its opacity; the host composes those. */
+    HASH_FIELD(h, cmd->picture.external);
+    HASH_FIELD(h, cmd->box);
+    HASH_FIELD(h, cmd->clip);
+    cmd->hash = h;
+    return;
+  }
   HASH_FIELD(h, cmd->fit);
   HASH_FIELD(h, cmd->border);
   HASH_FIELD(h, cmd->box);
@@ -89,6 +97,8 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.generation);
   HASH_FIELD(h, cmd->image.opaque);
   HASH_FIELD(h, cmd->icon);
+  if (cmd->type == MP_UI__CMD_IMAGE && cmd->picture.on)
+    HASH_FIELD(h, cmd->picture);
   if (cmd->type == MP_UI__CMD_CANVAS) {
     HASH_FIELD(h, cmd->canvas.paint);
     HASH_FIELD(h, cmd->canvas.user);
@@ -326,8 +336,19 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
     break;
   }
   case MP_UI__CMD_IMAGE:
-    mp_ui__blit_image(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
-                      cmd->image.stride, cmd->fit, cmd->color >> 24, cmd->image.opaque != 0);
+    if (cmd->picture.external) {
+      mp_ui__clear_rect(canvas, b.x, b.y, b.w, b.h);
+    } else if (cmd->picture.on && (cmd->picture.mask || cmd->picture.fade[0] || cmd->picture.fade[1] ||
+                                   cmd->picture.fade[2] || cmd->picture.fade[3])) {
+      mp_ui__picture_shape shape = {cmd->picture.mask, cmd->picture.mask_left, cmd->picture.mask_inset,
+                                    {cmd->picture.fade[0], cmd->picture.fade[1], cmd->picture.fade[2],
+                                     cmd->picture.fade[3]}};
+      mp_ui__blit_picture(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
+                          cmd->image.stride, cmd->fit, cmd->color >> 24, cmd->image.opaque != 0, &shape);
+    } else {
+      mp_ui__blit_image(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
+                        cmd->image.stride, cmd->fit, cmd->color >> 24, cmd->image.opaque != 0);
+    }
     break;
   default:
     break;

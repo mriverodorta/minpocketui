@@ -11,6 +11,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_action_glyph;
     mp_ui_animate;
     mp_ui_backdrop;
+    mp_ui_backdrop_art;
     mp_ui_canvas;
     mp_ui_choice_dialog;
     mp_ui_close;
@@ -50,6 +51,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_list;
     mp_ui_list_item;
     mp_ui_menu_dialog;
+    mp_ui_nav_rail;
     mp_ui_nav_row;
     mp_ui_open;
     mp_ui_open_stack;
@@ -66,6 +68,8 @@ MINPOCKET_UI_2.0 {
     mp_ui_painted_bounds;
     mp_ui_pane_begin;
     mp_ui_pane_end;
+    mp_ui_picture;
+    mp_ui_pictures;
     mp_ui_progress;
     mp_ui_rail;
     mp_ui_recipe_resolve;
@@ -76,8 +80,11 @@ MINPOCKET_UI_2.0 {
     mp_ui_screen_end_tone;
     mp_ui_select_row;
     mp_ui_set_controls;
+    mp_ui_set_external_pictures;
     mp_ui_set_perf_hud;
     mp_ui_set_reduced_motion;
+    mp_ui_shelf;
+    mp_ui_shelf_card_view;
     mp_ui_slider_row;
     mp_ui_spacer;
     mp_ui_spinner;

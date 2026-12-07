@@ -3,10 +3,26 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## Unreleased
+## 2.0.0-pre.15 (2026-12-07)
 
+Phase 6 (Home), milestone 2 of proposal 0006: the Home components, for draw path 3 (owner decision: UI 2 draws its
+layer, the GPU composes the pictures).
+
+- `style.opacity` (appended; 0 = unset): an element and its children at a fixed opacity. A style with `size` 0 now
+  covers the fields up to 2.0.0-pre.4, so the appended field reads as unset for callers built before it.
+- Picture: `mp_ui_picture()` with a host handle, edge fades and the curved mask of v1 Home's background.
+- External pictures: `mp_ui_set_external_pictures()` and `mp_ui_pictures()`; pictures clear their part of the UI's
+  output and are listed for the host's compositor with their final opacity.
+- Shelf: `mp_ui_shelf()` (virtualised horizontal cards, v1 scrolling, focus growth, preload window) and the default
+  card `mp_ui_shelf_card_view()` (focus frame, caption fading with growth).
+- NavRail: `mp_ui_nav_rail()` with the opening drawer and the shortcut legend.
+- BackdropArt: `mp_ui_backdrop_art()` with an optional spring cross-fade.
+- `MP_UI_FEATURE_HOME` (feature 21); seven symbols added to the 2.0 node.
+- Test `home`; goldens `home`, `home-drawer`, `home-shortcuts`.
+- The source audit no longer scans approved golden images as text (a picture without zero bytes matched the address
+  patterns); an unlisted or changed one still is.
 - `examples/home-proto` (`mp-ui-home-proto`): the MinPocket default Home declared with the public API and timed while
-  a direction is held, for the phase 6 draw-path decision (proposal 0006, milestone 1). Smoke tests for paths 1 and 3.
+  a direction is held (proposal 0006, milestone 1), now built from the Home components. Smoke tests for paths 1 and 3.
 
 ## 2.0.0-pre.14 (2026-12-07)
 

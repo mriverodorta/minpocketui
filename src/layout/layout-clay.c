@@ -192,12 +192,12 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
     if (d.layout.sizing.height.size.minMax.max <= 0 || d.layout.sizing.height.size.minMax.max > most)
       d.layout.sizing.height.size.minMax.max = most;
   }
-  if (n->kind == MP_UI__NODE_IMAGE && n->image.pixels) {
-    if (w.kind == MP_UI_LEN_FIT) {
+  if (n->kind == MP_UI__NODE_IMAGE && (n->image.pixels || n->picture.on)) {
+    if (w.kind == MP_UI_LEN_FIT && n->image.pixels) {
       float px = (float)(n->image.width * ui->scale);
       d.layout.sizing.width = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
     }
-    if (h.kind == MP_UI_LEN_FIT) {
+    if (h.kind == MP_UI_LEN_FIT && n->image.pixels) {
       float px = (float)(n->image.height * ui->scale);
       d.layout.sizing.height = (Clay_SizingAxis){.size = {.minMax = {px, px}}, .type = CLAY__SIZING_TYPE_FIXED};
     }
@@ -402,7 +402,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
   Clay_SetCurrentContext(layout->ctx);
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   Clay_SetLayoutDimensions((Clay_Dimensions){(float)out_w, (float)out_h});
-  /* Presence opacity and inherited transitions; parents precede children. */
+  /* Presence and style opacity and inherited transitions; parents precede children. */
   for (int32_t i = 0; i < ui->node_count && i < layout->capacity; ++i) {
     const mp_ui__node *n = &ui->nodes[i];
     int32_t p = n->parent;
@@ -420,6 +420,12 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
         outer = outer * presence / 255;
       else
         alpha = alpha * presence / 255;
+    }
+    if (n->style.opacity) { /* 2.0.0-pre.15: a fixed opacity, applied like a presence's */
+      if (cache == n->id)
+        outer = outer * n->style.opacity / 255;
+      else
+        alpha = alpha * n->style.opacity / 255;
     }
     layout->group[i] = group;
     layout->alpha[i] = (uint8_t)alpha;
@@ -579,6 +585,9 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->image = n->image;
       cmd->fit = n->fit;
       cmd->color = 0xff000000u; /* 2.0.0-pre.5: only the alpha is used, as the image's opacity (presence fades) */
+      cmd->picture = n->picture;
+      cmd->picture.external = n->picture.on && ui->external_pictures;
+      cmd->node = n->picture.on ? n->id : 0;
       break;
     default:
       break;
@@ -592,6 +601,12 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->group = layout->group[node_index];
       cmd->layer = layout->cache[node_index];
       cmd->fade = (uint8_t)(255 - layout->outer[node_index]);
+      if (cmd->picture.external) { /* a hole in the output, not in a layer buffer: the layer would only cover it */
+        cmd->color = mp_ui__color_alpha(cmd->color, (uint8_t)(255 - cmd->fade));
+        cmd->base_color = mp_ui__color_alpha(cmd->base_color, (uint8_t)(255 - cmd->fade));
+        cmd->layer = 0;
+        cmd->fade = 0;
+      }
       cmd->box = box;
       cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
       mp_ui__cmd_finish(cmd);

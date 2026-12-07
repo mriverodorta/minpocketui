@@ -569,6 +569,68 @@ static void scene_screen_tone(mp_ui *ui, void *user) {
   mp_ui_screen_end_tone(ui, "Wrong username or password.", MP_UI_TONE_DANGER);
 }
 
+/* 2.0.0-pre.15: Home. Synthetic art behind the curved mask, the shelf (focused first card grown and framed, the
+ * captions of the others), the closed rail; home-drawer: the rail open with the second item selected; home-shortcuts:
+ * the shortcut legend on the closed rail. */
+static uint32_t art_pixels[48 * 36];
+static const mp_ui_image art_image = {sizeof(mp_ui_image), art_pixels, 48, 36, 48, 1, 1};
+
+static void home_card(mp_ui *ui, const mp_ui_shelf_card *card, void *user) {
+  (void)user;
+  static const char *const titles[] = {"Star Quest", "Pixel Rally", "Moon Garden", "Deep Caves", "Sky Post"};
+  mp_ui_shelf_card_view(ui, card,
+                        &(mp_ui_shelf_card_props){.size = sizeof(mp_ui_shelf_card_props),
+                                                  .image = card->index % 2 ? &shot_image : &test_image,
+                                                  .caption = titles[card->index % 5]});
+}
+
+static void home_scene(mp_ui *ui, int mode) {
+  static const mp_ui_nav_item items[] = {{"Search", MP_UI_ICON_INFO, MP_UI_GLYPH_X},
+                                         {"Library", MP_UI_ICON_GRID, MP_UI_GLYPH_A},
+                                         {"Files", MP_UI_ICON_FOLDER, MP_UI_GLYPH_Y},
+                                         {"Settings", MP_UI_ICON_SLIDERS, MP_UI_GLYPH_START}};
+  static unsigned focused, selected = 1;
+  static bool focused_rail;
+  for (int i = 0; i < 48 * 36; ++i) /* a diagonal blend from blue to amber with darker bands */
+    art_pixels[i] = (i % 48 + i / 48) % 12 < 6 ? 0x00406ad0u : 0x00c08a30u;
+  MP_UI_STACK(ui, "home", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    mp_ui_backdrop_art(ui, "art",
+                       &(mp_ui_backdrop_art_props){.size = sizeof(mp_ui_backdrop_art_props), .image = &art_image,
+                                                   .mask = MP_UI_MASK_CURVE, .mask_left = 25, .mask_inset = 4});
+    mp_ui_id shelf = 0;
+    MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_12, .pb = MP_UI_SP_8,
+              .justify = MP_UI_ALIGN_END, .gap = MP_UI_SP_3) {
+      mp_ui_text(ui, "title", "Star Quest", &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_XL});
+      shelf = mp_ui_id_of(ui, "games", 0);
+      mp_ui_shelf(ui, "games", 5, &focused, home_card, NULL,
+                  &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .card_width = 160, .card_height = 112});
+    }
+    mp_ui_id rail = mp_ui_id_of(ui, "rail", 0);
+    mp_ui_nav_rail(ui, "rail", &selected, items, 4,
+                   &(mp_ui_nav_rail_props){.size = sizeof(mp_ui_nav_rail_props), .content = shelf,
+                                           .show_shortcuts = mode == 2});
+    if (!focused_rail) {
+      mp_ui_focus(ui, mode == 1 ? rail : shelf);
+      focused_rail = true;
+    }
+  }
+}
+
+static void scene_home(mp_ui *ui, void *user) {
+  (void)user;
+  home_scene(ui, 0);
+}
+
+static void scene_home_drawer(mp_ui *ui, void *user) {
+  (void)user;
+  home_scene(ui, 1);
+}
+
+static void scene_home_shortcuts(mp_ui *ui, void *user) {
+  (void)user;
+  home_scene(ui, 2);
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -584,7 +646,9 @@ static const struct {
               {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
               {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
               {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200},
-              {"picker", scene_picker, 640, 480}, {"screen-tone", scene_screen_tone, 640, 480}};
+              {"picker", scene_picker, 640, 480}, {"screen-tone", scene_screen_tone, 640, 480},
+              {"home", scene_home, 640, 480}, {"home-drawer", scene_home_drawer, 640, 480},
+              {"home-shortcuts", scene_home_shortcuts, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

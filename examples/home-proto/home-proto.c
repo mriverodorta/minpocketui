@@ -1,33 +1,35 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
-/* mp-ui-home-proto: the MinPocket default Home declared with the public UI 2 API, timed while a direction is held
- * (proposal 0006, milestone 1). Headless; synthetic pictures of the real sizes.
+/* mp-ui-home-proto: the MinPocket default Home built from the UI 2 Home components (Shelf, NavRail, BackdropArt;
+ * proposal 0006), timed while a direction is held. Headless; synthetic pictures of the real sizes.
  *
  *   mp-ui-home-proto [--path 1|3] [--seconds S] [--quick] [--ppm FILE] [--instant] [--no-cache] [--settle N]
+ *                    [--paced] [--art-settle] [--upright] [--mask]
  *
  * --path 1: UI 2 draws everything but the video (background art, cards, text) into an opaque buffer.
- * --path 3: UI 2 draws only its layer (rail, text, captions, focus borders, legend) into a transparent buffer; the
- *           pictures are left to a GPU compositor and are not drawn here (their boxes stay empty).
- * The run holds Right (400 ms delay, 80 ms repeat; Left back at the end of the shelf) for S simulated seconds at
- * 30 frames per second and reports, per frame, the step (declare + layout + diff) and render cost, the damaged
- * area, the copy of the damage into a second buffer (a stand-in for presenting), and the frames over 33 ms.
+ * --path 3: external pictures (mp_ui_set_external_pictures()): UI 2 draws only its layer (rail, text, captions,
+ *           focus frames, legend) into a transparent buffer and lists the pictures for a GPU compositor, which is
+ *           not run here. The "copy" column is then the layer upload: the damaged rectangles copied into a
+ *           texture-sized buffer, as a CPU write into a shared-memory texture costs.
+ * The run holds Right through the engine's own repeat (400 ms delay, 80 ms interval; Left back at the end of the
+ * shelf) for S simulated seconds at 30 frames per second and reports, per frame, the step (declare + layout + diff)
+ * and render cost, the damaged area, the copy of the damage into a second buffer (a stand-in for presenting, or the
+ * upload), and the frames over 33 ms.
  * --ppm writes the shown frame after N more untimed frames (--settle, default 20); --no-cache turns off the layer
- * cache on the rail, details, cards and consoles; --instant ends every transition at once (Artwork transitions:
- * Instant). --paced runs in real time (each frame waits for its 33 ms slot, so the CPU governor sees the real
- * duty cycle) and adds the process CPU time over the wall time. --art-settle changes the background only once the
- * shelf has rested for 220 ms (v1 changes it on every step). --upright renders into an unrotated 960x720 buffer
- * (for measuring what the MP1's 270 degree target costs); --ppm then writes nothing useful.
+ * cache on the details and consoles (the default card keeps its own); --instant turns on reduced motion (Artwork
+ * transitions: Instant). --paced runs in real time (each frame waits for its 33 ms slot, so the CPU governor sees
+ * the real duty cycle) and adds the process CPU time over the wall time. --art-settle changes the background only
+ * once the shelf has rested for 220 ms (v1 changes it on every step). --upright renders into an unrotated 960x720
+ * buffer (for measuring what the MP1's 270 degree target costs); --ppm then writes nothing useful. --mask applies
+ * the curved mask at run time instead of using pictures with the mask already blended in (as v1 stores them).
  *
- * The shelf scrolls as in v1: focus stays on the third card, the row slides 248 px per step with a 220 ms ease-out,
- * the focused card grows to 108 % with a 3 px border, captions fade on unfocused cards, and the background art
- * switches with the focused game. UI 2 has no horizontal scroll container yet (milestone 2 adds the Shelf), so the
- * prototype places the cards itself: a leading spacer, and for the card leaving on the left a cropped view of its
- * picture, which is what clipping at the content edge would draw. */
+ * The shelf scrolls as v1's: focus stays on the third card and the row moves a card per step past it (the Shelf's
+ * MP_UI_SHELF_END), the focused card grows to 108 % with a 3 px frame, captions fade as their card grows, and the
+ * background art switches with the focused game. */
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 #include <minpocket/ui/ui.h>
 
-#include <math.h>
 #include <sys/resource.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -42,43 +44,31 @@ enum {
   ARTS = 6, /* background pictures, cycled through the games */
   CARD_W = 224,
   CARD_H = 160,
-  GAP = 24,
-  STRIDE = CARD_W + GAP,
-  FOCUS_PCT = 108,
-  ANIM_US = 220000,
+  ART_SETTLE_US = 220000,
   FRAME_US = 33333,
   RAIL_W = 60,
   INSET = 40,
   SHELF_W = W - RAIL_W - INSET,
+  MAX_PICTURES = 32,
 };
 
 typedef struct proto {
   int path;
-  bool instant;
-  uint8_t cache; /* MP_UI_CACHE_AUTO, or NONE with --no-cache */
-  bool art_settle; /* --art-settle: the background follows focus only after 220 ms without a step */
-  int art_shown;   /* background shown */
+  uint8_t cache;      /* MP_UI_CACHE_AUTO, or NONE with --no-cache */
+  bool art_settle;    /* --art-settle: the background follows focus only after 220 ms without a step */
+  bool mask;          /* --mask */
+  unsigned art_shown; /* background shown */
   mp_ui_image art[ARTS], card[GAMES], console[CONSOLES], logo;
-  mp_ui_image crop; /* cropped view of the card leaving on the left */
   char title[GAMES][64], meta[GAMES][48], about[GAMES][200];
-  /* motion */
-  int focus, previous;
-  uint64_t moved_at;              /* time of the last focus change */
-  double offset, from, to;        /* shelf scroll in pixels */
-  uint64_t scroll_at;
+  unsigned focus, nav;
+  uint64_t moved_at; /* time of the last focus change */
+  mp_ui_id shelf;
 } proto;
 
 static uint64_t now_us(void) {
   struct timespec ts;
   clock_gettime(CLOCK_MONOTONIC, &ts);
   return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
-}
-
-static double ease_out(double t) {
-  if (t >= 1)
-    return 1;
-  double u = 1 - t;
-  return 1 - u * u * u;
 }
 
 /* ---- synthetic pictures ---- */
@@ -138,107 +128,38 @@ static void make_logo(mp_ui_image *im) {
 
 #define ST(...) (&(mp_ui_style){.size = sizeof(mp_ui_style), __VA_ARGS__})
 
-static double growth(const proto *m, int index, uint64_t now) {
-  double t = m->instant ? 1 : (double)(now - m->moved_at) / ANIM_US;
-  double e = ease_out(t < 0 ? 0 : t);
-  if (index == m->focus)
-    return e;
-  if (index == m->previous)
-    return 1 - e;
-  return 0;
-}
-
-static void card(mp_ui *ui, proto *m, unsigned index, const mp_ui_image *picture, int visible_w, double grow,
-                 bool caption) {
-  int gw = CARD_W * (FOCUS_PCT - 100) / 100, gh = CARD_H * (FOCUS_PCT - 100) / 100;
-  int w = visible_w + (int)lround(gw * grow), h = CARD_H + (int)lround(gh * grow);
-  /* The slot keeps the row's spacing; the card grows around its centre over the neighbours' gaps. */
-  MP_UI__BLOCK(ui, mp_ui_open(ui, "slot", index,
-                              ST(.w = MP_UI_PX(visible_w), .h = MP_UI_PX(CARD_H), .align = MP_UI_ALIGN_CENTER,
-                                 .justify = MP_UI_ALIGN_CENTER))) {
-    MP_UI__BLOCK(ui, mp_ui_open_stack(ui, "card", index,
-                                      ST(.w = MP_UI_PX(w), .h = MP_UI_PX(h), .cache = m->cache,
-                                         .border = grow > 0.5 ? MP_UI_B_3 : 0,
-                                         .border_color = grow > 0.5 ? MP_UI_C_FOCUS : 0))) {
-      if (m->path == 1)
-        mp_ui_image_element(ui, "picture", picture, MP_UI_FIT_STRETCH, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
-      else
-        mp_ui_spacer(ui, "picture"); /* the GPU draws the picture under this layer */
-      if (caption) {
-        MP_UI_COL(ui, "captionArea", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_END) {
-          MP_UI_BOX(ui, "caption", .w = MP_UI_GROW(1), .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_GLASS,
-                    .presence = MP_UI_PRESENCE_FADE) {
-            mp_ui_text(ui, "name", m->title[index % GAMES],
-                       ST(.type = MP_UI_T_XS, .lines = 2, .w = MP_UI_GROW(1), .fg = MP_UI_C_FG));
-          }
-        }
-      }
-    }
-  }
-}
-
-static void shelf(mp_ui *ui, proto *m, uint64_t now) {
-  int first = (int)floor(m->offset / STRIDE);
-  if (first < 0)
-    first = 0;
-  MP_UI_ROW(ui, "games", .w = MP_UI_PX(SHELF_W), .h = MP_UI_PX(CARD_H * FOCUS_PCT / 100 + 4), .gap = 0, .clip = 1,
-            .align = MP_UI_ALIGN_CENTER) {
-    bool placed = false;
-    for (int i = first; i < GAMES; ++i) {
-      double x = i * STRIDE - m->offset;
-      if (x >= SHELF_W)
-        break;
-      if (x + CARD_W <= 0)
-        continue;
-      if (x < 0) {
-        int crop = (int)lround(-x);
-        if (crop >= CARD_W)
-          continue;
-        m->crop = m->card[i];
-        m->crop.pixels = m->card[i].pixels + crop;
-        m->crop.width = CARD_W - crop;
-        m->crop.stride = CARD_W;
-        card(ui, m, (unsigned)i, &m->crop, CARD_W - crop, growth(m, i, now), i != m->focus);
-      } else {
-        int lead = placed ? GAP : (int)lround(x);
-        if (lead > 0)
-          MP_UI__BLOCK(ui, mp_ui_open(ui, "lead", (unsigned)i, ST(.w = MP_UI_PX(lead)))) {}
-        card(ui, m, (unsigned)i, &m->card[i], CARD_W, growth(m, i, now), i != m->focus);
-      }
-      placed = true;
-    }
-  }
-}
-
 /* The declare callback gets the model and the frame time. */
 typedef struct run {
   proto m;
   uint64_t now;
 } run;
 
+static void game_card(mp_ui *ui, const mp_ui_shelf_card *c, void *user) {
+  proto *m = user;
+  mp_ui_shelf_card_view(ui, c,
+                        &(mp_ui_shelf_card_props){.size = sizeof(mp_ui_shelf_card_props), .image = &m->card[c->index],
+                                                  .handle = 100 + c->index, .caption = m->title[c->index]});
+}
+
 static void declare(mp_ui *ui, void *user) {
   run *r = user;
   proto *m = &r->m;
-  uint64_t now = r->now;
-  static const uint16_t icons[] = {MP_UI_ICON_INFO,  MP_UI_ICON_GRID,  MP_UI_ICON_BOOK_OPEN, MP_UI_ICON_CHECK,
-                                   MP_UI_ICON_ALBUM, MP_UI_ICON_GLOBE, MP_UI_ICON_TOOLS,     MP_UI_ICON_SLIDERS};
+  static const mp_ui_nav_item items[] = {
+      {"Search", MP_UI_ICON_INFO, MP_UI_GLYPH_X},       {"Library", MP_UI_ICON_GRID, MP_UI_GLYPH_A},
+      {"Manuals", MP_UI_ICON_BOOK_OPEN, MP_UI_GLYPH_B}, {"Achievements", MP_UI_ICON_CHECK, MP_UI_GLYPH_Y},
+      {"Gallery", MP_UI_ICON_ALBUM, MP_UI_GLYPH_L},     {"Network", MP_UI_ICON_GLOBE, MP_UI_GLYPH_R},
+      {"Tools", MP_UI_ICON_TOOLS, MP_UI_GLYPH_SELECT},  {"Settings", MP_UI_ICON_SLIDERS, MP_UI_GLYPH_START}};
+  if (!m->art_settle || r->now - m->moved_at >= ART_SETTLE_US)
+    m->art_shown = m->focus;
   MP_UI_STACK(ui, "home", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = m->path == 1 ? MP_UI_C_BG : 0) {
-    if (m->path == 1)
-      mp_ui_image_element(ui, "art", &m->art[m->art_shown % ARTS], MP_UI_FIT_STRETCH,
-                          ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
-    else
-      mp_ui_spacer(ui, "art");
+    mp_ui_backdrop_art(ui, "art",
+                       &(mp_ui_backdrop_art_props){.size = sizeof(mp_ui_backdrop_art_props),
+                                                   .image = &m->art[m->art_shown % ARTS],
+                                                   .handle = 1 + m->art_shown % ARTS,
+                                                   .mask = m->mask ? MP_UI_MASK_CURVE : MP_UI_MASK_NONE,
+                                                   .mask_left = 25, .mask_inset = 4});
     MP_UI_ROW(ui, "body", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
-      MP_UI_COL(ui, "rail", .w = MP_UI_PX(RAIL_W), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER, .pt = MP_UI_SP_6,
-                .gap = MP_UI_SP_4, .cache = m->cache) {
-        mp_ui_image_element(ui, "logo", &m->logo, MP_UI_FIT_CONTAIN, NULL);
-        mp_ui_spacer(ui, "push");
-        for (unsigned i = 0; i < sizeof(icons) / sizeof(icons[0]); ++i)
-          MP_UI__BLOCK(ui, mp_ui_open(ui, "nav", i, ST(.h = MP_UI_PX(32), .align = MP_UI_ALIGN_CENTER))) {
-            mp_ui_icon(ui, "icon", icons[i], ST(.fg = MP_UI_C_ACCENT));
-          }
-        MP_UI_BOX(ui, "navEnd", .h = MP_UI_PX(8)) {}
-      }
+      MP_UI_BOX(ui, "railRoom", .w = MP_UI_PX(RAIL_W), .h = MP_UI_PX(1)) {}
       MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_10, .gap = MP_UI_SP_0) {
         MP_UI_ROW(ui, "status", .w = MP_UI_GROW(1), .h = MP_UI_PX(48), .justify = MP_UI_ALIGN_END,
                   .align = MP_UI_ALIGN_CENTER, .pr = MP_UI_SP_2, .gap = MP_UI_SP_4) {
@@ -253,7 +174,14 @@ static void declare(mp_ui *ui, void *user) {
                      ST(.type = MP_UI_T_XS, .lines = 4, .w = MP_UI_PCT(85), .fg = MP_UI_C_FG_MUTED));
           MP_UI_BOX(ui, "below", .h = MP_UI_PX(36)) {}
         }
-        shelf(ui, m, now);
+        MP_UI_ROW(ui, "shelfArea", .w = MP_UI_PX(SHELF_W)) {
+          m->shelf = mp_ui_id_of(ui, "games", 0);
+          unsigned before = m->focus;
+          mp_ui_shelf(ui, "games", GAMES, &m->focus, game_card, m,
+                      &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Play"});
+          if (m->focus != before)
+            m->moved_at = r->now;
+        }
         MP_UI_BOX(ui, "heading", .pt = MP_UI_SP_6, .pb = MP_UI_SP_3) {
           mp_ui_text(ui, "label", "Recently added", ST(.type = MP_UI_T_SM));
         }
@@ -261,9 +189,10 @@ static void declare(mp_ui *ui, void *user) {
                   .cache = m->cache) {
           for (unsigned i = 0; i < CONSOLES; ++i)
             MP_UI__BLOCK(ui, mp_ui_open(ui, "console", i, ST(.w = MP_UI_PX(CARD_W), .h = MP_UI_PX(CARD_H)))) {
-              if (m->path == 1)
-                mp_ui_image_element(ui, "picture", &m->console[i], MP_UI_FIT_STRETCH,
-                                    ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+              mp_ui_picture(ui, "picture",
+                            &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props), .image = &m->console[i],
+                                                   .handle = 200 + i},
+                            ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
             }
         }
       }
@@ -275,27 +204,21 @@ static void declare(mp_ui *ui, void *user) {
         mp_ui_icon(ui, "play", MP_UI_ICON_CHEVRON_RIGHT, ST(.fg = MP_UI_C_FG_MUTED));
       }
     }
+    mp_ui_nav_rail(ui, "rail", &m->nav, items, sizeof(items) / sizeof(items[0]),
+                   &(mp_ui_nav_rail_props){.size = sizeof(mp_ui_nav_rail_props), .logo = &m->logo, .width = RAIL_W,
+                                           .content = m->shelf});
   }
 }
 
-static void press(proto *m, int dir, uint64_t now) {
-  int next = m->focus + dir;
-  if (next < 0 || next >= GAMES)
+/* Holds a direction through the engine's repeat, turning at the ends of the shelf. */
+static void hold(mp_ui *ui, const proto *m, int *dir, uint64_t now) {
+  bool turn = (*dir > 0 && m->focus == GAMES - 1) || (*dir < 0 && m->focus == 0);
+  if (*dir != 0 && !turn)
     return;
-  m->previous = m->focus;
-  m->focus = next;
-  m->moved_at = now;
-  int start = m->focus > 2 ? m->focus - 2 : 0;
-  m->from = m->offset;
-  m->to = start * STRIDE;
-  m->scroll_at = now;
-}
-
-static void advance(proto *m, uint64_t now) {
-  if (!m->art_settle || now - m->moved_at >= ANIM_US)
-    m->art_shown = m->focus;
-  double t = m->instant ? 1 : (double)(now - m->scroll_at) / ANIM_US;
-  m->offset = m->from + (m->to - m->from) * ease_out(t);
+  if (*dir != 0)
+    mp_ui_input(ui, *dir > 0 ? MP_UI_ACT_RIGHT : MP_UI_ACT_LEFT, false, now);
+  *dir = *dir > 0 ? -1 : 1;
+  mp_ui_input(ui, *dir > 0 ? MP_UI_ACT_RIGHT : MP_UI_ACT_LEFT, true, now);
 }
 
 /* Copies the damage of the buffer just rendered into its scanout stand-in; returns the damaged area. */
@@ -353,7 +276,7 @@ int main(int argc, char **argv) {
   double seconds = 10;
   const char *ppm = NULL;
   int settle = 20;
-  bool paced = false, upright = false;
+  bool paced = false, upright = false, instant = false;
   m->path = 1;
   m->cache = MP_UI_CACHE_AUTO;
   for (int i = 1; i < argc; ++i) {
@@ -366,7 +289,9 @@ int main(int argc, char **argv) {
     else if (!strcmp(argv[i], "--ppm") && i + 1 < argc)
       ppm = argv[++i];
     else if (!strcmp(argv[i], "--instant"))
-      m->instant = true;
+      instant = true;
+    else if (!strcmp(argv[i], "--mask"))
+      m->mask = true;
     else if (!strcmp(argv[i], "--settle") && i + 1 < argc)
       settle = atoi(argv[++i]);
     else if (!strcmp(argv[i], "--upright"))
@@ -380,7 +305,7 @@ int main(int argc, char **argv) {
     else {
       fprintf(stderr,
               "usage: %s [--path 1|3] [--seconds S] [--quick] [--ppm FILE] [--instant] [--no-cache]\n"
-              "       [--settle FRAMES] [--paced] [--art-settle] [--upright]\n",
+              "       [--settle FRAMES] [--paced] [--art-settle] [--upright] [--mask]\n",
               argv[0]);
       return 2;
     }
@@ -421,12 +346,14 @@ int main(int argc, char **argv) {
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
   if (!ui)
     return 1;
+  mp_ui_set_reduced_motion(ui, instant);
+  mp_ui_set_external_pictures(ui, m->path == 3);
   mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
   mp_ui_target target = {.size = sizeof(mp_ui_target), .width = upright ? W : H, .height = upright ? H : W,
                          .orientation = upright ? MP_UI_ORIENT_0 : MP_UI_ORIENT_270,
                          .flags = m->path == 3 ? MP_UI_TARGET_TRANSPARENT : 0};
   printf("mp-ui-home-proto %s: path %d, %dx%d at 270 degrees, %.1f s held at 30 fps (%d frames)%s\n",
-         mp_ui_version(), m->path, W, H, seconds, frames, m->instant ? ", instant transitions" : "");
+         mp_ui_version(), m->path, W, H, seconds, frames, instant ? ", instant transitions" : "");
 
   /* Settled first frame (the screen as it opens), then the hold. Simulated time; real cost. */
   uint64_t sim = 1000000;
@@ -434,6 +361,12 @@ int main(int argc, char **argv) {
   uint64_t a = now_us();
   mp_ui_step(ui, declare, &r, sim);
   uint64_t b = now_us();
+  /* The shelf is sized from the first layout and declares its cards on the next step; then it takes focus. */
+  for (int k = 0; k < 3; ++k) {
+    if (k == 1)
+      mp_ui_focus(ui, m->shelf);
+    mp_ui_step(ui, declare, &r, r.now = sim += 1000);
+  }
   target.pixels = buf[0];
   target.age = 0;
   int n = mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
@@ -445,22 +378,19 @@ int main(int argc, char **argv) {
   printf("first frame: step %llu us, render %llu us\n", (unsigned long long)(b - a), (unsigned long long)(c - b));
   memcpy(scan[0], buf[0], (size_t)W * H * 4);
 
-  uint64_t hold = sim + FRAME_US, next_key = hold, wall0 = now_us();
+  uint64_t start = sim + FRAME_US, wall0 = now_us();
   struct rusage ru0, ru1;
   getrusage(RUSAGE_SELF, &ru0);
-  int dir = 1, over = 0, steps = 0, flip = 1;
+  int dir = 0, over = 0, steps = 0, flip = 1;
+  mp_ui_placed_picture placed[MAX_PICTURES];
+  uint64_t shown_pictures = 0;
+  unsigned seen = m->focus;
   for (int f = 0; f < frames; ++f) {
-    sim = hold + (uint64_t)f * FRAME_US;
-    while (next_key <= sim) {
-      if ((dir > 0 && m->focus == GAMES - 1) || (dir < 0 && m->focus == 0))
-        dir = -dir;
-      press(m, dir, next_key);
-      steps++;
-      next_key += next_key == hold ? 400000 : 80000;
-    }
-    advance(m, sim);
+    sim = start + (uint64_t)f * FRAME_US;
+    hold(ui, m, &dir, sim);
     r.now = sim;
-    mp_ui_invalidate(ui);
+    if (m->art_settle && m->art_shown != m->focus && sim - m->moved_at >= ART_SETTLE_US)
+      mp_ui_invalidate(ui); /* the background follows once the shelf has rested */
     a = now_us();
     mp_ui_step(ui, declare, &r, sim);
     b = now_us();
@@ -469,6 +399,8 @@ int main(int argc, char **argv) {
     n = mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
     c = now_us();
     uint64_t px = present(&target, scan[flip], rects, n);
+    if (m->path == 3) /* the host's list of pictures to compose under the layer */
+      shown_pictures += (uint64_t)mp_ui_pictures(ui, placed, MAX_PICTURES);
     uint64_t d = now_us();
     mp_ui_stats st = {.size = sizeof(st)};
     mp_ui_stats_get(ui, &st);
@@ -480,6 +412,10 @@ int main(int argc, char **argv) {
     layout[f] = st.layout_us;
     if (total[f] > FRAME_US)
       over++;
+    if (m->focus != seen) {
+      steps++;
+      seen = m->focus;
+    }
     flip ^= 1;
     if (paced) {
       uint64_t due = wall0 + (uint64_t)(f + 1) * FRAME_US, t = now_us();
@@ -507,18 +443,21 @@ int main(int argc, char **argv) {
   report("step (us)", step, frames);
   report("  layout (us)", layout, frames);
   report("render (us)", render, frames);
-  report("copy (us)", copy, frames);
+  report(m->path == 3 ? "upload (us)" : "copy (us)", copy, frames);
   report("total (us)", total, frames);
   report("damage (px)", area, frames);
+  if (m->path == 3)
+    printf("pictures listed per frame: %.1f\n", (double)shown_pictures / frames);
   mp_ui_stats st = {.size = sizeof(st)};
   mp_ui_stats_get(ui, &st);
   printf("elements %u, commands %u, layers %u (%u KiB), layer hits %u, misses %u\n", st.elements, st.commands,
          st.layers, st.layer_bytes / 1024, st.layer_hits, st.layer_misses);
   if (ppm) {
     /* Let the motion and fades settle (untimed), then write what the display shows. */
+    if (dir != 0) /* let go of the held direction */
+      mp_ui_input(ui, dir > 0 ? MP_UI_ACT_RIGHT : MP_UI_ACT_LEFT, false, sim);
     for (int f = 0; f < settle; ++f) {
       sim += FRAME_US;
-      advance(m, sim);
       r.now = sim;
       mp_ui_invalidate(ui);
       mp_ui_step(ui, declare, &r, sim);

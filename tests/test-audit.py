@@ -7,6 +7,7 @@ Every sample is assembled at run time (the pieces are split) so this file
 itself passes the audit. Each case runs the audit in a fresh temporary tree
 that holds only that one sample and must be rejected; a clean tree must pass.
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -57,6 +58,19 @@ def main():
         result = run_audit(clean)
         if result.returncode != 0:
             failures.append("clean tree was rejected:\n" + result.stderr)
+        # A reviewed golden image without zero bytes is not scanned as text, but only with its listed hash.
+        pixels = "P6\n2 1\n255\nwho" + "@" + "mailbox.net"
+        golden = os.path.join(base, "golden")
+        write(golden, "tests/golden/a.ppm", pixels)
+        digest = hashlib.sha256(pixels.encode()).hexdigest()
+        write(golden, "tests/golden/SHA256SUMS", f"{digest}  a.ppm\n")
+        result = run_audit(golden)
+        if result.returncode != 0:
+            failures.append("approved golden was rejected:\n" + result.stderr)
+        write(golden, "tests/golden/SHA256SUMS", f"{'0' * 64}  a.ppm\n")
+        result = run_audit(golden)
+        if result.returncode == 0 or "e-mail address" not in result.stderr:
+            failures.append("golden with a wrong hash was not scanned as text")
         for index, (rule, (path, text)) in enumerate(CASES.items()):
             tree = os.path.join(base, f"case{index}")
             write(tree, path, text)

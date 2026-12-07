@@ -330,6 +330,129 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
   }
 }
 
+/* ---- Pictures (2.0.0-pre.15) ---- */
+
+/* (delta / radius)^2 in Q16, saturated at 4. The curved mask is v1 Home's (native/asset-cache.c). */
+static uint32_t square_ratio(int64_t delta, int64_t radius) {
+  if (radius <= 0)
+    return 262144;
+  int64_t q = delta * 65536 / radius;
+  if (q > 131072 || q < -131072)
+    return 262144;
+  return (uint32_t)((q * q) >> 16);
+}
+
+/* 3t^2 - 2t^3 in Q16. */
+static uint32_t smooth_q16(uint32_t t) {
+  if (t >= 65536)
+    return 65536;
+  return (uint32_t)(((((uint64_t)t * t) >> 16) * (196608u - 2 * t)) >> 16);
+}
+
+/* The linear edge fade at distance d (pixels from the edge) over n pixels, Q16. */
+static uint32_t edge_q16(int d, int n) {
+  if (n <= 0 || d >= n)
+    return 65536;
+  return (uint32_t)(((int64_t)d * 2 + 1) * 32768 / n);
+}
+
+typedef struct axis_term {
+  uint32_t edge, q; /* edge fades of the two sides, and the mask's square ratio along the axis */
+} axis_term;
+
+static axis_term x_term(const mp_ui__picture_shape *shape, int w, int px) {
+  int left = w * shape->fade[0] / 100, right = w * shape->fade[1] / 100;
+  axis_term t = {(uint32_t)(((uint64_t)edge_q16(px, left) * edge_q16(w - 1 - px, right)) >> 16), 0};
+  if (shape->mask)
+    t.q = square_ratio((int64_t)w - px, (int64_t)w * (100 - shape->mask_left) / 100);
+  return t;
+}
+
+static axis_term y_term(const mp_ui__picture_shape *shape, int h, int py) {
+  int top = h * shape->fade[2] / 100, bottom = h * shape->fade[3] / 100;
+  axis_term t = {(uint32_t)(((uint64_t)edge_q16(py, top) * edge_q16(h - 1 - py, bottom)) >> 16), 0};
+  if (shape->mask)
+    t.q = square_ratio((int64_t)py - h / 2, (int64_t)h * (50 - shape->mask_inset) / 100);
+  return t;
+}
+
+static uint32_t combine(const mp_ui__picture_shape *shape, axis_term a, axis_term b) {
+  uint32_t f = (uint32_t)(((uint64_t)a.edge * b.edge) >> 16);
+  if (shape->mask) {
+    uint32_t q = a.q + b.q;
+    f = q >= 65536 ? 0 : (uint32_t)(((uint64_t)f * smooth_q16(65536 - q)) >> 16);
+  }
+  return f;
+}
+
+uint32_t mp_ui__picture_factor(const mp_ui__picture_shape *shape, int w, int h, int px, int py) {
+  if (!shape || w <= 0 || h <= 0)
+    return 65536;
+  return combine(shape, x_term(shape, w, px), y_term(shape, h, py));
+}
+
+void mp_ui__blit_picture(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
+                         int img_h, int img_stride, int fit, uint32_t opacity, bool opaque,
+                         const mp_ui__picture_shape *shape) {
+  if (!pixels || img_w <= 0 || img_h <= 0 || w <= 0 || h <= 0 || !opacity)
+    return;
+  static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+  enum { COLUMNS = 4096 };
+  static _Thread_local axis_term columns[COLUMNS];
+  int64_t dw = w, dh = h;
+  if (fit == 1 || fit == 2) {
+    bool wide = (int64_t)img_w * h > (int64_t)img_h * w;
+    if ((fit == 1) == wide) {
+      dw = w;
+      dh = (int64_t)img_h * w / img_w;
+    } else {
+      dh = h;
+      dw = (int64_t)img_w * h / img_h;
+    }
+    if (dw < 1)
+      dw = 1;
+    if (dh < 1)
+      dh = 1;
+  }
+  uint32_t force = opaque ? 0xff000000u : 0;
+  int64_t ox = x + (w - dw) / 2, oy = y + (h - dh) / 2;
+  int x0 = x > canvas->clip_x0 ? x : canvas->clip_x0, y0 = y > canvas->clip_y0 ? y : canvas->clip_y0;
+  int x1 = x + w < canvas->clip_x1 ? x + w : canvas->clip_x1, y1 = y + h < canvas->clip_y1 ? y + h : canvas->clip_y1;
+  if (ox > x0)
+    x0 = (int)ox;
+  if (oy > y0)
+    y0 = (int)oy;
+  if (ox + dw < x1)
+    x1 = (int)(ox + dw);
+  if (oy + dh < y1)
+    y1 = (int)(oy + dh);
+  if (x0 >= x1 || y0 >= y1)
+    return;
+  bool table = x1 - x0 <= COLUMNS;
+  if (table)
+    for (int col = x0; col < x1; ++col)
+      columns[col - x0] = x_term(shape, w, col - x);
+  for (int row = y0; row < y1; ++row) {
+    const uint32_t *src = pixels + (size_t)((row - oy) * img_h / dh) * (size_t)img_stride;
+    axis_term ty = y_term(shape, h, row - y);
+    for (int col = x0; col < x1; ++col) {
+      uint32_t f = combine(shape, table ? columns[col - x0] : x_term(shape, w, col - x), ty);
+      /* opacity * f in 8.16; the fraction decides, against the dither threshold, whether to round up */
+      uint32_t value = (uint32_t)(((uint64_t)f * opacity)), a8 = value >> 16;
+      if (a8 < 255 && (value & 65535u) > (uint32_t)bayer[row & 3][col & 3] * 4096u + 2048u)
+        ++a8;
+      if (!a8)
+        continue;
+      uint32_t p = src[(col - ox) * img_w / dw] | force;
+      if (a8 < 255)
+        p = fade_px(p, a8);
+      uint32_t a = p >> 24;
+      uint32_t *d = canvas->pixels + at(canvas, col, row);
+      *d = a == 255 ? p : (a == 0 ? *d : paint_px(canvas, *d, p));
+    }
+  }
+}
+
 void mp_ui__stroke_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, int width, uint32_t argb) {
   if (width <= 0)
     return;

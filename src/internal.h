@@ -30,6 +30,14 @@ struct mp_ui_theme {
 enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, MP_UI__NODE_SPACER, MP_UI__NODE_ICON,
        MP_UI__NODE_CANVAS };
 
+/* A picture's extras (2.0.0-pre.15); on = 0 for a plain image element. */
+typedef struct mp_ui__picture {
+  uint32_t handle;
+  uint8_t on, external; /* external: not drawn, its clip cleared (set by layout) */
+  uint8_t mask, mask_left, mask_inset;
+  uint8_t fade[4];
+} mp_ui__picture;
+
 typedef struct mp_ui__node {
   mp_ui_id id;
   int32_t parent, first, last, next; /* indices, -1 = none */
@@ -43,6 +51,7 @@ typedef struct mp_ui__node {
   uint16_t icon;    /* MP_UI__NODE_ICON */
   uint16_t handles; /* bit per mp_ui_action declared with mp_ui_handles() */
   mp_ui_canvas_props canvas; /* MP_UI__NODE_CANVAS */
+  mp_ui__picture picture;    /* MP_UI__NODE_IMAGE declared by mp_ui_picture() */
 } mp_ui__node;
 
 /* A legend declared with mp_ui_handles(). */
@@ -81,6 +90,8 @@ typedef struct mp_ui__cmd {
   mp_ui_image image;
   uint16_t icon;
   mp_ui_canvas_props canvas;   /* MP_UI__CMD_CANVAS */
+  mp_ui__picture picture;      /* MP_UI__CMD_IMAGE of a picture */
+  mp_ui_id node;               /* MP_UI__CMD_IMAGE of a picture: its element */
   const mp_ui_theme *theme;    /* MP_UI__CMD_CANVAS: for mp_ui_paint_color() */
   uint32_t group;      /* id of the nearest element with presence, 0 = none */
   uint32_t base_color; /* colour before presence opacity (for exit fades) */
@@ -236,6 +247,7 @@ struct mp_ui {
 
   /* motion (motion.c) */
   bool reduced_motion;
+  bool external_pictures; /* 2.0.0-pre.15: mp_ui_set_external_pictures() */
   bool animating_paint;   /* a transition or presence fade is running: lay out again next frame */
   bool animating_declare; /* an mp_ui_animate() value is moving: declare again next frame */
 

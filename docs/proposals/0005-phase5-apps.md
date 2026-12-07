@@ -203,3 +203,26 @@ New functions go in a new symbol-version node; existing structures keep their me
   names never clash with the v1 picker (`mp_ui_picker` is the v1 picker's type), which v1 apps keep. Test `picker`,
   golden `picker`, example `examples/picker` (opendir model) with a headless smoke test. No first-party app uses it
   yet.
+
+## Milestone 8 results (2026-12-07)
+
+Device run on the MP1, each UI 2 app against its v1 version (installed side by side and swapped with the store's
+rollback).
+
+- **Idle wakeups** (app in front, 30-65 s): File Manager 4.0/s (v1 4.1), Screenshots 4.1 (v1 1.0), Input+ 4.1 (v1 1.0),
+  Scraper 1.1 (v1 1.1). Input+ and Screenshots are worse: their loops wait in `mp_client_poll()`, whose transport
+  caps every wait at 250 ms, while the Scraper waits in `mp_client_wait()` until the 1 s heartbeat. The UI 2 host's
+  own loop has the same cap. Whole-device idle power shows no difference beyond drift (1.51-1.53 W either way).
+- **CPU per Down tap**: File Manager 13.7 ms (v1 2.7), Screenshots 2.0 (v1 2.3), Input+ 28.7 (v1 34.0), Scraper 5.3
+  (v1 5.7). The File Manager's cost is its animated focus and scroll (several frames per tap instead of one).
+- **5,000-entry folder**, Down held 10 s: File Manager 30.0 fps, no frame gap over 33.5 ms, 24 % CPU, 1.77 W (v1:
+  12.6 fps, 100 ms gaps, 44 % CPU, 1.96 W).
+- **1,000 screenshots**, Down held 10 s: 16.9 fps, gaps up to 100 ms, 90 % CPU, bound by thumbnail decoding (v1, with
+  a smaller four-column grid: 25.9 fps). Not met.
+- **Speed test** on the same build: Home 678.5 ms, unchanged.
+- Pixels: every app's differences were listed during its milestone; all are approved except two Scraper questions.
+
+Not met, so phase 5 stays open: the idle wakeups of Input+ and Screenshots (and the host loop), and the gallery's
+1,000-picture scroll. Proposed fixes, for review: wait in `mp_client_wait()` (or let the transport sleep until the
+heartbeat) when nothing is animating; profile the gallery's held scroll (decode scheduling, cache size, per-frame
+cost of the grid) before changing it.

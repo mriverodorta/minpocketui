@@ -1,0 +1,104 @@
+# Proposal 0006: phase 6, Home
+
+Status: **draft for owner review (2026-12-07)**. Nothing is built. Scope: roadmap phase 6 in `docs/DESIGN.md` §12
+("Home screen in markup: shelves and carousel with layers and FLIP focus"), with the design in §7 (motion, FLIP), §8
+(markup) and §6 (layers). Like 0001-0005, the API shape and the order of work are reviewed before anything is built.
+
+## Where Home is today
+
+Home is the MinPocket launcher's main screen and the one screen on the boot path. It has three ways to reach the
+display, all in the OS (not in this library):
+
+| Path | When | How |
+|---|---|---|
+| Startup snapshot | first frame at boot | a stored 960x720 frame of the last Home (LZ4, in a reserved slot) copied to the screen; re-rendered offline ~1.5 s after the selection settles and at shutdown |
+| Native fallback | until the SDK scene is ready (after the second display refresh) | hand-written C painters over a compiled default layout, with the v1 motion helpers |
+| Live theme scene | normally | the v1 SDK's scene interpreter (Clay inside it): the theme's compiled `layout.mpl` (`MPSCENE1`) binds semantic models (selected game, shelves, navigation) to node types `overlay`, `row`, `column`, `panel`, `image`, `icon`, `text`, `spacer`, `collection`, `shelf`, `carousel`, `preload`; drawn by the GPU compositor, with the preview video sampled from NV12 buffers |
+
+What the default theme shows: full-screen background art with a curved mask and fades, the preview video, a 60 px
+navigation rail that opens into a 288 px drawer, the selected game's title, metadata and description, and two shelves
+(games, consoles) of 224x160 cards that grow to 108 % with a 3 px accent border on focus, captions that fade on the
+unfocused cards, an R2 play/stop legend, and an M-hold shortcut legend placed by hand. Four themes ship
+(0-3); users pick one in Settings > Appearance. Shelves scroll at 220 ms; the launcher presents at 30 fps.
+
+Constraints that phase 6 must keep (owner rules): Home in front in under 750 ms (today ~675-680 ms), nothing new
+before the second display refresh, the startup snapshot, the approved look of every theme, controller behaviour
+(D-pad, repeat 400/80 ms, R2 preview, shortcut keys), battery use while idle and while the video plays.
+
+## Goal and exit
+
+Home is declared with UI 2: the theme scenes become UI 2 markup that compiles to the same node records as the C API
+(DESIGN §8), the shelf/carousel/rail become UI 2 components that apps can use too, and the v1 scene interpreter is no
+longer needed by Home. Exit, measured on the MP1:
+- every shipped theme's Home matches its v1 device capture, or each difference is listed and approved;
+- carousel and shelf scrolling at 30 fps with no missed frames, CPU per frame within the §6.7 budget, and the preview
+  video at its own rate with no extra copies;
+- idle and video-playing power not worse than v1 (A/B on battery);
+- the speed test unchanged within noise (Home < 750 ms; the snapshot path untouched);
+- the offline snapshot rendered by the same UI 2 tree, pixel-identical to the live first frame.
+
+## The main open question: who draws Home
+
+Live Home today is composited by the GPU (background art, cards and the NV12 video as textures). UI 2 renders in
+software with NEON blending and a layer cache, which measured cheaper than the GPU for app screens, but Home is the
+heaviest screen: a full-screen picture, eight to ten large cards moving every frame and a video under them.
+Three ways:
+
+1. **UI 2 software rendering for everything but the video**, the video kept on its own hardware plane or GPU texture
+   under a transparent UI 2 layer. Simplest model; needs a measurement that full-screen scrolling fits 33 ms.
+2. **UI 2 lays out and the GPU compositor draws** (a UI 2 render backend that emits textured quads for images and the
+   layer cache). Keeps today's frame costs; a new backend to maintain.
+3. **Hybrid**: UI 2 layers (cached) for text, rail and legends; the GPU composes those layers with the art and the
+   video. Closest to DESIGN §6 (layers), most moving parts.
+
+Proposed: decide by measurement in milestone 1 (a prototype of the default Home scene in UI 2, timed on the MP1 in
+options 1 and 3), then the owner picks.
+
+## Order of work
+
+Each milestone ends with tests and goldens, and the ones marked *device* with an MP1 measurement.
+
+1. **Reference captures and the draw-path prototype** (device): v1 captures of every theme (Home, drawer open,
+   preview playing, empty library); the default theme declared in C with UI 2 and timed while scrolling in the draw
+   paths above. Owner chooses the path.
+2. **Components:** Shelf/Carousel (horizontal virtualised collection with focus growth via FLIP, `focus-start`
+   scrolling, caption fades), Rail with an expanding drawer, background art with masks and fades, a Preload hint, and
+   a ShortcutLegend for the M-hold legend. Goldens and a scroll benchmark.
+3. **Markup:** the scene format as UI 2 markup (same node types and props as the C API), a compiler that reads today's
+   theme JSON so the four shipped themes and user themes keep working, and the rejection rules (unknown props, missing
+   tokens, unreachable focus). Goldens of each shipped theme against the reference captures.
+4. **Home in the launcher on UI 2** (OS, device), after the second refresh as today; the native fallback and the
+   snapshot copy stay. Speed test, pixels, frame timing, power A/B.
+5. **Snapshot renderer** (`minpocket-library refresh`) on the same UI 2 tree; pixel identity with the live frame.
+6. **Detail and Library pages** (open items in the OS inventory): the game detail page as a scene screen; the legacy
+   Library page moved or removed after a reachability check.
+
+## API sketch
+
+```c
+/* A horizontal collection of cards; the focused card grows (FLIP, no relayout) and the row scrolls to keep it at the
+ * start. card(ui, index, user) declares one card; only the visible ones and the preload window are declared. */
+bool mp_ui_shelf(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_shelf_card_fn card,
+                 void *user, const mp_ui_shelf_props *props); /* item size, spacing, focus percent, border, scroll */
+void mp_ui_rail(...);            /* exists (settings); gains the expanding drawer with labels and a wordmark */
+void mp_ui_backdrop_art(mp_ui *ui, const char *key, const mp_ui_image *art, const mp_ui_art_props *props);
+                                 /* mask (curved), left/bottom fades, cross-fade on change */
+int  mp_ui_markup_load(mp_ui *ui, const void *compiled, size_t bytes, const mp_ui_markup_bindings *bindings);
+void mp_ui_markup_declare(mp_ui *ui, const char *screen);   /* declares a compiled screen inside the tree */
+```
+
+New functions go in a new symbol-version node; the `MPSCENE1` reader stays in the v1 SDK until phase 7.
+
+## What stays out
+
+- New Home features (search, favourites screens, collections) beyond what themes already show.
+- Changing the boot path: the snapshot copy and the native fallback stay as they are.
+- Removing the v1 library and the v1 scene interpreter (phase 7).
+
+## Questions for review
+
+1. Draw path: decide by the milestone 1 measurement, or do you already prefer one (software, GPU backend, hybrid)?
+2. Themes: must user-made themes in today's JSON keep working unchanged (a compatible compiler), or may the format
+   change with a converter and a new `runtime_minimums` entry?
+3. Order: Home first and the detail/Library pages after (as above), or the pages first as smaller steps?
+4. Differences from today's look: allow small token-driven ones listed for approval, as in phases 4 and 5?

@@ -1,0 +1,250 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* Collections through the public API: a virtualised List (only the rows that fit are declared, whatever the count),
+ * moving, holding, paging, wrapping and leaving at the ends, Accept and the screen's own actions, the empty state,
+ * and the timers of Progress and Spinner. Ends with the long-list benchmark: a step costs the same with 50 and with
+ * 5,000 entries. */
+#include <minpocket/ui/ui.h>
+
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+
+#define CHECK(cond)                                                                                                    \
+  do {                                                                                                                 \
+    if (!(cond)) {                                                                                                     \
+      fprintf(stderr, "%s:%d: check failed: %s\n", __FILE__, __LINE__, #cond);                                         \
+      return 1;                                                                                                        \
+    }                                                                                                                  \
+  } while (0)
+
+typedef struct model {
+  unsigned count, focused, rows_declared, lowest, highest;
+  bool wrap, pages, opened, busy, spinner;
+  unsigned marked, marks;
+  mp_ui_id list, button;
+} model;
+
+static void row(mp_ui *ui, unsigned index, void *user) {
+  model *m = user;
+  m->rows_declared++;
+  if (index < m->lowest)
+    m->lowest = index;
+  if (index > m->highest)
+    m->highest = index;
+  char title[32];
+  snprintf(title, sizeof(title), "Entry %u", index);
+  mp_ui_list_item(ui, &(mp_ui_list_item_props){.size = sizeof(mp_ui_list_item_props), .icon = MP_UI_ICON_FOLDER,
+                                                .title = title, .detail = "4 KiB", .selected = index == m->marked});
+}
+
+static void actions(mp_ui *ui, unsigned focused, void *user) {
+  model *m = user;
+  mp_ui_handles(ui, MP_UI_ACT_SECONDARY, "Mark");
+  if (mp_ui_took(ui, MP_UI_ACT_SECONDARY)) {
+    m->marked = focused;
+    m->marks++;
+  }
+}
+
+static void declare(mp_ui *ui, void *user) {
+  model *m = user;
+  m->rows_declared = 0;
+  m->lowest = ~0u;
+  m->highest = 0;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    m->button = mp_ui_id_of(ui, "above", 0);
+    mp_ui_open(ui, "above", 0, &(mp_ui_style){.size = sizeof(mp_ui_style), .h = MP_UI_PX(30), .w = MP_UI_GROW(1),
+                                               .focus = MP_UI_FOCUSABLE});
+    mp_ui_close(ui);
+    m->list = mp_ui_id_of(ui, "list", 0);
+    if (mp_ui_list(ui, "list", m->count, &m->focused, row, m,
+                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .wrap = m->wrap, .pages = m->pages,
+                                       .accept = "Open", .actions = actions, .actions_user = m,
+                                       .empty = &(mp_ui_empty_state_props){.title = "Empty folder"}}))
+      m->opened = true;
+    if (m->busy)
+      mp_ui_progress(ui, "busy", -1, NULL);
+    if (m->spinner)
+      mp_ui_spinner(ui, "spinner", NULL);
+    mp_ui_legend_bar(ui, "legend", NULL);
+  }
+}
+
+static uint64_t now = 1000000;
+
+static int64_t settle(mp_ui *ui, model *m) {
+  int64_t due = mp_ui_step(ui, declare, m, now);
+  for (int i = 0; i < 20 && due == 0; ++i)
+    due = mp_ui_step(ui, declare, m, now += 1);
+  return due;
+}
+
+/* Steps until nothing moves (focus colours ease for a while), then returns the step's answer. */
+static int64_t rest(mp_ui *ui, model *m) {
+  int64_t due = settle(ui, m);
+  for (int i = 0; i < 100 && due != MP_UI_IDLE && due <= 33334; ++i)
+    due = mp_ui_step(ui, declare, m, now += (uint64_t)(due > 0 ? due : 1));
+  return due;
+}
+
+static void press(mp_ui *ui, model *m, mp_ui_action action) {
+  now += 200000;
+  mp_ui_input(ui, action, true, now);
+  mp_ui_input(ui, action, false, now);
+  mp_ui_step(ui, declare, m, now);
+  settle(ui, m);
+}
+
+static mp_ui_id row_id(const model *m, unsigned index) {
+  return mp_ui_id_child(mp_ui_id_child(m->list, "rows", 0), "row", index);
+}
+
+static bool declared(const mp_ui *ui, const model *m, unsigned index) {
+  mp_ui_rect box;
+  return mp_ui_element_box(ui, row_id(m, index), &box) == 0;
+}
+
+static double step_us(mp_ui *ui, model *m, int presses) {
+  struct timespec a, b;
+  clock_gettime(CLOCK_MONOTONIC, &a);
+  for (int i = 0; i < presses; ++i) {
+    now += 200000;
+    mp_ui_input(ui, MP_UI_ACT_DOWN, true, now);
+    mp_ui_input(ui, MP_UI_ACT_DOWN, false, now);
+    mp_ui_step(ui, declare, m, now);
+  }
+  clock_gettime(CLOCK_MONOTONIC, &b);
+  return ((b.tv_sec - a.tv_sec) * 1e9 + (b.tv_nsec - a.tv_nsec)) / 1e3 / presses;
+}
+
+int main(void) {
+  /* 600 logical pixels: 30 above, the legend bar below, 39-pixel rows. */
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 640, .height = 600});
+  CHECK(ui);
+  model m = {.count = 5000, .marked = ~0u};
+  settle(ui, &m);
+  CHECK(mp_ui_last_error(ui) == 0);
+  mp_ui_focus(ui, m.list);
+  settle(ui, &m);
+  CHECK(mp_ui_has_focus(ui, m.list, false));
+
+  /* Only the rows that fit are declared, from the top. */
+  unsigned fit = m.rows_declared;
+  CHECK(fit >= 10 && fit <= 15);
+  CHECK(m.lowest == 0 && m.highest == fit - 1);
+  CHECK(declared(ui, &m, 0) && declared(ui, &m, fit - 1) && !declared(ui, &m, fit));
+
+  /* Down to the last visible row keeps the window; one more scrolls it by one row. */
+  for (unsigned i = 0; i + 1 < fit; ++i)
+    press(ui, &m, MP_UI_ACT_DOWN);
+  CHECK(m.focused == fit - 1 && m.lowest == 0);
+  press(ui, &m, MP_UI_ACT_DOWN);
+  CHECK(m.focused == fit && m.lowest == 1 && m.highest == fit);
+  CHECK(declared(ui, &m, fit));
+  CHECK(m.rows_declared == fit);
+
+  /* Holding Down repeats (400 ms, then every 80 ms) and the window follows. */
+  unsigned before = m.focused;
+  now += 200000;
+  mp_ui_input(ui, MP_UI_ACT_DOWN, true, now);
+  mp_ui_step(ui, declare, &m, now);
+  for (int i = 0; i < 20; ++i)
+    mp_ui_step(ui, declare, &m, now += 50000); /* 1 s held */
+  mp_ui_input(ui, MP_UI_ACT_DOWN, false, now);
+  settle(ui, &m);
+  CHECK(m.focused >= before + 6 && m.focused <= before + 10);
+  CHECK(m.highest == m.focused && m.rows_declared == fit);
+
+  /* Accept opens; X (the screen's action) marks the focused row. */
+  press(ui, &m, MP_UI_ACT_ACCEPT);
+  CHECK(m.opened);
+  press(ui, &m, MP_UI_ACT_SECONDARY);
+  CHECK(m.marks == 1 && m.marked == m.focused);
+
+  /* Up on the first row leaves the list (focus moves to the element above). */
+  m.focused = 1;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(m.lowest == 1);
+  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(m.focused == 0 && mp_ui_has_focus(ui, m.list, false));
+  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(m.focused == 0 && mp_ui_has_focus(ui, m.button, false));
+  mp_ui_focus(ui, m.list);
+  settle(ui, &m);
+
+  /* With wrap, Up on the first row goes to the last one, and the window ends there. */
+  m.wrap = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(m.focused == m.count - 1 && m.highest == m.count - 1 && m.lowest == m.count - fit);
+  press(ui, &m, MP_UI_ACT_DOWN);
+  CHECK(m.focused == 0 && m.lowest == 0);
+  m.wrap = false;
+
+  /* Pages: L1/R1 move by the rows that fit. */
+  m.pages = true;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  press(ui, &m, MP_UI_ACT_PAGE_NEXT);
+  CHECK(m.focused == fit);
+  press(ui, &m, MP_UI_ACT_PAGE_NEXT);
+  CHECK(m.focused == 2 * fit);
+  press(ui, &m, MP_UI_ACT_PAGE_PREV);
+  CHECK(m.focused == fit);
+  m.pages = false;
+
+  /* A shorter collection keeps *focused in range; an empty one shows the empty state and no rows. */
+  m.count = 3;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(m.focused == 2 && m.rows_declared == 3);
+  m.count = 0;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(m.focused == 0 && m.rows_declared == 0);
+  mp_ui_rect box;
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_child(m.list, "rows", 0), "empty", 0), &box) == 0);
+  CHECK(mp_ui_last_error(ui) == 0);
+
+  /* Idle lists need no wakeups; a busy bar asks for about 30 frames a second, a spinner for ten steps. */
+  m.count = 50;
+  mp_ui_invalidate(ui);
+  CHECK(rest(ui, &m) == MP_UI_IDLE);
+  m.busy = true;
+  mp_ui_invalidate(ui);
+  int64_t due = settle(ui, &m);
+  CHECK(due > 0 && due <= 33334);
+  m.busy = false;
+  m.spinner = true;
+  mp_ui_invalidate(ui);
+  due = settle(ui, &m);
+  CHECK(due > 0 && due <= 100000);
+  m.spinner = false;
+  mp_ui_invalidate(ui);
+  CHECK(rest(ui, &m) == MP_UI_IDLE);
+  CHECK(mp_ui_last_error(ui) == 0);
+  mp_ui_destroy(ui);
+
+  /* Long-list benchmark: Down steps (declare, layout, diff) with 50 and 5,000 entries. */
+  double cost[2];
+  unsigned counts[2] = {50, 5000};
+  for (int k = 0; k < 2; ++k) {
+    mp_ui *bench = mp_ui_create(&(mp_ui_config){.width = 640, .height = 600});
+    model b = {.count = counts[k], .marked = ~0u, .wrap = true};
+    settle(bench, &b);
+    mp_ui_focus(bench, b.list);
+    settle(bench, &b);
+    step_us(bench, &b, 20); /* warm up */
+    cost[k] = step_us(bench, &b, 400);
+    CHECK(b.rows_declared == fit);
+    mp_ui_destroy(bench);
+  }
+  printf("list step: %.1f us with 50 entries, %.1f us with 5000 (rows declared: %u)\n", cost[0], cost[1], fit);
+  CHECK(cost[1] < cost[0] * 3 + 50); /* virtualised: no cost per entry */
+  puts("collections: virtualised list, focus, repeat, pages, wrap, actions, empty state and timers passed.");
+  return 0;
+}

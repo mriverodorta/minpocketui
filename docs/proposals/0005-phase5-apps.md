@@ -125,3 +125,22 @@ New functions go in a new symbol-version node; existing structures keep their me
   `runtime_minimums`. Version strings compare like `strverscmp`, so the final release will be named `2.0.0-r1`.
 - **Device**: the OS image now installs both runtimes. Speed test unchanged: Home 675 ms (median of 6),
   boot-to-game 2138 ms.
+
+## Milestone 2 results (2026-12-06)
+
+- **List and ListItem** (`mp_ui_list()`, `mp_ui_list_item()`): the list is one focusable element that keeps the
+  focused index, declares only the rows that fit and scrolls by whole rows, with a scrollbar, hold-to-repeat, optional
+  wrap and L1/R1 paging, an Accept legend and a callback for the screen's own row actions (mark, actions menu). Up and
+  Down on the first and last row are left to the screen unless the list wraps. ListItem has an icon or small image,
+  the title with an ellipsis, a detail on the right and a multi-select mark.
+- **EmptyState**, **Progress** (determinate and busy) and **Spinner**; the busy bar and the spinner time their own
+  frames, so hosts need no timers.
+- **Long-list benchmark** (`tests/test-collections.c`, Linux aarch64 container on the development Mac): a Down step
+  costs 31.2 us with 50 entries and 33.2 us with 5,000; both declare the same 13 rows.
+- **Golden** `collections`; tests pass with gcc and clang (warnings as errors), clang ASan+UBSan and musl.
+- New in the API: `MP_UI_FEATURE_COLLECTIONS` and the size token `row-list` (39, the v1 file manager's row). Look
+  differences for the milestone 3 review: the focused row uses the settings rows' focus colours (light background,
+  dark text) rather than v1's darker highlight, and the built-in icons have no file-type icons yet (needed in
+  milestone 3).
+- One limit: the layout engine fits rows to the width only when they are not clipped, so a list lays itself out once
+  before it declares rows: its very first frame is empty for one step.

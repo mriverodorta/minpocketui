@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## Unreleased (2.0.0-pre.6)
+
+Phase 5 (apps), as approved in [proposal 0005](docs/proposals/0005-phase5-apps.md): milestone 2.
+
+- Collections (`MP_UI_FEATURE_COLLECTIONS`): `mp_ui_list()` and `mp_ui_list_item()`, a virtualised list that declares
+  only the rows that fit (a step costs the same with 5,000 entries as with 50), with whole-row scrolling, a
+  scrollbar, hold-to-repeat, optional wrap and L1/R1 paging, an Accept legend and the screen's own row actions;
+  `mp_ui_empty_state()`; `mp_ui_progress()` (determinate or busy) and `mp_ui_spinner()`, which time their own frames.
+- Token `MP_UI_SZ_ROW_LIST` (`row-list`, 39): list row height, as the v1 file manager's rows.
+
 ## 2.0.0-pre.5 (2026-12-06)
 
 Phase 4 (overlays), as approved in [proposal 0004](docs/proposals/0004-phase4-overlays.md).

@@ -272,6 +272,44 @@ static void scene_switcher(mp_ui *ui, void *user) {
   }
 }
 
+/* Collections: a long list with icons, details, a marked row and its scrollbar, an empty list, a progress bar, a
+ * busy bar and a spinner. */
+static const char *const names[] = {"Apps", "Bios", "Palettes", "Roms", "Saves", "Screenshots", "States", "System"};
+
+static void list_row(mp_ui *ui, unsigned index, void *user) {
+  (void)user;
+  char detail[16];
+  snprintf(detail, sizeof(detail), "%u KiB", index * 37 % 900 + 4);
+  mp_ui_list_item(ui, &(mp_ui_list_item_props){.size = sizeof(mp_ui_list_item_props),
+                                                .icon = index < 8 ? MP_UI_ICON_FOLDER : MP_UI_ICON_BOOK_OPEN,
+                                                .title = index < 8 ? names[index] : "A rather long file name.txt",
+                                                .detail = index < 8 ? NULL : detail, .selected = index == 2});
+}
+
+static void scene_collections(mp_ui *ui, void *user) {
+  (void)user;
+  static unsigned focused = 9, other = 0;
+  MP_UI_ROW(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2, .gap = MP_UI_SP_4, .bg = MP_UI_C_BG,
+            .fg = MP_UI_C_FG, .type = MP_UI_T_SM) {
+    MP_UI_COL(ui, "left", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      mp_ui_list(ui, "files", 40, &focused, list_row, NULL,
+                 &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Open"});
+    }
+    MP_UI_COL(ui, "right", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_4) {
+      MP_UI_COL(ui, "empty", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE) {
+        mp_ui_list(ui, "none", 0, &other, list_row, NULL,
+                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props),
+                                       .empty = &(mp_ui_empty_state_props){
+                                           .size = sizeof(mp_ui_empty_state_props), .icon = MP_UI_ICON_FOLDER,
+                                           .title = "Empty folder", .hint = "Copy files here from the other side."}});
+      }
+      mp_ui_progress(ui, "copy", 40, NULL);
+      mp_ui_progress(ui, "busy", -1, NULL);
+      mp_ui_spinner(ui, "spinner", NULL);
+    }
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -281,7 +319,8 @@ static const struct {
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
-              {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300}};
+              {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
+              {"collections", scene_collections, 720, 448}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

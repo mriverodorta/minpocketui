@@ -115,6 +115,7 @@ typedef enum mp_ui_size {
   MP_UI_SZ_DIALOG_MAX,
   MP_UI_SZ_GLYPH, /* button glyph cell */
   MP_UI_SZ_LEGEND_SLOTS, /* width shared by slotted legend items */
+  MP_UI_SZ_ROW_LIST,     /* 2.0.0-pre.6: list row height */
   MP_UI_SZ_COUNT_
 } mp_ui_size;
 

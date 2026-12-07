@@ -202,6 +202,78 @@ The keyboard behaves as PocketKeys does today:
 
 One keyboard is open at a time. Its text is erased from memory when it closes and when the engine is destroyed.
 
+## Collections (2.0.0-pre.6)
+
+`MP_UI_FEATURE_COLLECTIONS`: List, ListItem, EmptyState, Progress and Spinner, for long collections and work in
+progress (proposal 0005, milestone 2). `tests/test-collections.c` drives them; the `collections` golden shows them.
+
+### List and ListItem
+
+```c
+static void row(mp_ui *ui, unsigned index, void *user) {
+  const folder *f = user;
+  mp_ui_list_item(ui, &(mp_ui_list_item_props){.icon = f->entries[index].icon,
+                                                .title = f->entries[index].name, .detail = f->entries[index].size,
+                                                .selected = f->entries[index].marked});
+}
+
+static void actions(mp_ui *ui, unsigned focused, void *user) {
+  mp_ui_handles(ui, MP_UI_ACT_SECONDARY, "Mark");
+  if (mp_ui_took(ui, MP_UI_ACT_SECONDARY))
+    toggle_mark(user, focused);
+}
+
+/* in the declare callback */
+if (mp_ui_list(ui, "files", f->count, &f->focused, row, f,
+               &(mp_ui_list_props){.accept = "Open", .actions = actions, .actions_user = f,
+                                   .empty = &(mp_ui_empty_state_props){.title = "Empty folder"}}))
+  open_entry(f, f->focused);
+```
+
+The list is one focusable element; the screen owns the focused row's index. Only the rows that fit are declared:
+`row()` is called for the visible indices, inside a row box the list has opened and lit, so 5,000 entries cost the
+same as 50 (the test measures a step with both). The list scrolls by whole rows to keep the focused one in view, and
+draws a 2-pixel scrollbar when not every row fits.
+
+- Up and Down move, repeating while held. On the first and last row they are left to the screen, so focus can move
+  to whatever is above or below; `wrap` makes them go round instead. `pages` makes L1/R1 move by the rows that fit.
+- `accept` sets Accept's legend and makes `mp_ui_list()` return `true` when it is pressed on a row. Other actions on
+  the focused row (mark, an actions menu) are declared by `actions`, which runs while the list element is open.
+- Rows are `row_height` tall (`MP_UI_SZ_ROW_LIST`, 39 pixels, the v1 file manager's rows) with `gap` between them.
+  The focused row shows the focus colours and a 2-pixel accent mark on its left while the list has focus, and a
+  quieter surface colour when focus is elsewhere (the other pane of a two-pane screen).
+- The list lays itself out once before it declares rows: on its very first frame it is empty for one step and asks
+  to be declared again at once.
+- With `count` 0 the list shows `empty`, an EmptyState, in its place.
+
+`mp_ui_list_item()` is the usual row content: an icon (or a small image fitted into the icon cell), the title on one
+line with an ellipsis, and a detail on the right. `selected` marks the row for multi-select (a check and the accent
+colour); the selection itself belongs to the screen. A row callback may declare anything else instead.
+
+### EmptyState
+
+```c
+mp_ui_empty_state(ui, "none", &(mp_ui_empty_state_props){.icon = MP_UI_ICON_ALBUM, .title = "No screenshots yet",
+                                                          .hint = "Press M + R1 to save the screen."});
+```
+
+An icon, a title and a hint that wraps, centred in the space it is given.
+
+### Progress and Spinner
+
+```c
+mp_ui_progress(ui, "copy", percent, NULL);  /* 0-100 */
+mp_ui_progress(ui, "scan", -1, NULL);       /* busy */
+mp_ui_spinner(ui, "wait", NULL);
+```
+
+Progress is a bar with the slider track's height: filled to `percent`, or, with a negative percent, a quarter-width
+segment that sweeps from one end to the other and back every 1.2 s. The style may set its width. The Spinner is eight
+6-pixel cells around a square with one lit cell going round, ten steps a second (`style.fg` colours the lit cell).
+Both ask the engine for their next frame themselves (about 30 a second while busy, ten for the spinner) and need
+nothing from the host; a determinate bar is idle until its value changes. With reduced motion the busy segment stays
+in the middle; the spinner keeps stepping, since it is the only sign that work goes on.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

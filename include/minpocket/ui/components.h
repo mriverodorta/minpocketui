@@ -268,6 +268,70 @@ typedef struct mp_ui_text_field_props {
 MP_UI_API bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text, size_t capacity,
                                 const mp_ui_text_field_props *props);
 
+/* ---- Collections (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS) ---- */
+
+/* EmptyState: an icon, a title and a hint, centred in the space it is given (an empty folder, no screenshots yet). */
+typedef struct mp_ui_empty_state_props {
+  uint32_t size;     /* sizeof(mp_ui_empty_state_props); 0 is accepted for literals */
+  uint16_t icon;     /* mp_ui_icon_id; 0 = none */
+  const char *title; /* one line */
+  const char *hint;  /* wraps; NULL = none */
+} mp_ui_empty_state_props;
+
+MP_UI_API void mp_ui_empty_state(mp_ui *ui, const char *key, const mp_ui_empty_state_props *props);
+
+/* List: a column of rows for long collections. The list is one focusable element that keeps *focused (the focused
+ * row's index) itself, and declares only the rows that fit: row(ui, index, user) is called for each of them, inside a
+ * row box the list has opened and lit, so a folder of thousands of entries costs the same as a page of them. It
+ * scrolls by whole rows to keep *focused in view and shows a scrollbar when not every row fits. Up and Down move (the
+ * engine repeats them while held); on the first or last row they are left to the screen, so focus can move on, unless
+ * wrap is set. */
+typedef void (*mp_ui_list_row_fn)(mp_ui *ui, unsigned index, void *user);
+/* Declares the list's own further actions for the focused row with mp_ui_handles()/mp_ui_took(): the list element is
+ * the one open (X to mark, Y for actions...). */
+typedef void (*mp_ui_list_actions_fn)(mp_ui *ui, unsigned focused, void *user);
+
+typedef struct mp_ui_list_props {
+  uint32_t size;                        /* sizeof(mp_ui_list_props); 0 is accepted for literals */
+  uint8_t row_height;                   /* mp_ui_size; 0 = MP_UI_SZ_ROW_LIST */
+  uint8_t gap;                          /* mp_ui_space between rows; 0 = none */
+  bool wrap;                            /* Up on the first row goes to the last one and Down on the last to the first */
+  bool pages;                           /* L1/R1 move a page up or down */
+  const char *accept;                   /* Accept's legend on a row; NULL: the list leaves Accept to the screen */
+  mp_ui_list_actions_fn actions;        /* may be NULL */
+  void *actions_user;
+  const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
+} mp_ui_list_props;
+
+/* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the row
+ * *focused (only with props->accept). props may be NULL. */
+MP_UI_API bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_list_row_fn row,
+                          void *user, const mp_ui_list_props *props);
+
+/* ListItem: the usual content of a list row: an icon or a small image, the title (one line, ellipsis) and a detail
+ * on the right (a size, a date). selected marks the row for multi-select: a check before the title, both in the
+ * accent colour. Call it only inside a row callback of mp_ui_list(); it takes the row's focus look. */
+typedef struct mp_ui_list_item_props {
+  uint32_t size;            /* sizeof(mp_ui_list_item_props); 0 is accepted for literals */
+  uint16_t icon;            /* mp_ui_icon_id; 0 = none */
+  const mp_ui_image *image; /* ARGB, fitted into the icon cell, in place of icon; NULL = none */
+  const char *title;
+  const char *detail;       /* NULL = none */
+  bool selected;
+  bool disabled;            /* dimmed */
+} mp_ui_list_item_props;
+
+MP_UI_API void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props);
+
+/* Progress: a bar for a known amount (percent 0-100), or a busy bar (percent < 0) whose segment sweeps back and forth.
+ * style may set the width (default: grow); the height is the slider track's. While busy, the engine declares again
+ * about 30 times a second; with reduced motion the segment stays still in the middle. */
+MP_UI_API void mp_ui_progress(mp_ui *ui, const char *key, int percent, const mp_ui_style *style);
+
+/* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
+ * lit cell's colour). */
+MP_UI_API void mp_ui_spinner(mp_ui *ui, const char *key, const mp_ui_style *style);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

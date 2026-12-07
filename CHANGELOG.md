@@ -3,7 +3,19 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## Unreleased (2.0.0-pre.9)
+## 2.0.0-pre.10 (2026-12-07)
+
+Phase 5 (apps), milestone 5: Canvas, for the input tester.
+
+- `mp_ui_canvas()` with `mp_ui_canvas_props` (paint callback, user data, revision): custom painting inside the layout,
+  clipped to its box and repainted only where it changed; an unchanged revision repaints nothing
+  (`MP_UI_FEATURE_CANVAS`, feature 18).
+- Painter: `mp_ui_paint_fill`, `mp_ui_paint_frame`, `mp_ui_paint_circle`, `mp_ui_paint_disc`, `mp_ui_paint_text`,
+  `mp_ui_paint_text_width` and `mp_ui_paint_color` (theme role colours), in logical pixels from the box, scaled and
+  turned by the engine.
+- Golden `canvas`; test `paint` (placement, clipping, revision damage, scale 2).
+
+## 2.0.0-pre.9 (2026-12-07)
 
 Phase 5 (apps), milestone 4: the owner's compact drawer (round 5) and its animation.
 

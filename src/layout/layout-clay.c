@@ -203,6 +203,8 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
     }
     d.image.imageData = (void *)&n->image;
   }
+  if (n->kind == MP_UI__NODE_CANVAS && n->canvas.paint)
+    d.custom.customData = (void *)&n->canvas;
   if (n->kind == MP_UI__NODE_ICON) {
     int iw = 0, ih = 0;
     mp_ui__icon_mask(n->icon, &iw, &ih);
@@ -540,6 +542,18 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       break;
     }
     case CLAY_RENDER_COMMAND_TYPE_CUSTOM:
+      if (n->kind == MP_UI__NODE_CANVAS && n->canvas.paint) {
+        cmd = mp_ui__list_push(ui, list);
+        if (!cmd)
+          break;
+        cmd->type = MP_UI__CMD_CANVAS;
+        cmd->key = sub_key(n->id, 0xca0u);
+        cmd->canvas = n->canvas;
+        cmd->theme = ui->theme;
+        cmd->scale = ui->scale;
+        cmd->color = 0xff000000u; /* only the alpha is used, as the canvas's opacity (presence fades) */
+        break;
+      }
       if (n->kind != MP_UI__NODE_ICON || !n->icon)
         break;
       cmd = mp_ui__list_push(ui, list);
@@ -565,7 +579,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       break;
     }
     if (cmd) {
-      if (cmd->type != MP_UI__CMD_IMAGE && layout->spring[node_index])
+      if (cmd->type != MP_UI__CMD_IMAGE && cmd->type != MP_UI__CMD_CANVAS && layout->spring[node_index])
         cmd->color = mp_ui__transition_color(ui, n->id, cmd->key, layout->spring[node_index], cmd->color);
       cmd->base_color = cmd->color;
       if (layout->alpha[node_index] != 255)

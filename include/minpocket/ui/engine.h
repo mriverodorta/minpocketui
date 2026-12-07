@@ -68,6 +68,38 @@ MP_UI_API void mp_ui_text(mp_ui *ui, const char *key, const char *utf8, const mp
 /* An image element. A FIT size uses the image's own size times the scale. */
 MP_UI_API void mp_ui_image_element(mp_ui *ui, const char *key, const mp_ui_image *image, mp_ui_fit fit,
                                    const mp_ui_style *style);
+/* 2.0.0-pre.10 (MP_UI_FEATURE_CANVAS): Canvas, the one sanctioned slot for custom painting inside the layout (a
+ * controller diagram, a plot). The element is sized by its style like any box (FIT is 0: give it a size or GROW);
+ * the engine calls paint whenever it repaints any part of the box, already clipped to the box and to what changed,
+ * possibly more than once per change (each buffer, each repainted rectangle) and later than the declaration.
+ * So paint draws only from data that stays as it was declared until the next declaration, and the caller changes
+ * revision whenever that drawing would change: an unchanged revision (and box) repaints nothing. */
+typedef struct mp_ui_painter mp_ui_painter;
+/* width and height: the canvas box in logical pixels (output pixels divided by the UI scale). */
+typedef void (*mp_ui_paint_fn)(mp_ui_painter *painter, int width, int height, void *user);
+typedef struct mp_ui_canvas_props {
+  uint32_t size; /* sizeof(mp_ui_canvas_props); 0 is accepted for literals */
+  mp_ui_paint_fn paint;
+  void *user;
+  uint32_t revision;
+} mp_ui_canvas_props;
+MP_UI_API void mp_ui_canvas(mp_ui *ui, const char *key, const mp_ui_canvas_props *props, const mp_ui_style *style);
+
+/* Painting inside a paint callback, in logical pixels from the canvas box's top left (the engine multiplies by the
+ * UI scale). Colours are 0xAARRGGBB; alpha below 255 blends. Everything is clipped to the box. */
+MP_UI_API void mp_ui_paint_fill(mp_ui_painter *painter, int x, int y, int w, int h, uint32_t argb);
+/* A rectangle outline `width` pixels wide, inside the rectangle. */
+MP_UI_API void mp_ui_paint_frame(mp_ui_painter *painter, int x, int y, int w, int h, int width, uint32_t argb);
+/* A one-pixel circle outline (midpoint circle) and a filled circle, both centred on (cx, cy). */
+MP_UI_API void mp_ui_paint_circle(mp_ui_painter *painter, int cx, int cy, int radius, uint32_t argb);
+MP_UI_API void mp_ui_paint_disc(mp_ui_painter *painter, int cx, int cy, int radius, uint32_t argb);
+/* Monogram text with its 12-pixel cell top at y, `scale` times its size (1 = 12 px cell); returns its width. */
+MP_UI_API int mp_ui_paint_text(mp_ui_painter *painter, int x, int y, const char *utf8, int scale, uint32_t argb);
+/* Width of the text at that scale, in logical pixels; usable outside a paint callback. */
+MP_UI_API int mp_ui_paint_text_width(const char *utf8, int scale);
+/* The colour of a role in the engine's theme, opaque. */
+MP_UI_API uint32_t mp_ui_paint_color(const mp_ui_painter *painter, mp_ui_color role);
+
 /* An empty element that grows along its parent's main axis. */
 MP_UI_API void mp_ui_spacer(mp_ui *ui, const char *key);
 /* ID of the element declared or opened last. */

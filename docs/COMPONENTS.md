@@ -426,6 +426,37 @@ mp_ui_info_fact(ui, "fact", 2, "Size:", "148 KB");
 Give the label its punctuation. Any text with `lines > 1` and `MP_UI_OVERFLOW_ELLIPSIS` now stops at that many
 lines and ends the last one with "..." when more follows. The `drawer-compact` golden shows the Screenshots drawer.
 
+## Canvas (2.0.0-pre.10)
+
+Canvas is the one sanctioned slot for drawing that is not layout, such as a controller diagram or a stick plot
+(`MP_UI_FEATURE_CANVAS`). The element is sized by its style like a box: give it a size or `GROW` (FIT is 0). The engine
+calls the paint function whenever it repaints any part of the box, clipped to the box and to what changed. That can be
+more than once per change (each buffer, each repainted rectangle) and later than the declaration, so paint only from
+data that stays as declared until the next declaration, and change `revision` whenever the drawing would change. An
+unchanged revision and box repaint nothing.
+
+```c
+static void plot(mp_ui_painter *p, int width, int height, void *user) {
+  const struct stick *s = user;                    /* a copy taken when the screen was declared */
+  uint32_t line = mp_ui_paint_color(p, MP_UI_C_BORDER_STRONG);
+  int r = (width < height ? width : height) / 2 - 8, cx = width / 2, cy = height / 2;
+  mp_ui_paint_circle(p, cx, cy, r, line);          /* one-pixel outline */
+  mp_ui_paint_fill(p, cx - r, cy, 2 * r + 1, 1, line);
+  mp_ui_paint_disc(p, cx + s->x * r / 100, cy + s->y * r / 100, 3, mp_ui_paint_color(p, MP_UI_C_ACCENT));
+  mp_ui_paint_text(p, 0, 0, "Stick", 1, mp_ui_paint_color(p, MP_UI_C_FG)); /* Monogram, 12 px cell per scale */
+}
+
+mp_ui_canvas(ui, "plot", &(mp_ui_canvas_props){.paint = plot, .user = &shown, .revision = revision},
+             &(mp_ui_style){.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)});
+```
+
+Painter coordinates are logical pixels from the box's top left; the engine multiplies them by the UI scale and turns
+them for oriented targets. Colours are `0xAARRGGBB` (alpha below 255 blends); `mp_ui_paint_color()` gives the theme's
+role colours, so a canvas follows the theme like any component. A canvas inside a fading element fades with it.
+Painting helpers: `mp_ui_paint_fill`, `mp_ui_paint_frame` (outline of a given width, inside the rectangle),
+`mp_ui_paint_circle`, `mp_ui_paint_disc`, `mp_ui_paint_text` and `mp_ui_paint_text_width` (usable outside paint). The
+`canvas` golden shows a plot in a panel; MinPocket's Input+ draws its controller diagram this way.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

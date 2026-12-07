@@ -265,6 +265,13 @@ void mp_ui_image_element(mp_ui *ui, const char *key, const mp_ui_image *image, m
   n->fit = (uint8_t)fit;
 }
 
+void mp_ui_canvas(mp_ui *ui, const char *key, const mp_ui_canvas_props *props, const mp_ui_style *style) {
+  mp_ui__node *n = add_node(ui, MP_UI__NODE_CANVAS, key, 0, style);
+  if (!n)
+    return;
+  copy_sized(&n->canvas, sizeof(n->canvas), props, props ? props->size : 0, sizeof(mp_ui_canvas_props));
+}
+
 void mp_ui_spacer(mp_ui *ui, const char *key) {
   mp_ui__node *n = add_node(ui, MP_UI__NODE_SPACER, key, 0, NULL);
   if (n)

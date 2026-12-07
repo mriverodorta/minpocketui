@@ -173,3 +173,15 @@ New functions go in a new symbol-version node; existing structures keep their me
 - 2.0.0-pre.7 (Grid, GridTile, ImageViewer), pre.8 (flow grid, compact screen, Drawer) and pre.9 (compact info rows,
   two-line ellipsis, drawer duration token and slide fixes). Speed test on the MP1 unchanged: Home 679.5 ms.
 - Left for the milestone 8 device run: the gallery's power A/B and the 1,000-screenshot scroll.
+
+## Milestone 5 results (2026-12-07)
+
+- **Canvas** (2.0.0-pre.10, `MP_UI_FEATURE_CANVAS`): `mp_ui_canvas()` with a paint callback, its data and a
+  revision, and the painter (`mp_ui_paint_fill`, `_frame`, `_circle`, `_disc`, `_text`, `_text_width`, `_color`). It is
+  clipped to its box and repainted only when its revision or box changes; scale, orientation, layers and fades are
+  handled by the engine. Test `paint`, golden `canvas`.
+- **Input+ 1.2.1 on UI 2** (device): Screen and legend bar, the controller diagram and the stick plot in two canvases
+  with theme colours. The app reads every button and stick event itself (the controller is its subject) and takes
+  the A/B policy from the engine. On the MP1: held buttons light, the test and calibration flows work, the Home speed
+  test is unchanged (678.0 ms). Look differences approved by the owner: the UI 2 Screen frame, integer text sizes in
+  the diagram, theme role colours, the UI 2 legend order and a one-item Select + Start legend in test mode.

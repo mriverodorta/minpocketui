@@ -27,7 +27,8 @@ struct mp_ui_theme {
 
 /* ---- Declared tree (rebuilt on each declare) ---- */
 
-enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, MP_UI__NODE_SPACER, MP_UI__NODE_ICON };
+enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, MP_UI__NODE_SPACER, MP_UI__NODE_ICON,
+       MP_UI__NODE_CANVAS };
 
 typedef struct mp_ui__node {
   mp_ui_id id;
@@ -41,6 +42,7 @@ typedef struct mp_ui__node {
   mp_ui_image image;
   uint16_t icon;    /* MP_UI__NODE_ICON */
   uint16_t handles; /* bit per mp_ui_action declared with mp_ui_handles() */
+  mp_ui_canvas_props canvas; /* MP_UI__NODE_CANVAS */
 } mp_ui__node;
 
 /* A legend declared with mp_ui_handles(). */
@@ -62,7 +64,7 @@ typedef struct mp_ui__pnode {
 
 /* ---- Render list ---- */
 
-enum { MP_UI__CMD_FILL, MP_UI__CMD_BORDER, MP_UI__CMD_TEXT, MP_UI__CMD_IMAGE, MP_UI__CMD_ICON };
+enum { MP_UI__CMD_FILL, MP_UI__CMD_BORDER, MP_UI__CMD_TEXT, MP_UI__CMD_IMAGE, MP_UI__CMD_ICON, MP_UI__CMD_CANVAS };
 
 typedef struct mp_ui__cmd {
   uint32_t key;  /* hash(node id, sub index): identity across frames */
@@ -78,6 +80,8 @@ typedef struct mp_ui__cmd {
   int32_t text_len;
   mp_ui_image image;
   uint16_t icon;
+  mp_ui_canvas_props canvas;   /* MP_UI__CMD_CANVAS */
+  const mp_ui_theme *theme;    /* MP_UI__CMD_CANVAS: for mp_ui_paint_color() */
   uint32_t group;      /* id of the nearest element with presence, 0 = none */
   uint32_t base_color; /* colour before presence opacity (for exit fades) */
   /* Layer cache (2.0.0-pre.4): id of the nearest element with style.cache, 0 = none. The colour of a layer's

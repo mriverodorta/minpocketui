@@ -500,6 +500,33 @@ static void scene_drawer_compact(mp_ui *ui, void *user) {
   flow_scene(ui, true);
 }
 
+/* 2.0.0-pre.10: Canvas, a stick plot painted by hand inside a flex panel (frame, axes, circle, trail, point, text). */
+static void paint_plot(mp_ui_painter *p, int width, int height, void *user) {
+  (void)user;
+  uint32_t line = mp_ui_paint_color(p, MP_UI_C_BORDER_STRONG), point = mp_ui_paint_color(p, MP_UI_C_ACCENT);
+  int r = (width < height ? width : height) / 2 - 8, cx = width / 2, cy = height / 2;
+  mp_ui_paint_frame(p, cx - r, cy - r, 2 * r + 1, 2 * r + 1, 1, line);
+  mp_ui_paint_fill(p, cx - r, cy, 2 * r + 1, 1, line);
+  mp_ui_paint_fill(p, cx, cy - r, 1, 2 * r + 1, line);
+  mp_ui_paint_circle(p, cx, cy, r, line);
+  for (int i = 0; i < 12; ++i) /* a trail along the edge */
+    mp_ui_paint_fill(p, cx + (r - 2) * (i - 6) / 6 - 1, cy - r / 2 + i * 3, 3, 3, mp_ui_paint_color(p, MP_UI_C_INFO));
+  mp_ui_paint_disc(p, cx + r / 3, cy - r / 4, 4, point);
+  const char *label = "Stick";
+  mp_ui_paint_text(p, cx - mp_ui_paint_text_width(label, 1) / 2, cy + r / 2, label, 1, mp_ui_paint_color(p, MP_UI_C_FG));
+}
+
+static void scene_canvas(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2, .gap = MP_UI_SP_1, .bg = MP_UI_C_BG) {
+    mp_ui_text(ui, "title", "Canvas", &(mp_ui_style){.size = sizeof(mp_ui_style), .fg = MP_UI_C_ACCENT, .type = MP_UI_T_SM});
+    MP_UI_ROW(ui, "panel", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE, .p = MP_UI_SP_1) {
+      mp_ui_canvas(ui, "plot", &(mp_ui_canvas_props){.paint = paint_plot, .revision = 1},
+                   &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)});
+    }
+  }
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -514,7 +541,7 @@ static const struct {
               {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},
               {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
               {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
-              {"drawer-compact", scene_drawer_compact, 640, 480}};
+              {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

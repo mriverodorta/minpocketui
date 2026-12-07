@@ -5,12 +5,13 @@
  * previous one, for example MINPOCKET_UI_2.1 { ... } MINPOCKET_UI_2.0; */
 MINPOCKET_UI_2.0 {
   global:
-    mp_ui_action_from_evdev;
     mp_ui_action_dialog;
     mp_ui_action_down;
+    mp_ui_action_from_evdev;
     mp_ui_action_glyph;
     mp_ui_animate;
     mp_ui_backdrop;
+    mp_ui_canvas;
     mp_ui_choice_dialog;
     mp_ui_close;
     mp_ui_confirm_dialog;
@@ -22,12 +23,12 @@ MINPOCKET_UI_2.0 {
     mp_ui_empty_state;
     mp_ui_focus;
     mp_ui_focused;
+    mp_ui_grid;
+    mp_ui_grid_tile;
     mp_ui_handles;
     mp_ui_has;
     mp_ui_has_focus;
     mp_ui_hud;
-    mp_ui_grid;
-    mp_ui_grid_tile;
     mp_ui_icon;
     mp_ui_icon_size;
     mp_ui_id_child;
@@ -44,9 +45,9 @@ MINPOCKET_UI_2.0 {
     mp_ui_is_focused;
     mp_ui_last_error;
     mp_ui_last_id;
+    mp_ui_legend_bar;
     mp_ui_list;
     mp_ui_list_item;
-    mp_ui_legend_bar;
     mp_ui_menu_dialog;
     mp_ui_nav_row;
     mp_ui_open;
@@ -54,12 +55,19 @@ MINPOCKET_UI_2.0 {
     mp_ui_output_size;
     mp_ui_page_begin;
     mp_ui_page_end;
-    mp_ui_rail;
-    mp_ui_recipe_resolve;
+    mp_ui_paint_circle;
+    mp_ui_paint_color;
+    mp_ui_paint_disc;
+    mp_ui_paint_fill;
+    mp_ui_paint_frame;
+    mp_ui_paint_text;
+    mp_ui_paint_text_width;
     mp_ui_painted_bounds;
     mp_ui_pane_begin;
     mp_ui_pane_end;
     mp_ui_progress;
+    mp_ui_rail;
+    mp_ui_recipe_resolve;
     mp_ui_render;
     mp_ui_resize;
     mp_ui_screen_begin;
@@ -69,8 +77,8 @@ MINPOCKET_UI_2.0 {
     mp_ui_set_perf_hud;
     mp_ui_set_reduced_motion;
     mp_ui_slider_row;
-    mp_ui_spinner;
     mp_ui_spacer;
+    mp_ui_spinner;
     mp_ui_stats_get;
     mp_ui_step;
     mp_ui_style_merge;

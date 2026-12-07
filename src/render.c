@@ -89,6 +89,12 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.generation);
   HASH_FIELD(h, cmd->image.opaque);
   HASH_FIELD(h, cmd->icon);
+  if (cmd->type == MP_UI__CMD_CANVAS) {
+    HASH_FIELD(h, cmd->canvas.paint);
+    HASH_FIELD(h, cmd->canvas.user);
+    HASH_FIELD(h, cmd->canvas.revision);
+    HASH_FIELD(h, cmd->theme);
+  }
   HASH_FIELD(h, cmd->fade);
   cmd->hash = h;
 }
@@ -189,6 +195,93 @@ void mp_ui__diff(const mp_ui__list *previous, const mp_ui__list *current, int ou
 
 /* ---- Painting ---- */
 
+/* Canvas painter: a canvas command's box origin, the UI scale and its opacity. The canvas clip is already the
+ * command's visible part. */
+struct mp_ui_painter {
+  mp_ui__canvas *canvas;
+  int x, y, scale;
+  uint32_t opacity;
+  const mp_ui_theme *theme;
+};
+
+static uint32_t painter_argb(const mp_ui_painter *p, uint32_t argb) {
+  if (p->opacity >= 255)
+    return argb;
+  return (argb & 0x00ffffffu) | (((argb >> 24) * p->opacity / 255u) << 24);
+}
+
+void mp_ui_paint_fill(mp_ui_painter *p, int x, int y, int w, int h, uint32_t argb) {
+  if (!p || w <= 0 || h <= 0)
+    return;
+  int s = p->scale;
+  mp_ui__fill_rect(p->canvas, p->x + x * s, p->y + y * s, w * s, h * s, painter_argb(p, argb));
+}
+
+void mp_ui_paint_frame(mp_ui_painter *p, int x, int y, int w, int h, int width, uint32_t argb) {
+  if (!p || w <= 0 || h <= 0 || width <= 0)
+    return;
+  if (2 * width >= w || 2 * width >= h) {
+    mp_ui_paint_fill(p, x, y, w, h, argb);
+    return;
+  }
+  mp_ui_paint_fill(p, x, y, w, width, argb);
+  mp_ui_paint_fill(p, x, y + h - width, w, width, argb);
+  mp_ui_paint_fill(p, x, y + width, width, h - 2 * width, argb);
+  mp_ui_paint_fill(p, x + w - width, y + width, width, h - 2 * width, argb);
+}
+
+void mp_ui_paint_circle(mp_ui_painter *p, int cx, int cy, int radius, uint32_t argb) {
+  if (!p || radius < 0)
+    return;
+  /* Midpoint circle; each point once, so translucent colours do not stack (the octants meet on the diagonals and
+   * the axes, where the same point is listed twice). */
+  int a = radius, b = 0, error = 1 - radius;
+  while (a >= b) {
+    const int dx[8] = {a, b, -b, -a, -a, -b, b, a};
+    const int dy[8] = {b, a, a, b, -b, -a, -a, -b};
+    for (int i = 0; i < 8; ++i) {
+      bool repeat = false;
+      for (int j = 0; j < i && !repeat; ++j)
+        repeat = dx[j] == dx[i] && dy[j] == dy[i];
+      if (!repeat)
+        mp_ui_paint_fill(p, cx + dx[i], cy + dy[i], 1, 1, argb);
+    }
+    ++b;
+    if (error < 0)
+      error += 2 * b + 1;
+    else
+      error += 2 * (b - --a) + 1;
+  }
+}
+
+void mp_ui_paint_disc(mp_ui_painter *p, int cx, int cy, int radius, uint32_t argb) {
+  if (!p || radius < 0)
+    return;
+  int span = radius;
+  for (int row = 0; row <= radius; ++row) {
+    while (span * span + row * row > radius * radius)
+      --span;
+    mp_ui_paint_fill(p, cx - span, cy + row, 2 * span + 1, 1, argb);
+    if (row)
+      mp_ui_paint_fill(p, cx - span, cy - row, 2 * span + 1, 1, argb);
+  }
+}
+
+int mp_ui_paint_text(mp_ui_painter *p, int x, int y, const char *utf8, int scale, uint32_t argb) {
+  if (!p || !utf8 || scale < 1)
+    return 0;
+  int s = p->scale;
+  return mp_ui__draw_text(p->canvas, p->x + x * s, p->y + y * s, utf8, scale * s, painter_argb(p, argb)) / s;
+}
+
+int mp_ui_paint_text_width(const char *utf8, int scale) {
+  return utf8 && scale >= 1 ? mp_ui__text_width(utf8, scale) : 0;
+}
+
+uint32_t mp_ui_paint_color(const mp_ui_painter *p, mp_ui_color role) {
+  return p && p->theme ? mp_ui_theme_color(p->theme, role) | 0xff000000u : 0;
+}
+
 static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   const mp_ui_rect b = cmd->box;
   switch (cmd->type) {
@@ -224,6 +317,12 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
         x = run;
       }
     }
+    break;
+  }
+  case MP_UI__CMD_CANVAS: {
+    mp_ui_painter painter = {canvas, b.x, b.y, cmd->scale > 0 ? cmd->scale : 1, cmd->color >> 24, cmd->theme};
+    int s = painter.scale;
+    cmd->canvas.paint(&painter, b.w / s, b.h / s, cmd->canvas.user);
     break;
   }
   case MP_UI__CMD_IMAGE:

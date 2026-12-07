@@ -147,3 +147,10 @@ Findings:
   itself), and caption fades that move with their card (a `presence` fade-out stays where the element was).
 
 The owner picks the draw path from these figures.
+
+### Owner decision (2026-12-07)
+
+Draw path 3, hybrid: UI 2 lays out the whole Home and draws its own layer (text, rail, captions, focus borders,
+legends) with the layer cache; the GPU compositor composes that layer with the background art, the card pictures and
+the preview video. Milestone 2 builds the Shelf, Rail drawer, background art and legend components for this split,
+and measures the layer upload that milestone 1 left out.

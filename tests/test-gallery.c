@@ -283,6 +283,35 @@ int main(void) {
   press(ui, &f, MP_UI_ACT_UP);
   press(ui, &f, MP_UI_ACT_UP);
   CHECK(f.focused == 0 && f.view.first == 0);
+  /* 2.0.0-pre.12: the flow grid eases its scroll with the snappy spring (200 ms) instead of jumping a row: the press's
+   * first frame still shows the old rows, the new row arrives within 300 ms, frames are due at once meanwhile; with
+   * reduced motion it jumps as before. */
+  for (int reduced = 0; reduced < 2; ++reduced) {
+    mp_ui_set_reduced_motion(ui, reduced);
+    press(ui, &f, MP_UI_ACT_DOWN);
+    press(ui, &f, MP_UI_ACT_DOWN);
+    CHECK(f.focused == 6 && f.view.first == 0);
+    now += 200000;
+    mp_ui_input(ui, MP_UI_ACT_DOWN, true, now);
+    mp_ui_input(ui, MP_UI_ACT_DOWN, false, now);
+    int64_t due = mp_ui_step(ui, declare, &f, now);
+    CHECK(f.focused == 9 && f.view.first == (reduced ? 3u : 0u));
+    int arrived = reduced ? 0 : -1;
+    for (int frame = 1; frame <= 30 && arrived < 0; ++frame) {
+      CHECK(due != MP_UI_IDLE && due <= 34000);
+      due = mp_ui_step(ui, declare, &f, now += 16000);
+      if (f.view.first == 3)
+        arrived = frame;
+    }
+    CHECK(arrived >= 0 && arrived <= 19);
+    settle(ui, &f);
+    CHECK(f.view.first == 3 && f.lowest == 3);
+    press(ui, &f, MP_UI_ACT_UP);
+    press(ui, &f, MP_UI_ACT_UP);
+    press(ui, &f, MP_UI_ACT_UP);
+    CHECK(f.focused == 0 && f.view.first == 0);
+  }
+  mp_ui_set_reduced_motion(ui, false);
   /* Accept opens the picture alone; A shows the strips; Y opens the drawer, where A is the drawer's. */
   press(ui, &f, MP_UI_ACT_ACCEPT);
   CHECK(f.viewing && f.hidden && f.index == 0);
@@ -373,7 +402,7 @@ int main(void) {
   }
   printf("grid step: %.1f us with 40 tiles, %.1f us with 1000\n", cost[0], cost[1]);
   CHECK(cost[1] < cost[0] * 3 + 50);
-  puts("gallery: grid paging, movement, view, viewer browse/hide/actions/back, opaque pictures, flow grid, compact "
+  puts("gallery: grid paging, movement, view, viewer browse/hide/actions/back, opaque pictures, flow grid and its eased scroll, compact "
        "screen, viewer toggle and info drawer passed.");
   return 0;
 }

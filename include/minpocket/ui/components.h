@@ -408,7 +408,8 @@ typedef enum mp_ui_grid_layout {
   /* Pictures only: the tiles fill the width at the picture's shape with gap between them (0 = MP_UI_SP_2_5), and the
    * grid scrolls by pixels to keep the focused row whole, so the next row shows in part. rows and captions are
    * ignored; the focus ring is drawn inside the focused picture; there is no scrollbar. The view reports every
-   * tile that is at least partly in view. */
+   * tile that is at least partly in view. 2.0.0-pre.12: the scroll eases to the focused row (snappy spring) unless
+   * motion is reduced, and the view follows the drawn position. */
   MP_UI_GRID_FLOW = 1,
 } mp_ui_grid_layout;
 

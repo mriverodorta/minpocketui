@@ -5,6 +5,7 @@
 #include "components-internal.h"
 #include "../core/canvas.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -439,9 +440,19 @@ static void grid_flow_cells(mp_ui *ui, grid_state *st, unsigned count, unsigned 
       st->offset = content - view_h;
     if (st->offset < 0)
       st->offset = 0;
-    first_row = st->offset / pitch;
-    shift = st->offset - first_row * pitch;
-    int last_row = (st->offset + view_h - 1) / pitch;
+    /* 2.0.0-pre.12: the drawn offset eases to the target with the snappy spring, so a held direction scrolls at the
+     * frame rate instead of a row per repeat; the view reports what is drawn. */
+    int at = st->offset;
+    if (!ui->reduced_motion) {
+      at = (int)lroundf(mp_ui_animate(ui, "scroll", 0, (float)st->offset, MP_UI_SPRING_SNAPPY));
+      if (at > content - view_h)
+        at = content - view_h;
+      if (at < 0)
+        at = 0;
+    }
+    first_row = at / pitch;
+    shift = at - first_row * pitch;
+    int last_row = (at + view_h - 1) / pitch;
     if (last_row >= (int)total_rows)
       last_row = (int)total_rows - 1;
     first = (unsigned)first_row * columns;

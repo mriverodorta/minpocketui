@@ -394,7 +394,9 @@ mp_ui_screen_end(ui, NULL);
 
 A compact Screen puts its title in the system tray bar's row, in the tray's text size, and has no status line. The
 flow grid fills the width with pictures at their shape (10 px gaps by default) and scrolls by pixels so the focused
-row is whole and the next one shows in part; `view` reports every tile at least partly in view. With `info`, the
+row is whole and the next one shows in part; `view` reports every tile at least partly in view. Since 2.0.0-pre.12
+the scroll eases to the new row with the snappy spring (200 ms) instead of jumping, so a held direction scrolls at
+the display's frame rate; `view` follows the drawn position, and reduced motion jumps as before. With `info`, the
 viewer's Info (Y) opens a Drawer for the shown picture, A hides and shows the strips, and the bottom strip leaves
 its legends to the drawer while it is open. A Drawer can also be used on its own:
 

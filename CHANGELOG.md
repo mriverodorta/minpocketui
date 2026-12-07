@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.12 (2026-12-07)
+
+Phase 5 (apps), milestone 8 follow-up: a smooth gallery scroll.
+
+- The flow grid (`MP_UI_GRID_FLOW`) eases its scroll to the focused row with the snappy spring (200 ms) instead of
+  jumping a row per step; a held direction now scrolls at 30 fps on the MP1 (was one frame per repeat, 12 fps).
+  `mp_ui_grid_view` reports the tiles at the drawn position. Reduced motion keeps the jump. No API change.
+- Test `gallery`: the eased scroll and the reduced-motion jump.
+
 ## 2.0.0-pre.11 (2026-12-07)
 
 Phase 5 (apps), milestone 7: the Picker, on List.

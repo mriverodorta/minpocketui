@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
-/* Collections: List (virtualised), ListItem, EmptyState, Progress, Spinner, Pane and Screen. */
+/* Collections: List (virtualised), ListItem, EmptyState, Progress, Spinner, Pane, Screen, Grid, GridTile and
+ * ImageViewer. */
 #include "components-internal.h"
 #include "../core/canvas.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define COPY_PROPS(type, dst, src)                                                                                     \
@@ -362,8 +364,16 @@ void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *pr
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2_5, .gap = MP_UI_SP_2,
                 .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
-  mp_ui_text(ui, "title", p.title ? p.title : "",
-             ST(.type = MP_UI_T_LG, .fg = MP_UI_C_ACCENT, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  if (p.detail && *p.detail) {
+    MP_UI_ROW(ui, "heading", .w = MP_UI_GROW(1), .gap = MP_UI_SP_4, .align = MP_UI_ALIGN_END) {
+      mp_ui_text(ui, "title", p.title ? p.title : "",
+                 ST(.type = MP_UI_T_LG, .fg = MP_UI_C_ACCENT, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+      mp_ui_text(ui, "detail", p.detail, ST(.type = MP_UI_T_MD, .fg = MP_UI_C_FG_MUTED, .lines = 1, .pb = MP_UI_SP_1));
+    }
+  } else {
+    mp_ui_text(ui, "title", p.title ? p.title : "",
+               ST(.type = MP_UI_T_LG, .fg = MP_UI_C_ACCENT, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+  }
   mp_ui_open(ui, "content", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_2_5));
 }
 
@@ -375,4 +385,277 @@ void mp_ui_screen_end(mp_ui *ui, const char *status) {
              ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   mp_ui_legend_bar(ui, "legend", NULL);
   mp_ui_close(ui); /* screen */
+}
+
+/* ---- Grid ---- */
+
+enum { TILE_GROW = 4, TILE_SHADOW = 4, CAPTION_GAP = 6, GRID_MAX_COLUMNS = 8, GRID_MAX_ROWS = 6 };
+
+typedef struct grid_state {
+  unsigned first; /* first tile on the page, on a row boundary */
+} grid_state;
+
+bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_grid_cell_fn cell, void *user,
+                const mp_ui_grid_props *props_in) {
+  if (!ui || !focused)
+    return false;
+  mp_ui_grid_props p;
+  COPY_PROPS(mp_ui_grid_props, p, props_in);
+  unsigned columns = p.columns ? (p.columns < GRID_MAX_COLUMNS ? p.columns : GRID_MAX_COLUMNS) : 4;
+  unsigned rows = p.rows ? (p.rows < GRID_MAX_ROWS ? p.rows : GRID_MAX_ROWS) : 3;
+  unsigned page = columns * rows;
+  int aw = p.aspect_width ? p.aspect_width : 4, ah = p.aspect_height ? p.aspect_height : 3;
+  uint8_t gap = p.gap ? p.gap : MP_UI_SP_6;
+  int gap_px = mp_ui_theme_space(ui->theme, gap);
+  int scale = ui->scale > 0 ? ui->scale : 1;
+  mp_ui_id id = mp_ui_id_of(ui, key, 0);
+  grid_state *st = mp_ui__state_get(ui, mp_ui__hash_bytes(id, "grid", 4), sizeof(grid_state), NULL);
+  grid_state spare = {0};
+  if (!st)
+    st = &spare;
+
+  /* Cell and picture sizes from the last layout of the cells box (logical pixels). */
+  mp_ui_rect box;
+  int cell_w = 0, cell_h = 0, image_w = 0, image_h = 0;
+  if (mp_ui_element_box(ui, mp_ui_id_child(id, "cells", 0), &box) == 0 && box.w > 0 && box.h > 0) {
+    cell_w = (box.w / scale - gap_px * (int)(columns - 1)) / (int)columns;
+    cell_h = (box.h / scale - gap_px * (int)(rows - 1)) / (int)rows;
+    int caption = MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_SM) / scale;
+    int room_w = cell_w - 2 * TILE_GROW - TILE_SHADOW, room_h = cell_h - caption - CAPTION_GAP - 2 * TILE_GROW - TILE_SHADOW;
+    if (room_w > 0 && room_h > 0) {
+      image_w = room_w;
+      image_h = room_w * ah / aw;
+      if (image_h > room_h) {
+        image_h = room_h;
+        image_w = room_h * aw / ah;
+      }
+    }
+  }
+  bool measured = image_w > 0 && image_h > 0;
+  if (!measured)
+    mp_ui__wake_at(ui, ui->now_us + 1);
+
+  if (!count)
+    *focused = 0;
+  else if (*focused >= count)
+    *focused = count - 1;
+  bool accepted = false;
+  unsigned last_row = count ? (count - 1) / columns : 0;
+
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_4,
+                .focus = MP_UI_FOCUSABLE));
+  if (count) {
+    unsigned row = *focused / columns;
+    if (*focused > 0)
+      mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
+    if (*focused + 1 < count)
+      mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
+    if (row > 0)
+      mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
+    if (row < last_row)
+      mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+    if (p.accept)
+      mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
+    if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *focused > 0)
+      --*focused;
+    if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *focused + 1 < count)
+      ++*focused;
+    if (mp_ui_took(ui, MP_UI_ACT_UP) && *focused >= columns)
+      *focused -= columns;
+    if (mp_ui_took(ui, MP_UI_ACT_DOWN) && *focused / columns < last_row)
+      *focused = *focused + columns < count ? *focused + columns : count - 1;
+    if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
+      accepted = true;
+    if (p.actions)
+      p.actions(ui, *focused, p.actions_user);
+  }
+  bool lit = mp_ui_has_focus(ui, id, true);
+
+  /* The page: whole rows, the focused tile on it, filled at the end while there are rows above. */
+  unsigned first = st->first / columns * columns;
+  if (*focused < first)
+    first = *focused / columns * columns;
+  else if (*focused >= first + page)
+    first = (*focused / columns + 1) * columns - page;
+  unsigned latest = (last_row + 1) * columns > page ? (last_row + 1) * columns - page : 0;
+  if (first > latest)
+    first = latest;
+  st->first = first;
+  unsigned shown = measured && count > first ? (count - first < page ? count - first : page) : 0;
+  if (p.view) {
+    p.view->size = sizeof(mp_ui_grid_view);
+    p.view->first = first;
+    p.view->shown = count > first ? (count - first < page ? count - first : page) : 0;
+    p.view->columns = columns;
+    p.view->image_width = image_w * scale;
+    p.view->image_height = image_h * scale;
+  }
+
+  mp_ui_open(ui, "cells", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = gap));
+  if (!count && p.empty) {
+    mp_ui_empty_state(ui, "empty", p.empty);
+  } else if (cell && shown) {
+    int16_t saved_w = ui->grid_image_w, saved_h = ui->grid_image_h;
+    uint8_t saved_row = ui->list_row;
+    ui->grid_image_w = (int16_t)image_w;
+    ui->grid_image_h = (int16_t)image_h;
+    for (unsigned r = 0; r * columns < shown; ++r) {
+      mp_ui_open(ui, "line", first / columns + r, ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(cell_h), .gap = gap));
+      for (unsigned c = 0; c < columns && r * columns + c < shown; ++c) {
+        unsigned index = first + r * columns + c;
+        mp_ui_open(ui, "cell", index,
+                   ST(.dir = MP_UI_DIR_COL, .w = MP_UI_PX(cell_w), .h = MP_UI_PX(cell_h), .align = MP_UI_ALIGN_CENTER,
+                      .gap = MP_UI_SP_1_5));
+        ui->list_row = index == *focused ? (lit ? 2 : 3) : 1;
+        cell(ui, index, user);
+        mp_ui_close(ui);
+      }
+      mp_ui_close(ui);
+    }
+    ui->grid_image_w = saved_w;
+    ui->grid_image_h = saved_h;
+    ui->list_row = saved_row;
+  }
+  mp_ui_close(ui); /* cells */
+  unsigned total_rows = last_row + 1;
+  if (measured && count > page) {
+    int thumb = (int)(rows * 100 / total_rows);
+    if (thumb < 4)
+      thumb = 4;
+    int top = (int)((long long)(first / columns) * (100 - thumb) / (total_rows - rows));
+    MP_UI_COL(ui, "scrollbar", .w = MP_UI_PX(2), .h = MP_UI_GROW(1), .bg = MP_UI_C_BORDER) {
+      if (top > 0) {
+        mp_ui_open(ui, "above", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_PCT(top)));
+        mp_ui_close(ui);
+      }
+      mp_ui_open(ui, "thumb", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_PCT(thumb), .bg = MP_UI_C_FG_MUTED));
+      mp_ui_close(ui);
+    }
+  }
+  mp_ui_close(ui); /* grid */
+  return accepted;
+}
+
+/* ---- GridTile ---- */
+
+void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props_in) {
+  if (!ui)
+    return;
+  mp_ui_grid_tile_props p;
+  COPY_PROPS(mp_ui_grid_tile_props, p, props_in);
+  bool focused = ui->list_row == 2;
+  int iw = ui->grid_image_w > 0 ? ui->grid_image_w : 1, ih = ui->grid_image_h > 0 ? ui->grid_image_h : 1;
+  /* The focused box grows around its centre (4 px each side, 3 px top and bottom, as the v1 gallery). */
+  int bw = focused ? iw + 2 * TILE_GROW : iw, bh = focused ? ih + 2 * (TILE_GROW * 3 / 4) : ih;
+  MP_UI_COL(ui, "room", .w = MP_UI_PX(iw + 2 * TILE_GROW + TILE_SHADOW), .h = MP_UI_PX(ih + 2 * TILE_GROW + TILE_SHADOW),
+            .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER) {
+    MP_UI_STACK(ui, "tile", .w = MP_UI_PX(bw + TILE_SHADOW), .h = MP_UI_PX(bh + TILE_SHADOW)) {
+      MP_UI_COL(ui, "shadow-room", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_1, .pt = MP_UI_SP_1) {
+        mp_ui_open(ui, "shadow", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BORDER));
+        mp_ui_close(ui);
+      }
+      MP_UI_STACK(ui, "box", .w = MP_UI_PX(bw), .h = MP_UI_PX(bh), .bg = MP_UI_C_SURFACE,
+                  .p = focused ? MP_UI_SP_1 : MP_UI_SP_0, .border = focused ? MP_UI_B_3 : MP_UI_B_0,
+                  .border_color = MP_UI_C_FOCUS, .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER) {
+        if (p.image)
+          mp_ui_image_element(ui, "image", p.image, MP_UI_FIT_CONTAIN, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+        else if (p.failed)
+          MP_UI_COL(ui, "notice", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_1_5,
+                    .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER) {
+            mp_ui_text(ui, "text", p.failed_text ? p.failed_text : "Cannot open",
+                       ST(.type = MP_UI_T_XS, .fg = focused ? MP_UI_C_FG : MP_UI_C_FG_MUTED, .lines = 1,
+                          .overflow = MP_UI_OVERFLOW_ELLIPSIS, .text_align = MP_UI_TEXT_CENTER));
+          }
+      }
+    }
+  }
+  if (p.caption)
+    mp_ui_text(ui, "caption", p.caption,
+               ST(.type = MP_UI_T_SM, .fg = focused ? MP_UI_C_FG : MP_UI_C_FG_MUTED, .lines = 1,
+                  .overflow = MP_UI_OVERFLOW_ELLIPSIS, .text_align = MP_UI_TEXT_CENTER));
+}
+
+/* ---- ImageViewer ---- */
+
+bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, unsigned *index,
+                        mp_ui_viewer_image_fn image, void *user, const mp_ui_image_viewer_props *props_in) {
+  if (!ui || !open || !*open || !index)
+    return false;
+  mp_ui_image_viewer_props p;
+  COPY_PROPS(mp_ui_image_viewer_props, p, props_in);
+  if (!count)
+    *index = 0;
+  else if (*index >= count)
+    *index = count - 1;
+  unsigned before = *index;
+  bool own_hidden = false;
+  bool *hidden = p.hidden ? p.hidden : &own_hidden;
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_COL, .layer = MP_UI_LAYER_MODAL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1),
+                .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+  if (!p.hidden) {
+    bool *kept = mp_ui__state_get(ui, mp_ui__hash_bytes(mp_ui_last_id(ui), "hidden", 6), sizeof(bool), NULL);
+    if (kept)
+      hidden = kept;
+  }
+  MP_UI_STACK(ui, "view", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .focus = MP_UI_FOCUSABLE) {
+    const char *browse = p.browse ? p.browse : "Browse";
+    if (*index > 0)
+      mp_ui_handles(ui, MP_UI_ACT_LEFT, *hidden ? NULL : browse);
+    if (*index + 1 < count)
+      mp_ui_handles(ui, MP_UI_ACT_RIGHT, *hidden ? NULL : browse);
+    mp_ui_handles(ui, MP_UI_ACT_INFO, p.hide ? p.hide : "Hide");
+    mp_ui_handles(ui, MP_UI_ACT_BACK, p.back ? p.back : "Back");
+    if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *index > 0)
+      --*index;
+    if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *index + 1 < count)
+      ++*index;
+    if (mp_ui_took(ui, MP_UI_ACT_INFO))
+      *hidden = !*hidden;
+    if (mp_ui_took(ui, MP_UI_ACT_BACK))
+      *open = false;
+    if (p.actions && count)
+      p.actions(ui, *index, p.actions_user);
+
+    mp_ui_viewer_image shown = {.size = sizeof(shown)};
+    if (image && count)
+      image(ui, *index, &shown, user);
+    const mp_ui_image *picture = shown.image ? shown.image : shown.failed ? NULL : shown.preview;
+    if (picture) {
+      mp_ui_image_element(ui, "picture", picture, MP_UI_FIT_CONTAIN, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+    } else if (shown.failed) {
+      MP_UI_COL(ui, "failed", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
+                .justify = MP_UI_ALIGN_CENTER) {
+        mp_ui_text(ui, "text", p.failed_text ? p.failed_text : "This picture cannot be opened.",
+                   ST(.fg = MP_UI_C_FG_MUTED, .text_align = MP_UI_TEXT_CENTER));
+      }
+    } else {
+      mp_ui_spacer(ui, "loading");
+    }
+    if (!*hidden) {
+      MP_UI_COL(ui, "strips", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+        MP_UI_ROW(ui, "top", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_HEADER), .px = MP_UI_SP_6,
+                  .gap = MP_UI_SP_4, .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SCRIM) {
+          if (shown.caption)
+            mp_ui_text(ui, "caption", shown.caption,
+                       ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+          if (shown.detail)
+            mp_ui_text(ui, "detail", shown.detail, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+        }
+        mp_ui_spacer(ui, "middle");
+        MP_UI_ROW(ui, "bottom", .w = MP_UI_GROW(1), .pl = MP_UI_SP_6, .py = MP_UI_SP_3, .align = MP_UI_ALIGN_CENTER,
+                  .bg = MP_UI_C_SCRIM) {
+          if (count) {
+            char position[32];
+            snprintf(position, sizeof position, "%u / %u", *index + 1, count);
+            mp_ui_text(ui, "position", position, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+          }
+          mp_ui_legend_bar(ui, "legend", NULL);
+        }
+      }
+    }
+  }
+  mp_ui_close(ui); /* layer */
+  return *index != before;
 }

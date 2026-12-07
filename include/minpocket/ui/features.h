@@ -39,7 +39,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_LAYER_CACHE = 14,         /* style.cache, layer figures in mp_ui_stats */
   MP_UI_FEATURE_OVERLAYS = 15,            /* toasts, Hud, toast layer, transparent targets, painted bounds, image fades, Backdrop, action dialog, task switcher */
   MP_UI_FEATURE_TEXT_INPUT = 16,          /* TextField and its Keyboard; SELECT/L2/R2 actions, mp_ui_action_down() */
-  MP_UI_FEATURE_COLLECTIONS = 17,         /* 2.0.0-pre.6: List, ListItem, EmptyState, Progress, Spinner */
+  MP_UI_FEATURE_COLLECTIONS = 17,         /* 2.0.0-pre.6: List, ListItem, EmptyState, Progress, Spinner; 2.0.0-pre.7: Grid, GridTile, ImageViewer */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

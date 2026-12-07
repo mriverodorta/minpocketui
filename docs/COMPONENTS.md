@@ -164,7 +164,8 @@ engine is idle until it is due to hide.
 mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
 ```
 
-Shows, right-aligned and in the order Info, Secondary, Menu, Accept, Back, the legends of the actions the focused
+Shows, right-aligned and in the order Left/Right (one "Browse" item with both glyphs, 2.0.0-pre.7), Select, Info,
+Secondary, Menu, Accept, Back, L1, R1, L2, R2, the legends of the actions the focused
 element and its ancestors handle, each with the button glyph of the current controls policy. Declared outside a
 dialog, it keeps showing the legends of the element that opened the dialog. `MP_UI_LEGEND_COMPACT` (the default)
 sizes items to their text; `MP_UI_LEGEND_SLOTS` divides the `legend-slots` width equally, as settings pages do.
@@ -314,9 +315,57 @@ The TextField's keyboard on its own, for an action that edits text without a set
 modal layer; Start commits after `validate` (a message keeps it open and shows it), B cancels, and both clear `*open`
 and give focus back to where it was.
 
+### Grid and GridTile (2.0.0-pre.7)
+
+```c
+static void tile(mp_ui *ui, unsigned index, void *user) {
+  const struct shot *s = shot_at(user, index);
+  mp_ui_grid_tile(ui, &(mp_ui_grid_tile_props){.image = s->thumbnail_ready ? &s->thumbnail : NULL,
+                                                .caption = s->time, .failed = s->failed});
+}
+
+mp_ui_grid_view view;
+if (mp_ui_grid(ui, "grid", count, &focused, tile, model,
+               &(mp_ui_grid_props){.accept = "View", .actions = delete_action, .view = &view,
+                                   .empty = &(mp_ui_empty_state_props){.title = "No screenshots yet"}}))
+  open_viewer(model, focused);
+/* then decode view.first .. view.first + view.shown - 1 at view.image_width x view.image_height */
+```
+
+A page of tiles (4 x 3 by default) for a collection of pictures. Like the List it is one focusable element that
+keeps `focused` and declares only the tiles on the page, so 1,000 screenshots cost the same per step as 40. The D-pad
+moves through the order (Left/Right also cross rows) and by rows (Down into a short last row lands on the last tile);
+at the ends the direction is left to the screen. The page scrolls by whole rows with a scrollbar. `view` reports the
+page and the picture box in output pixels, the size to decode thumbnails at. A GridTile is a picture over its
+caption in a recessed box with a pixel shadow; the focused tile grows by a few pixels and is framed in the focus
+colour. While `image` is NULL the box stays empty; `failed` shows "Cannot open". The `gallery` golden shows it.
+
+Pictures decoded from JPEG files are XRGB (alpha byte 0): set `mp_ui_image.opaque` (2.0.0-pre.7) and the renderer
+draws every pixel opaque.
+
+### ImageViewer (2.0.0-pre.7)
+
+```c
+static void shown(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user) {
+  out->image = full_image_or_null(user, index);
+  out->preview = thumbnail_or_null(user, index); /* drawn while the full picture loads */
+  out->caption = label(user, index);
+  out->detail = date(user, index);
+}
+
+mp_ui_image_viewer(ui, "viewer", &viewing, count, &index, shown, model,
+                   &(mp_ui_image_viewer_props){.hidden = &strips_hidden, .actions = delete_action});
+```
+
+One picture over the whole output as a modal layer, with a caption strip on top and the position ("2 / 15") and the
+legends at the bottom. Left/Right step and stop at the ends, Info (Y) hides or shows the strips, Back closes it and
+focus returns to where it was. The screen's own actions for the shown picture come from `actions`. Declare it inside
+the screen, as the dialogs; a dialog declared after it (the delete question) opens over it. The `viewer` golden shows
+it over the grid.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons
 (24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
-L2 and R2. `mp_ui_action_glyph()` gives
+L2, R2, and (2.0.0-pre.7) Left and Right. `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.

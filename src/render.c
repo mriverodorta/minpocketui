@@ -87,6 +87,7 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.height);
   HASH_FIELD(h, cmd->image.stride);
   HASH_FIELD(h, cmd->image.generation);
+  HASH_FIELD(h, cmd->image.opaque);
   HASH_FIELD(h, cmd->icon);
   HASH_FIELD(h, cmd->fade);
   cmd->hash = h;
@@ -227,7 +228,7 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   }
   case MP_UI__CMD_IMAGE:
     mp_ui__blit_image(canvas, b.x, b.y, b.w, b.h, cmd->image.pixels, cmd->image.width, cmd->image.height,
-                      cmd->image.stride, cmd->fit, cmd->color >> 24);
+                      cmd->image.stride, cmd->fit, cmd->color >> 24, cmd->image.opaque != 0);
     break;
   default:
     break;

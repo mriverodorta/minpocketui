@@ -148,6 +148,10 @@ uint16_t mp_ui_action_glyph(const mp_ui *ui, mp_ui_action action) {
     return MP_UI_GLYPH_L2;
   case MP_UI_ACT_R2:
     return MP_UI_GLYPH_R2;
+  case MP_UI_ACT_LEFT:
+    return MP_UI_GLYPH_LEFT;
+  case MP_UI_ACT_RIGHT:
+    return MP_UI_GLYPH_RIGHT;
   default:
     return 0;
   }

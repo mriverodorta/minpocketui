@@ -24,11 +24,14 @@ MINPOCKET_UI_2.0 {
     mp_ui_has;
     mp_ui_has_focus;
     mp_ui_hud;
+    mp_ui_grid;
+    mp_ui_grid_tile;
     mp_ui_icon;
     mp_ui_icon_size;
     mp_ui_id_child;
     mp_ui_id_of;
     mp_ui_image_element;
+    mp_ui_image_viewer;
     mp_ui_info_dialog;
     mp_ui_input;
     mp_ui_invalidate;

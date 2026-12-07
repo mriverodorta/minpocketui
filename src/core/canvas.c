@@ -273,7 +273,7 @@ static inline uint32_t fade_px(uint32_t p, uint32_t opacity) {
 }
 
 void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
-                       int img_h, int img_stride, int fit, uint32_t opacity) {
+                       int img_h, int img_stride, int fit, uint32_t opacity, bool opaque) {
   if (!pixels || img_w <= 0 || img_h <= 0 || w <= 0 || h <= 0 || !opacity)
     return;
   /* Destination rectangle of the whole image, in canvas pixels. */
@@ -292,6 +292,7 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     if (dh < 1)
       dh = 1;
   }
+  uint32_t force = opaque ? 0xff000000u : 0;
   int64_t ox = x + (w - dw) / 2, oy = y + (h - dh) / 2;
   int x0 = x > canvas->clip_x0 ? x : canvas->clip_x0;
   int y0 = y > canvas->clip_y0 ? y : canvas->clip_y0;
@@ -310,7 +311,7 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     const uint32_t *src = pixels + (size_t)sy * (size_t)img_stride;
     if (canvas->orient) {
       for (int col = x0; col < x1; ++col) {
-        uint32_t p = src[(col - ox) * img_w / dw], *d = canvas->pixels + at(canvas, col, row);
+        uint32_t p = src[(col - ox) * img_w / dw] | force, *d = canvas->pixels + at(canvas, col, row);
         if (opacity < 255)
           p = fade_px(p, opacity);
         uint32_t a = p >> 24;
@@ -320,7 +321,7 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     }
     uint32_t *line = canvas->pixels + (size_t)row * (size_t)canvas->stride;
     for (int col = x0; col < x1; ++col) {
-      uint32_t p = src[(col - ox) * img_w / dw];
+      uint32_t p = src[(col - ox) * img_w / dw] | force;
       if (opacity < 255)
         p = fade_px(p, opacity);
       uint32_t a = p >> 24;

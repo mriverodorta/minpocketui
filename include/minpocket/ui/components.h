@@ -377,13 +377,93 @@ MP_UI_API void mp_ui_pane_end(mp_ui *ui, const char *summary);
 /* Screen (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): an app screen: its title at the top left (the system status bar
  * stays on the right), a content area the caller fills, a status line (a path, a notice) and the legend bar. */
 typedef struct mp_ui_screen_props {
-  uint32_t size;     /* sizeof(mp_ui_screen_props); 0 is accepted for literals */
+  uint32_t size;      /* sizeof(mp_ui_screen_props); 0 is accepted for literals */
   const char *title;
+  const char *detail; /* 2.0.0-pre.7: muted text after the title, such as "3 of 12"; NULL = none */
 } mp_ui_screen_props;
 
 MP_UI_API void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *props);
 /* Closes the content area, then the status line (NULL = empty) and the legend bar. */
 MP_UI_API void mp_ui_screen_end(mp_ui *ui, const char *status);
+
+/* Grid (2.0.0-pre.7, MP_UI_FEATURE_COLLECTIONS): a page of tiles for a collection of pictures (screenshots). Like the
+ * List it is one focusable element that keeps *focused itself and declares only the tiles on the page: cell(ui,
+ * index, user) is called for each of them inside a cell box the grid has opened, usually to declare a GridTile. The
+ * page scrolls by whole rows to keep *focused in view, with a scrollbar when not every row fits. The D-pad moves
+ * (Left/Right through the order, also across rows; Up/Down a row; Down into a short last row lands on the last tile)
+ * and stops at the ends, where the direction is left to the screen. The cells are sized from the last layout, so the
+ * first frame declares none and the grid is declared again at once. */
+typedef void (*mp_ui_grid_cell_fn)(mp_ui *ui, unsigned index, void *user);
+
+/* What the grid showed in its last declaration: decode these tiles first, at this size. */
+typedef struct mp_ui_grid_view {
+  uint32_t size;               /* sizeof(mp_ui_grid_view); 0 is accepted */
+  unsigned first, shown;       /* the tiles on the page: first .. first + shown - 1 */
+  unsigned columns;
+  int image_width, image_height; /* a tile's picture box in output pixels; 0 before the first layout */
+} mp_ui_grid_view;
+
+typedef struct mp_ui_grid_props {
+  uint32_t size;                        /* sizeof(mp_ui_grid_props); 0 is accepted for literals */
+  uint8_t columns;                      /* 0 = 4, at most 8 */
+  uint8_t rows;                         /* rows on a page; 0 = 3, at most 6 */
+  uint8_t gap;                          /* mp_ui_space between tiles; 0 = MP_UI_SP_6 */
+  uint8_t aspect_width, aspect_height;  /* the picture box's shape; 0 = 4:3 */
+  const char *accept;                   /* Accept's legend on a tile; NULL leaves Accept to the screen */
+  mp_ui_list_actions_fn actions;        /* the screen's own actions for the focused tile; may be NULL */
+  void *actions_user;
+  const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
+  mp_ui_grid_view *view;                /* written on each declaration; NULL = not wanted */
+} mp_ui_grid_props;
+
+/* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the tile
+ * *focused (only with props->accept). props may be NULL. */
+MP_UI_API bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_grid_cell_fn cell,
+                          void *user, const mp_ui_grid_props *props);
+
+/* GridTile: a picture over its caption, in a recessed box with a pixel shadow. The focused tile is a little larger,
+ * framed in the focus colour, with its caption in the text colour. While image is NULL the box stays empty (loading);
+ * failed shows a short notice in it. Call it only inside a cell callback of mp_ui_grid(). */
+typedef struct mp_ui_grid_tile_props {
+  uint32_t size;            /* sizeof(mp_ui_grid_tile_props); 0 is accepted for literals */
+  const mp_ui_image *image; /* fitted into the box with its shape kept; NULL = none yet */
+  const char *caption;      /* one line, ellipsis; NULL = none */
+  bool failed;
+  const char *failed_text;  /* NULL = "Cannot open" */
+} mp_ui_grid_tile_props;
+
+MP_UI_API void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props);
+
+/* ImageViewer (2.0.0-pre.7, MP_UI_FEATURE_COLLECTIONS): one picture of a collection over the whole output, as a modal
+ * layer, with a caption strip on top and a strip with the position and the legends at the bottom. Left/Right step
+ * through 0 .. count - 1 and stop at the ends, Info (Y) hides or shows the strips, Back closes it (clears *open) and
+ * focus returns to where it was. The screen's own actions for the shown picture (X to delete...) come from
+ * props->actions, declared on the viewer. image(ui, index, out, user) describes the picture at *index. Declare it
+ * inside the screen, as the dialogs. */
+typedef struct mp_ui_viewer_image {
+  uint32_t size;              /* set by the viewer */
+  const mp_ui_image *image;   /* NULL while it loads */
+  const mp_ui_image *preview; /* drawn enlarged while image is NULL, such as the grid's thumbnail; NULL = none */
+  bool failed;                /* the picture cannot be shown */
+  const char *caption;        /* the top strip's title; NULL = none */
+  const char *detail;         /* muted text after it, such as a date; NULL = none */
+} mp_ui_viewer_image;
+typedef void (*mp_ui_viewer_image_fn)(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user);
+
+typedef struct mp_ui_image_viewer_props {
+  uint32_t size;                 /* sizeof(mp_ui_image_viewer_props); 0 is accepted for literals */
+  const char *browse;            /* Left/Right legend; NULL = "Browse" */
+  const char *hide;              /* Info legend; NULL = "Hide" */
+  const char *back;              /* Back legend; NULL = "Back" */
+  const char *failed_text;       /* NULL = "This picture cannot be opened." */
+  bool *hidden;                  /* the strips' state, kept by the caller across openings; NULL = shown on opening */
+  mp_ui_list_actions_fn actions; /* may be NULL */
+  void *actions_user;
+} mp_ui_image_viewer_props;
+
+/* *index is kept in range. Returns true on the declaration where *index changed. props may be NULL. */
+MP_UI_API bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, unsigned *index,
+                                  mp_ui_viewer_image_fn image, void *user, const mp_ui_image_viewer_props *props);
 
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \

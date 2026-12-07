@@ -3,7 +3,22 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
-## Unreleased (2.0.0-pre.6)
+## Unreleased (2.0.0-pre.7)
+
+Phase 5 (apps), milestone 4: Grid and ImageViewer, for the Screenshots app.
+
+- `mp_ui_grid()` and `mp_ui_grid_tile()` (`MP_UI_FEATURE_COLLECTIONS`): a page of picture tiles that declares only
+  the page (a step costs the same with 1,000 tiles as with 40), moves through the order and by rows, scrolls by
+  whole rows with a scrollbar, and reports the page and the picture size to decode at (`mp_ui_grid_view`).
+- `mp_ui_image_viewer()`: one picture over the whole output as a modal layer, with caption and position strips that
+  Info hides, Left/Right browsing, the screen's own actions and a preview while the picture loads.
+- `mp_ui_image.opaque`: draws XRGB pictures (decoded JPEG files) opaque.
+- `mp_ui_screen_props.detail`: muted text after the screen title ("3 of 12").
+- Glyphs `MP_UI_GLYPH_LEFT` and `MP_UI_GLYPH_RIGHT`; `mp_ui_action_glyph()` returns them for Left and Right, and
+  the legend bar shows a Left/Right legend as one item with both glyphs, before the others.
+- Goldens `gallery` and `viewer`.
+
+## 2.0.0-pre.6 (2026-12-06)
 
 Phase 5 (apps), as approved in [proposal 0005](docs/proposals/0005-phase5-apps.md): milestone 2.
 

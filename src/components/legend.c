@@ -5,7 +5,8 @@
 
 #include <string.h>
 
-/* Left to right. Select (2.0.0-pre.6) leads, as the v1 file manager's Places; L2/R2 follow the shoulders. */
+/* Left to right, after the D-pad pair (2.0.0-pre.7: Left and Right legends share one item, "Browse"). Select
+ * (2.0.0-pre.6) leads, as the v1 file manager's Places; L2/R2 follow the shoulders. */
 static const uint8_t order[] = {MP_UI_ACT_SELECT,    MP_UI_ACT_INFO,      MP_UI_ACT_SECONDARY, MP_UI_ACT_MENU,
                                 MP_UI_ACT_ACCEPT,    MP_UI_ACT_BACK,      MP_UI_ACT_PAGE_PREV, MP_UI_ACT_PAGE_NEXT,
                                 MP_UI_ACT_L2,        MP_UI_ACT_R2};
@@ -55,6 +56,20 @@ void mp_ui_legend_bar(mp_ui *ui, const char *key, const mp_ui_legend_props *prop
   MP_UI_ROW(ui, key, .w = MP_UI_GROW(1), .h = MP_UI_PX(32), .pr = slots ? MP_UI_SP_0 : MP_UI_SP_2_5,
             .justify = MP_UI_ALIGN_END, .fg = MP_UI_C_FG_MUTED, .type = MP_UI_T_SM) {
     MP_UI_ROW(ui, "items", .w = slots ? MP_UI_FIXED(MP_UI_SZ_LEGEND_SLOTS) : MP_UI_FIT, .h = MP_UI_GROW(1)) {
+      const char *pair = legend[MP_UI_ACT_LEFT] ? legend[MP_UI_ACT_LEFT] : legend[MP_UI_ACT_RIGHT];
+      if (pair) {
+        mp_ui_open(ui, "item", MP_UI_ACT_LEFT,
+                   ST(.dir = MP_UI_DIR_ROW, .w = slots ? MP_UI_GROW(1) : MP_UI_FIT,
+                      .pl = slots ? MP_UI_SP_1_5 : MP_UI_SP_4, .gap = slots ? MP_UI_SP_2_5 : MP_UI_SP_1_5));
+        MP_UI_ROW(ui, "glyph", .pt = MP_UI_SP_2_5, .gap = MP_UI_SP_1) {
+          if (legend[MP_UI_ACT_LEFT])
+            mp_ui_icon(ui, "left", MP_UI_GLYPH_LEFT, NULL);
+          if (legend[MP_UI_ACT_RIGHT])
+            mp_ui_icon(ui, "right", MP_UI_GLYPH_RIGHT, NULL);
+        }
+        mp_ui_text(ui, "label", pair, ST(.lines = 1, .pt = MP_UI_SP_1));
+        mp_ui_close(ui);
+      }
       for (unsigned k = 0; k < sizeof(order); ++k) {
         const char *text = legend[order[k]];
         if (!text)

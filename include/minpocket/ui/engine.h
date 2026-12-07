@@ -51,6 +51,8 @@ typedef struct mp_ui_image {
   const uint32_t *pixels;
   int width, height, stride; /* stride in pixels; 0 = width */
   uint32_t generation;
+  uint8_t opaque; /* 2.0.0-pre.7: draw every pixel opaque, ignoring its alpha byte (XRGB pictures, such as decoded
+                  * JPEG files) */
 } mp_ui_image;
 
 typedef enum mp_ui_fit { MP_UI_FIT_STRETCH = 0, MP_UI_FIT_CONTAIN, MP_UI_FIT_COVER } mp_ui_fit;

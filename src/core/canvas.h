@@ -5,6 +5,7 @@
 #ifndef MP_UI_INTERNAL_CANVAS_H
 #define MP_UI_INTERNAL_CANVAS_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -57,9 +58,10 @@ int mp_ui__text_width(const char *utf8, int scale);
 
 /* Draws an ARGB image into box with nearest sampling. fit: 0 stretch,
  * 1 contain (letterboxed, centred), 2 cover (cropped, centred). opacity
- * (0-255) scales every pixel's alpha; 255 draws the image as it is. */
+ * (0-255) scales every pixel's alpha; 255 draws the image as it is. opaque
+ * takes every pixel's alpha as 255 first (XRGB). */
 void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
-                       int img_h, int img_stride, int fit, uint32_t opacity);
+                       int img_h, int img_stride, int fit, uint32_t opacity, bool opaque);
 
 /* Binary PPM (P6) I/O for headless output and golden tests. */
 int mp_ui__ppm_write(const mp_ui__canvas *canvas, const char *path);

@@ -18,9 +18,14 @@ static int W = 192, H = 128; /* per scene */
 
 /* A synthetic 8x6 image: four colour quadrants and a white diagonal. */
 static uint32_t image_pixels[6 * 8];
-static const mp_ui_image test_image = {sizeof(mp_ui_image), image_pixels, 8, 6, 8, 1};
+static const mp_ui_image test_image = {sizeof(mp_ui_image), image_pixels, 8, 6, 8, 1, 0};
+
+static uint32_t shot[16 * 12];
+static const mp_ui_image shot_image = {sizeof(mp_ui_image), shot, 16, 12, 16, 1, 1};
 
 static void make_image(void) {
+  for (unsigned i = 0; i < 16 * 12; ++i) /* XRGB bands, alpha 0 */
+    shot[i] = (i % 16 < 8 ? 0x007aa2f7u : 0x00e0af68u) ^ (i / 16 < 6 ? 0 : 0x00303030u);
   static const uint32_t quad[4] = {0xfff7768eu, 0xff9ece6au, 0xff7aa2f7u, 0xffe0af68u};
   for (int y = 0; y < 6; ++y)
     for (int x = 0; x < 8; ++x)
@@ -355,6 +360,59 @@ static void scene_two_pane(mp_ui *ui, void *user) {
   mp_ui_screen_end(ui, "Primary storage / Saves");
 }
 
+/* The Screenshots app's grid: Screen with a detail, a 4 x 3 Grid of tiles (pictures, one loading, one that cannot
+ * open), the focused one framed and the scrollbar; and its viewer over it, with the strips and the Browse legend. */
+
+static void shot_cell(mp_ui *ui, unsigned index, void *user) {
+  (void)user;
+  static const char *const when[] = {"6 Dec 18:58", "6 Dec 18:57", "5 Dec 09:12", "4 Dec 21:40"};
+  mp_ui_grid_tile(ui, &(mp_ui_grid_tile_props){.size = sizeof(mp_ui_grid_tile_props),
+                                                .image = index == 3 ? NULL : &shot_image, .caption = when[index % 4],
+                                                .failed = index == 6});
+}
+
+static void shot_actions(mp_ui *ui, unsigned focused, void *user) {
+  (void)focused;
+  (void)user;
+  mp_ui_handles(ui, MP_UI_ACT_SECONDARY, "Delete");
+}
+
+static void viewer_over(mp_ui *ui);
+
+static void scene_gallery(mp_ui *ui, void *user) {
+  static unsigned focused = 5;
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "Home",
+                                                          .detail = "6 of 15"});
+  mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+  mp_ui_grid(ui, "grid", 15, &focused, shot_cell, NULL,
+             &(mp_ui_grid_props){.size = sizeof(mp_ui_grid_props), .accept = "View", .actions = shot_actions});
+  if (user)
+    viewer_over(ui);
+  mp_ui_screen_end(ui, "6 Dec 2026 18:57");
+}
+
+static void shot_shown(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user) {
+  (void)ui;
+  (void)index;
+  (void)user;
+  out->image = &shot_image;
+  out->caption = "Home";
+  out->detail = "6 Dec 2026 18:57";
+}
+
+static void viewer_over(mp_ui *ui) {
+  static bool open = true;
+  static unsigned index = 5;
+  mp_ui_image_viewer(ui, "viewer", &open, 15, &index, shot_shown, NULL,
+                     &(mp_ui_image_viewer_props){.size = sizeof(mp_ui_image_viewer_props), .actions = shot_actions});
+}
+
+static void scene_viewer(mp_ui *ui, void *user) {
+  (void)user;
+  static int with_viewer;
+  scene_gallery(ui, &with_viewer);
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -365,7 +423,8 @@ static const struct {
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
-              {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480}};
+              {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
+              {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

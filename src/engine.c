@@ -187,6 +187,7 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
   /* Inherited text props. */
   const mp_ui__node *p = parent >= 0 ? &ui->nodes[parent] : NULL;
   n->fg = n->style.fg ? n->style.fg : (p ? p->fg : MP_UI_C_FG);
+  n->fg_argb = n->style.fg_argb >> 24 ? n->style.fg_argb : n->style.fg ? 0 : (p ? p->fg_argb : 0);
   n->type = n->style.type ? n->style.type : (p ? p->type : MP_UI_T_MD);
   if (p) {
     mp_ui__node *pm = &ui->nodes[parent];

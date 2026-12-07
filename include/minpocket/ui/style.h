@@ -64,6 +64,23 @@ typedef enum mp_ui_cache {
   MP_UI_CACHE_AUTO,
 } mp_ui_cache;
 
+/* 2.0.0-pre.16 (MP_UI_FEATURE_MARKUP): style.exact, which exact pixel values are given. Themes written in pixels (theme
+ * markup, docs/MARKUP.md) use them; C code should keep to tokens. A value given here replaces the token prop. */
+enum {
+  MP_UI_PX_GAP = 1u << 0,    /* gap_px */
+  MP_UI_PX_PAD = 1u << 1,    /* pad_px: left, right, top, bottom */
+  MP_UI_PX_RADIUS = 1u << 2, /* radius_px */
+  MP_UI_PX_BORDER = 1u << 3, /* border_px */
+};
+/* 2.0.0-pre.16: style.position. */
+typedef enum mp_ui_position {
+  MP_UI_POS_FLOW = 0, /* in the parent's flow (a stack's later children float over it at x, y) */
+  MP_UI_POS_PARENT,   /* out of flow, over the parent box at x, y from its top left */
+  MP_UI_POS_SCREEN,   /* out of flow, at x, y from the top left of the output */
+} mp_ui_position;
+/* 2.0.0-pre.16: style.anchor, the corner x and y are measured to. */
+typedef enum mp_ui_anchor { MP_UI_ANCHOR_TOP_LEFT = 0, MP_UI_ANCHOR_BOTTOM_LEFT } mp_ui_anchor;
+
 /* Style props, all tokens. Zero means unset. Fields are only appended. */
 typedef struct mp_ui_style {
   /* sizeof(mp_ui_style) as the caller compiled it. 0 (a plain literal) means
@@ -98,6 +115,21 @@ typedef struct mp_ui_style {
   uint8_t cache; /* mp_ui_cache: repaint boundary kept in an offscreen layer */
   /* ---- 2.0.0-pre.15 ---- */
   uint8_t opacity; /* the element and its children drawn at this opacity: 0 = unset (opaque), 1-255 */
+  /* ---- 2.0.0-pre.16: exact pixel values and literal colours, for theme markup; prefer tokens ---- */
+  uint8_t exact;     /* MP_UI_PX_*: which exact pixel values below are given */
+  uint8_t position;  /* mp_ui_position */
+  uint8_t anchor;    /* mp_ui_anchor */
+  uint8_t radius_px; /* logical pixels, with MP_UI_PX_RADIUS */
+  uint8_t border_px; /* logical pixels, with MP_UI_PX_BORDER */
+  uint16_t gap_px;   /* logical pixels, with MP_UI_PX_GAP */
+  uint16_t pad_px[4]; /* left, right, top, bottom in logical pixels, with MP_UI_PX_PAD */
+  int16_t x, y;      /* offset in logical pixels: for MP_UI_POS_PARENT and _SCREEN, and for a stack's children */
+  /* Literal colours, 0xAARRGGBB, used instead of bg, fg and border_color when their alpha byte is non-zero. fg_argb is
+   * inherited by text like fg. */
+  uint32_t bg_argb, fg_argb, border_argb;
+  /* 1 = the box takes the size its w and h give even when its children need more; they overflow it, unclipped.
+   * Without it a grow or percent box never shrinks below what its children need. */
+  uint8_t shrink;
 } mp_ui_style;
 
 /* State flags for recipes. */

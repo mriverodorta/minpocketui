@@ -1,0 +1,19 @@
+--- a/clay.h
++++ b/clay.h
+@@ -2401,13 +2401,9 @@
+                     float *childSize = xAxis ? &childElement->dimensions.width : &childElement->dimensions.height;
+ 
+                     float maxSize = parentSize - parentPadding;
+-                    // If we're laying out the children of a scroll panel, grow containers expand to the size of the inner content, not the outer container
+-                    if (Clay__ElementHasConfig(parent, CLAY__ELEMENT_CONFIG_TYPE_CLIP)) {
+-                        Clay_ClipElementConfig *clipElementConfig = Clay__FindElementConfigWithType(parent, CLAY__ELEMENT_CONFIG_TYPE_CLIP).clipElementConfig;
+-                        if (((xAxis && clipElementConfig->horizontal) || (!xAxis && clipElementConfig->vertical))) {
+-                            maxSize = CLAY__MAX(maxSize, innerContentSize);
+-                        }
+-                    }
++                    // MinPocket UI (patches/0002): a clip on the cross axis only clips drawing. Upstream grows the grow
++                    // containers of a clipping parent to its inner content (for scroll panels); MinPocket UI scrolls
++                    // along the main axis only, so there the growth only made plain clipped boxes overflow.
+                     if (childSizing.type == CLAY__SIZING_TYPE_GROW) {
+                         *childSize = CLAY__MIN(maxSize, childSizing.size.minMax.max);
+                     }

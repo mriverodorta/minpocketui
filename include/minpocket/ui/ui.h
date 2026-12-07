@@ -10,6 +10,7 @@
 #include <minpocket/ui/features.h>
 #include <minpocket/ui/icons.h>
 #include <minpocket/ui/input.h>
+#include <minpocket/ui/markup.h>
 #include <minpocket/ui/motion.h>
 #include <minpocket/ui/render.h>
 #include <minpocket/ui/run.h>

@@ -197,3 +197,89 @@ CPU write into a shared-memory texture): median 2.6 ms, p95 5.2 ms, for a median
 gets 10.2 pictures per frame from `mp_ui_pictures()`. Not measured: the GPU compositing of those pictures (the
 compositor is not written yet; v1's GPU worker used about 10 % of a core and ran the GPU at 600-800 MHz), power, and
 the preview video. v1 Home under the same hold used 35 % of a core (milestone 1).
+
+## Milestone 3 design (2.0.0-pre.16, `MP_UI_FEATURE_MARKUP`)
+
+Owner answer 2 rules out a format break, so UI 2 markup **is** today's theme scene format:
+
+- **Source:** the `screens` of a theme JSON, as themes write them now (node types `column`, `row`, `overlay`, `panel`,
+  `text`, `button`, `image`, `icon`, `spacer`, `collection`, `shelf`, `carousel`, `preload`, `component` and the
+  settings kinds; pixel geometry; v1 colour roles or `#rrggbb`; bindings; navigation; actions). `docs/MARKUP.md`
+  documents every type with the C call it becomes and every prop with the style field it sets.
+- **Compiled form:** `MPSCENE1`, unchanged (version 1, the same records). Installed user themes, which carry only a
+  compiled `layout.mpl` next to their JSON, load without recompiling, and v1 and UI 2 read the same file while the
+  launcher moves (milestone 4).
+- **Compiler:** `tools/mp-ui-markup.py` (moved here from the OS's `compile-theme-layout.py`). For every theme it
+  accepts its output is byte-identical to the OS compiler's (checked on all nine shipped themes). New rejections, on
+  top of the existing ones (unknown props and types, bad values, limits):
+  - *missing tokens*: `asset:` names the theme does not define, `screen:` and `focus:` targets and navigation ids that
+    do not exist, an initial focus that is not focusable;
+  - *unreachable focus*: a focusable node that no path from the screen's initial focus reaches. Edges are explicit
+    navigation targets, `focus:` actions and, for a direction left `auto`, every focusable node of the screen (spatial
+    moves cannot be decided offline, so `auto` is treated as able to reach anything).
+- **Interpreter** (`src/markup/`): validates the binary as the v1 loader does (CRC, bounds, limits, string pool) and
+  declares the current screen through the public C API, so markup and C produce the same engine nodes and one
+  layout, paint, focus and motion path serves both:
+
+  | Markup | Declared as |
+  |---|---|
+  | `column`, `row`, `panel` | `mp_ui_open()` (direction by type) |
+  | `overlay` | `mp_ui_open_stack()`; children placed at their `x`/`y` (`anchor_y: bottom` from the bottom) |
+  | `position: absolute` | the new style `position`: out of flow at `x`/`y` from the screen |
+  | `text`, `button` | `mp_ui_text()` (a button is a focusable box holding its text) |
+  | `image` | `mp_ui_picture()` (fit, fades, curved mask; the host gives image and handle) |
+  | `icon` | `mp_ui_icon()` or a mask picture from the binding |
+  | `spacer` | `mp_ui_spacer()` |
+  | `collection` | a grid of `columns` x `rows` item templates, paged or `follow` scrolled, `fit_rows`, `empty` text |
+  | `shelf` | `mp_ui_shelf()` with the item template as the card |
+  | `carousel` | `mp_ui_shelf()` scrolled to the start (the centred, wrapping mode is a listed difference) |
+  | `component` and the settings kinds | the host declares a UI 2 component there (bindings callback) |
+  | `preload` | not drawn; passed to the host as a hint |
+
+  Navigation keeps v1's rules: explicit targets (with `always`), collections moving their selection first, `none`,
+  and `auto` left to the engine's spatial move; `accept`/`back` actions run `focus:`, `screen:` and `back` inside
+  the interpreter (with v1's 16-deep history) and hand the rest to the host. Focus sizes (`focus_width`/`height`)
+  ease with `transition_ms`; `opacity`, `opacity_from`, `background_opacity`, `visible`/`unless`, `item.*` and
+  `asset-of:` behave as in v1.
+- **Bindings** (`mp_ui_markup_bindings`): `value(binding, source, index)` (text, number, flags, picture or icon),
+  `count(source)`, `selection(source)`, `select(source, index)`, `action(action, source, index)`, `component(...)`,
+  `asset(name)` and an optional table of the theme's 24 colour roles (the OS passes the theme profile it loads today;
+  without it roles map to the engine theme's tokens).
+- **Pixel props in the C API** (appended to `mp_ui_style`, documented "prefer tokens", like `MP_UI_LEN_PX`): a
+  `exact` mask saying which exact values are given (gap, padding, radius, border width), those values,
+  `position` with `x`/`y`, `anchor`, literal colours (`bg_argb`, `fg_argb`, `border_argb`) for `#rrggbb` and
+  `background_opacity`, and `shrink` (a grow or percent box keeps its share when its children need more). Theme geometry stays exact; tokens remain the way C code writes it.
+- **Known differences, for the owner's approval with the goldens:** text is Monogram at whole-number scales
+  (`round(px / 7)`, the nearest type token) instead of v1's smooth arbitrary sizes, so text widths and line heights
+  move; `overflow: sentence` ellipsizes like `ellipsis`; anything else found by the goldens is added to the list.
+- **Goldens:** public goldens use a synthetic markup fixture covering every node type. The shipped themes (four
+  native, five ES-DE ports with third-party assets) are compared privately: each Home-path screen rendered by the v1
+  interpreter and by UI 2 from the same synthetic model at 960x720, pixel-diffed, with the device captures from
+  milestone 1 as the visual check that the v1 render is the reference. The list of differences goes to the owner.
+
+## Milestone 3 results (2.0.0-pre.16)
+
+- **Compiler:** `tools/mp-ui-markup.py` writes byte-identical files to `production/compile-theme-layout.py` for the
+  four native themes, the five ES-DE ports and the test fixture. New rejections: unknown props are named, `asset:`
+  names outside the theme's assets, unreachable focus. The reachability rule also treats a host action as able to
+  reach any focusable node of the screen: themes 1 and 3 focus `settingsRows` from the host after `item.action`.
+- **Interpreter:** `src/markup/markup.c`, eleven public functions; tests `markup` (loading errors, geometry, colours,
+  pictures, navigation, screens and back history, `fit_rows`, host focus, empty collections) and `markup-compiler`;
+  public goldens `markup-home` and `markup-menu` from the synthetic fixture.
+- **Shipped themes:** rendered privately by the v1 interpreter and by UI 2 from one synthetic model at 960x720.
+  Pixels that differ (more than 24/255): theme 0 11.0 % (drawer open 9.6 %), theme 1 4.5 %, theme 2 4.4 %, theme 3
+  2.3 % (menu 3.7 %). Layout, colours, pictures, focus and navigation match; the rest is text. All five ES-DE ports
+  load and declare without an engine error.
+- **Engine changes found by the comparison:** `clip` became drawing-only (Clay patches 0002 and 0003; golden
+  `drawer-compact` now shows its scrollbar); `shrink`; fixed-height text caps its lines; text_align places the text;
+  centred or end-aligned overflowing single-line text ellipsizes from its start; shelves show their empty text.
+- **Differences for the owner (answer 4):**
+  1. Line height: UI 2 lines are 12 font rows, v1's 10. Multi-line text is taller and what follows moves down:
+     on theme 0 about 50 px, enough to push the Consoles shelf below the screen; theme 1's description shows two
+     lines instead of three and theme 2's metadata one instead of two (both ellipsized). A line-height style field
+     would remove this; it is a separate engine change.
+  2. Glyph width: Monogram at whole scales is up to 10 % wider than v1's smooth sizes; some labels ellipsize a few
+     characters earlier (theme 2 "Favo..."), others fit better (theme 1 "Collections").
+  3. Not reproduced yet, with no visible effect on the shipped Home screens with this model: `layer`, `anchor:
+     last-line`, `reserve_lines`, `overflow: sentence`, v1 icon bytes, the carousel's centred wrapping mode, shelf
+     `always` navigation, the focus-start column's scrollbar, and `opacity: 0` (drawn at 1/255).

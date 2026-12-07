@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "id": 9,
+  "name": "Markup fixture",
+  "assets": {"logo": "logo.png"},
+  "screens": {
+    "home": {
+      "focus": "games",
+      "background": "background",
+      "root": {"type": "overlay", "id": "homeRoot", "children": [
+        {"type": "image", "id": "art", "bind": "home.selected.background", "width": 640, "height": 480,
+         "mask": "curved", "fade_left": 25, "fade_bottom": 4},
+        {"type": "column", "id": "rail", "width": 48, "height": 480, "focus_width": 200, "focus": true,
+         "background": "panel", "padding": [8, 8, 16, 16], "gap": 8, "clip": true,
+         "navigation": {"right": "games", "up": "none", "down": "none"}, "on": {"accept": "screen:menu"},
+         "children": [
+           {"type": "image", "id": "brand", "bind": "asset:logo", "width": 32, "height": 32, "fit": "contain"},
+           {"type": "text", "id": "railLabel", "text": "Menu", "font": 14, "lines": 1, "visible": "focus:rail"}]},
+        {"type": "column", "id": "details", "x": 70, "y": 24, "width": 540, "height": 200, "gap": 6, "children": [
+          {"type": "text", "id": "title", "bind": "home.selected.title", "font": 21, "color": "title", "lines": 1},
+          {"type": "text", "id": "meta", "bind": "home.selected.metadata", "font": 14, "color": "muted", "lines": 1},
+          {"type": "text", "id": "description", "bind": "home.selected.description", "font": 14, "lines": 3,
+           "width": "grow"}]},
+        {"type": "shelf", "id": "games", "bind": "home.games", "x": 70, "y": 250, "width": 570, "height": 120,
+         "item_width": 150, "item_height": 100, "item_spacing": 166,
+         "navigation": {"left": "rail", "down": "consoles"}, "on": {"accept": "item.action"},
+         "children": [
+           {"type": "overlay", "id": "gameCard", "border": "accent", "border_width": 3, "border_when": "focused",
+            "border_position": "outside", "children": [
+              {"type": "image", "id": "gameArt", "bind": "item.image", "width": "grow", "height": "grow"},
+              {"type": "text", "id": "gameCaption", "bind": "item.title", "y": 0, "anchor_y": "bottom",
+               "width": "grow", "height": 24, "background": "panel", "background_opacity": 200,
+               "opacity_from": "item.unselected", "font": 14, "lines": 1, "padding": [6, 6, 4, 0]}]}]},
+        {"type": "collection", "id": "consoles", "bind": "home.consoles", "x": 70, "y": 390, "width": 540,
+         "height": 36, "columns": 4, "gap": 8, "navigation": {"up": "games"},
+         "children": [
+           {"type": "text", "id": "consoleName", "bind": "item.title", "width": "grow", "height": "grow",
+            "background": "recess", "focus_background": "focus_bg", "focus_color": "focus_text",
+            "align_x": "center", "align_y": "center", "text_align": "center", "font": 14, "lines": 1}]},
+        {"type": "component", "id": "clock", "bind": "shell.clock", "x": 536, "y": 4, "width": 96, "height": 36},
+        {"type": "text", "id": "emptyNote", "text": "No games", "unless": "home.has_games", "x": 70, "y": 260,
+         "font": 21, "lines": 1},
+        {"type": "text", "id": "legend", "text": "A Play", "x": 540, "y": -30, "anchor_y": "bottom",
+         "width": 90, "height": 32, "color": "#ffffff", "background": "#000000", "font": 14, "lines": 1,
+         "padding": [6, 6, 4, 0]}]}
+    },
+    "menu": {
+      "focus": "menuList",
+      "root": {"type": "column", "id": "menuRoot", "padding": 16, "gap": 8, "children": [
+        {"type": "text", "id": "menuTitle", "text": "Menu", "font": 21, "color": "title", "lines": 1},
+        {"type": "collection", "id": "menuList", "bind": "menu.items", "rows": 12, "fit_rows": true,
+         "scroll": "follow", "gap": 4, "on": {"back": "back"},
+         "children": [
+           {"type": "text", "id": "menuItem", "bind": "item.title", "width": "grow", "height": 32,
+            "padding": [8, 8, 0, 0], "align_y": "center", "focus_background": "focus_bg",
+            "focus_color": "focus_text", "font": 14, "lines": 1}]},
+        {"type": "text", "id": "menuFooter", "text": "Footer", "height": 60, "font": 14, "color": "muted"}]}
+    },
+    "empty": {
+      "focus": "emptyList",
+      "root": {"type": "column", "id": "emptyRoot", "padding": 16, "children": [
+        {"type": "collection", "id": "emptyList", "bind": "empty.items", "empty": "No games found", "font": 21,
+         "children": [{"type": "text", "id": "emptyItem", "bind": "item.title"}]}]}
+    }
+  }
+}

@@ -3,6 +3,27 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.16 (2026-12-07)
+
+Phase 6 (Home), milestone 3 of proposal 0006: theme markup (owner answer 2: today's theme JSON keeps working, no
+format break).
+
+- Markup: `<minpocket/ui/markup.h>`, `mp_ui_markup_load()`, `_validate()`, `_free()`, `_identity()`,
+  `_screen_count()`, `_screen_name()`, `_show()`, `_current_screen()`, `_focus()`, `_element()` and `_declare()`
+  (11 symbols in the 2.0 node), and `MP_UI_FEATURE_MARKUP` (feature 22). The interpreter declares theme screens
+  through the public C API, with the v1 rules for bindings, navigation, actions and screen history. `docs/MARKUP.md`.
+- Compiler: `tools/mp-ui-markup.py`, installed as `mp-ui-markup`; byte-identical output to the OS compiler for every
+  theme it accepts (the four native themes and five ES-DE ports), plus the rejections for unknown props (named),
+  missing tokens and unreachable focus.
+- `mp_ui_style` (appended): `exact` with `gap_px`, `pad_px`, `radius_px`, `border_px`; `position` with `x`, `y`;
+  `anchor`; literal colours `bg_argb`, `fg_argb`, `border_argb`; `shrink`.
+- `clip` only clips drawing; children of a clipped box still shrink to fit (Clay patches 0002 and 0003). Golden
+  `drawer-compact` now shows the scrollbar of its overflowing info pane.
+- A single-line text that is centred or end-aligned and wider than its box is ellipsized from its start.
+- Tests `markup` and `markup-compiler`; goldens `markup-home` and `markup-menu` from a synthetic fixture theme;
+  smoke test `markup-preview-headless`.
+- `examples/markup` (`mp-ui-markup-preview`): previews a compiled theme with placeholder content.
+
 ## 2.0.0-pre.15 (2026-12-07)
 
 Phase 6 (Home), milestone 2 of proposal 0006: the Home components, for draw path 3 (owner decision: UI 2 draws its

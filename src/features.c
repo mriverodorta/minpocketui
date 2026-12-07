@@ -25,6 +25,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_PICKER:
   case MP_UI_FEATURE_SCREEN_TONE:
   case MP_UI_FEATURE_HOME:
+  case MP_UI_FEATURE_MARKUP:
     return true;
   default:
     return false;

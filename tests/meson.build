@@ -17,11 +17,23 @@ test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpo
 test('paint', executable('test-paint', 'test-paint.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('picker', executable('test-picker', 'test-picker.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('home', executable('test-home', 'test-home.c', dependencies: minpocket_ui_dep), suite: 'unit')
+markup_fixture = custom_target('markup-fixture', input: 'markup/fixture.json', output: 'markup-fixture.mpl', build_by_default: true,
+  command: [py, files('../tools/mp-ui-markup.py'), '@INPUT@', '@OUTPUT@'])
+test('markup', executable('test-markup', 'test-markup.c', dependencies: minpocket_ui_dep),
+  args: [markup_fixture], suite: 'unit')
+test('markup-compiler', py, args: [files('test-markup-compiler.py'), meson.current_build_dir() / 'markup-check.json'],
+  suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
 foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
+    suite: 'golden')
+endforeach
+
+foreach scene : ['markup-home', 'markup-menu']
+  test('golden-' + scene, test_goldens,
+    args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm', markup_fixture],
     suite: 'golden')
 endforeach
 
@@ -39,6 +51,10 @@ if get_option('examples')
   test('picker-headless', picker_example,
     args: [meson.project_source_root() / 'tests', '--headless', meson.current_build_dir() / 'picker.ppm',
            '--actions', 'accept,back,down,accept'], suite: 'smoke')
+  # The markup previewer on the synthetic fixture theme: Accept opens the focused game, then a few moves.
+  test('markup-preview-headless', markup_example,
+    args: [markup_fixture, '--headless', meson.current_build_dir() / 'markup-preview.ppm',
+           '--actions', 'accept,down,back,right'], suite: 'smoke')
   test('settings-headless', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings.ppm',
            '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke')

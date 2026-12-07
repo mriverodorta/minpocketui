@@ -13,6 +13,7 @@
 #include <string.h>
 
 #include "core/canvas.h"
+#include "markup-host.h"
 
 static int W = 192, H = 128; /* per scene */
 
@@ -631,6 +632,15 @@ static void scene_home_shortcuts(mp_ui *ui, void *user) {
   home_scene(ui, 2);
 }
 
+/* Markup (2.0.0-pre.16): tests/markup/fixture.json, compiled at build time, with the synthetic host model. */
+static mp_ui_markup *golden_markup;
+static markup_host golden_host = {.games = 11, .consoles = 5, .menu_items = 30};
+static void scene_markup(mp_ui *ui, void *user) {
+  (void)user;
+  mp_ui_markup_bindings b = host_bindings(&golden_host);
+  mp_ui_markup_declare(ui, golden_markup, &b);
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -648,12 +658,28 @@ static const struct {
               {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200},
               {"picker", scene_picker, 640, 480}, {"screen-tone", scene_screen_tone, 640, 480},
               {"home", scene_home, 640, 480}, {"home-drawer", scene_home_drawer, 640, 480},
-              {"home-shortcuts", scene_home_shortcuts, 640, 480}};
+              {"home-shortcuts", scene_home_shortcuts, 640, 480}, {"markup-home", scene_markup, 640, 480},
+              {"markup-menu", scene_markup, 640, 480}};
 
 int main(int argc, char **argv) {
-  if (argc != 4) {
-    fprintf(stderr, "usage: %s SCENE GOLDEN.ppm ACTUAL.ppm\n", argv[0]);
+  if (argc != 4 && !(argc == 5 && !strncmp(argv[1], "markup-", 7))) {
+    fprintf(stderr, "usage: %s SCENE GOLDEN.ppm ACTUAL.ppm [MARKUP.mpl for markup-* scenes]\n", argv[0]);
     return 2;
+  }
+  if (!strncmp(argv[1], "markup-", 7)) {
+    size_t bytes = 0;
+    void *data = argc == 5 ? host_read(argv[4], &bytes) : NULL;
+    golden_markup = data ? mp_ui_markup_load(data, bytes, NULL) : NULL;
+    free(data);
+    if (!golden_markup) {
+      fprintf(stderr, "cannot load markup %s\n", argc == 5 ? argv[4] : "(none)");
+      return 1;
+    }
+    host_images();
+    if (!strcmp(argv[1], "markup-menu")) {
+      mp_ui_markup_show(golden_markup, "menu");
+      golden_host.selected_menu = 3;
+    }
   }
   mp_ui_declare_fn declare = NULL;
   for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i)

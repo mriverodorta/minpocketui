@@ -50,6 +50,17 @@ MINPOCKET_UI_2.0 {
     mp_ui_legend_bar;
     mp_ui_list;
     mp_ui_list_item;
+    mp_ui_markup_current_screen;
+    mp_ui_markup_declare;
+    mp_ui_markup_element;
+    mp_ui_markup_focus;
+    mp_ui_markup_free;
+    mp_ui_markup_identity;
+    mp_ui_markup_load;
+    mp_ui_markup_screen_count;
+    mp_ui_markup_screen_name;
+    mp_ui_markup_show;
+    mp_ui_markup_validate;
     mp_ui_menu_dialog;
     mp_ui_nav_rail;
     mp_ui_nav_row;

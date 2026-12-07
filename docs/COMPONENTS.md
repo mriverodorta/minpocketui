@@ -577,6 +577,26 @@ fades, the mask, external pictures (also inside a faded layer), the shelf's scro
 edges, the rail, and the cross-fade. `examples/home-proto` is the default Home built from these components, with a
 held-direction scroll benchmark (`--path 1` draws every picture in software, `--path 3` leaves them to the host).
 
+## Markup (2.0.0-pre.16)
+
+Theme screens written in the MinPocket theme scene format and declared through this API: see `docs/MARKUP.md`.
+`mp_ui_markup_load()`, `mp_ui_markup_declare()` and the bindings in `<minpocket/ui/markup.h>`; the compiler is
+`tools/mp-ui-markup.py` (`mp-ui-markup`); `examples/markup` previews a compiled theme.
+
+Markup needs exact pixels and literal colours, so `mp_ui_style` gained fields for them (appended; C code should keep
+using tokens):
+
+| Field | Meaning |
+|---|---|
+| `exact` | `MP_UI_PX_GAP`, `_PAD`, `_RADIUS`, `_BORDER`: which of `gap_px`, `pad_px[4]` (left, right, top, bottom), `radius_px`, `border_px` replace the token values |
+| `position`, `x`, `y` | `MP_UI_POS_FLOW` (default), `MP_UI_POS_PARENT` (out of flow at `x`, `y` from the parent), `MP_UI_POS_SCREEN` (from the screen) |
+| `anchor` | `MP_UI_ANCHOR_BOTTOM_LEFT`: `y` places the element's bottom above its parent's bottom |
+| `bg_argb`, `fg_argb`, `border_argb` | literal colours used instead of the tokens when their alpha byte is non-zero; `fg_argb` is inherited by text |
+| `shrink` | the box takes the size `w` and `h` give even when its children need more; they overflow it, unclipped |
+
+`clip` now only clips drawing: a clipped box's children still shrink to fit it (they used to keep their content size,
+as in a scroll area). Scroll areas are unchanged.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons

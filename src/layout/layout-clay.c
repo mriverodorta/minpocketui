@@ -157,6 +157,11 @@ static Clay_SizingAxis sizing_axis(const mp_ui *ui, mp_ui_len len, uint8_t min_t
 }
 
 void mp_ui__padding_px(const mp_ui *ui, const mp_ui_style *s, int pad[4] /* l r t b */) {
+  if (s->exact & MP_UI_PX_PAD) {
+    for (int i = 0; i < 4; ++i)
+      pad[i] = s->pad_px[i] * ui->scale;
+    return;
+  }
   int all = mp_ui__space_px(ui, s->p);
   int x = s->px ? mp_ui__space_px(ui, s->px) : all;
   int y = s->py ? mp_ui__space_px(ui, s->py) : all;
@@ -229,7 +234,7 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
     if ((axes[a]->type == CLAY__SIZING_TYPE_FIT || axes[a]->type == CLAY__SIZING_TYPE_GROW) &&
         axes[a]->size.minMax.min < pads[a])
       axes[a]->size.minMax.min = pads[a];
-  d.layout.childGap = (uint16_t)mp_ui__space_px(ui, s->gap);
+  d.layout.childGap = (uint16_t)(s->exact & MP_UI_PX_GAP ? s->gap_px * ui->scale : mp_ui__space_px(ui, s->gap));
   bool row = s->dir == MP_UI_DIR_ROW;
   d.layout.layoutDirection = row ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM;
   static const Clay_LayoutAlignmentX ax[] = {CLAY_ALIGN_X_LEFT, CLAY_ALIGN_X_CENTER, CLAY_ALIGN_X_RIGHT};
@@ -237,17 +242,20 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   uint8_t main_axis = s->justify > 2 ? 0 : s->justify, cross = s->align > 2 ? 0 : s->align;
   d.layout.childAlignment.x = ax[row ? main_axis : cross];
   d.layout.childAlignment.y = ay[row ? cross : main_axis];
-  if (s->bg && n->kind != MP_UI__NODE_ICON)
+  if (s->bg_argb >> 24 && n->kind != MP_UI__NODE_ICON)
+    d.backgroundColor = clay_color(s->bg_argb);
+  else if (s->bg && n->kind != MP_UI__NODE_ICON)
     d.backgroundColor = clay_color(mp_ui__color(ui, s->bg));
-  int border = mp_ui__border_px(ui, s->border);
+  int border = s->exact & MP_UI_PX_BORDER ? s->border_px * ui->scale : mp_ui__border_px(ui, s->border);
   if (border > 0) {
-    d.border.color = clay_color(mp_ui__color(ui, s->border_color ? s->border_color : MP_UI_C_BORDER));
+    d.border.color = clay_color(s->border_argb >> 24 ? s->border_argb
+                                                    : mp_ui__color(ui, s->border_color ? s->border_color : MP_UI_C_BORDER));
     d.border.width = (Clay_BorderWidth){(uint16_t)border, (uint16_t)border, (uint16_t)border, (uint16_t)border, 0};
   }
-  float radius = (float)mp_ui__radius_px(ui, s->radius);
+  float radius = (float)(s->exact & MP_UI_PX_RADIUS ? s->radius_px * ui->scale : mp_ui__radius_px(ui, s->radius));
   d.cornerRadius = (Clay_CornerRadius){radius, radius, radius, radius};
-  if (s->clip)
-    d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true};
+  if (s->clip || s->shrink) /* shrink: a draw-only clip lets Clay size the box below its children; no scissor */
+    d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true, .drawOnly = true};
   else if (n->kind == MP_UI__NODE_TEXT && s->lines == 1 && s->overflow == MP_UI_OVERFLOW_ELLIPSIS)
     d.clip = (Clay_ClipElementConfig){.horizontal = true}; /* may shrink below its text; ellipsized below */
   if (s->scroll == MP_UI_SCROLL_Y) {
@@ -262,18 +270,23 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
         .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
     };
   }
-  if (!s->layer && n->parent >= 0 && ui->nodes[n->parent].kind == MP_UI__NODE_STACK &&
-      ui->nodes[n->parent].first != index) {
+  bool placed = s->position == MP_UI_POS_PARENT || s->position == MP_UI_POS_SCREEN;
+  if (!s->layer && n->parent >= 0 &&
+      (placed || (ui->nodes[n->parent].kind == MP_UI__NODE_STACK &&
+                  (ui->nodes[n->parent].first != index || s->x || s->y || s->anchor)))) {
     /* Floating children sort by zIndex: inside a layer they take the layer's, so they stay above its first child. */
     int layer = 0;
     for (int32_t p = n->parent; p >= 0 && !layer; p = ui->nodes[p].parent)
       layer = ui->nodes[p].style.layer;
     d.floating = (Clay_FloatingElementConfig){
-        .attachTo = CLAY_ATTACH_TO_PARENT,
+        .attachTo = s->position == MP_UI_POS_SCREEN ? CLAY_ATTACH_TO_ROOT : CLAY_ATTACH_TO_PARENT,
         .zIndex = (int16_t)(100 * layer),
         .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
         .pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH,
+        .offset = {(float)(s->x * ui->scale), (float)(s->y * ui->scale)},
     };
+    if (s->anchor == MP_UI_ANCHOR_BOTTOM_LEFT)
+      d.floating.attachPoints = (Clay_FloatingAttachPoints){CLAY_ATTACH_POINT_LEFT_BOTTOM, CLAY_ATTACH_POINT_LEFT_BOTTOM};
   }
   d.userData = (void *)(uintptr_t)(index + 1);
   return d;
@@ -289,7 +302,7 @@ static void emit(mp_ui *ui, int32_t index) {
     int scale = mp_ui__type_scale(ui, n->type);
     Clay_TextElementConfig config = {
         .userData = (void *)(uintptr_t)(index + 1),
-        .textColor = clay_color(mp_ui__color(ui, n->fg)),
+        .textColor = clay_color(n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg)),
         .fontSize = (uint16_t)scale,
         .lineHeight = (uint16_t)(GLYPH_HEIGHT * scale),
         .wrapMode = n->style.lines == 1 ? CLAY_TEXT_WRAP_NONE : CLAY_TEXT_WRAP_WORDS,
@@ -456,7 +469,9 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
     int32_t node_index = (int32_t)(uintptr_t)rc->userData - 1;
     if (rc->commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_START) {
       if (clip_depth < 64) {
-        clip_stack[clip_depth] = mp_ui__rect_intersect(clip, box);
+        const mp_ui__node *sn = node_index >= 0 && node_index < ui->node_count ? &ui->nodes[node_index] : NULL;
+        bool unclipped = sn && sn->style.shrink && !sn->style.clip && !sn->style.scroll;
+        clip_stack[clip_depth] = unclipped ? clip : mp_ui__rect_intersect(clip, box);
         clip_node[clip_depth] = node_index;
       }
       clip_depth++;
@@ -530,9 +545,12 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
         if (mp_layout__element_box(layout, p->id, &pbox) == 0) {
           int pad[4];
           mp_ui__padding_px(ui, &p->style, pad);
-          int avail = pbox.x + pbox.w - pad[1] - box.x;
           mp_ui_rect own; /* the text element itself, when the layout shrank it */
-          if (mp_layout__element_box(layout, n->id, &own) == 0 && own.x + own.w - box.x < avail)
+          bool have_own = mp_layout__element_box(layout, n->id, &own) == 0;
+          if (have_own && box.x < own.x && box.w > own.w)
+            box.x = own.x; /* centred or end-aligned text wider than its box: ellipsize from the start */
+          int avail = pbox.x + pbox.w - pad[1] - box.x;
+          if (have_own && own.x + own.w - box.x < avail)
             avail = own.x + own.w - box.x;
           if (box.w > avail && len < (int32_t)sizeof(buffer)) {
             len = ellipsize(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
@@ -574,7 +592,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->key = sub_key(n->id, 0x1c0u);
       cmd->icon = n->icon;
       cmd->scale = ui->scale;
-      cmd->color = mp_ui__color(ui, n->fg) | 0xff000000u;
+      cmd->color = n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg) | 0xff000000u;
       break;
     case CLAY_RENDER_COMMAND_TYPE_IMAGE:
       cmd = mp_ui__list_push(ui, list);

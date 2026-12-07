@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.15',
+  version: '2.0.0-pre.16',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -72,6 +72,7 @@ core_lib = static_library('mp-ui-core',
   'src/components/legend.c', 'src/components/toasts.c',
   'src/components/level-hud.c', 'src/components/backdrop.c', 'src/components/task-switcher.c', 'src/components/keyboard.c',
   'src/components/collections.c', 'src/components/picker.c', 'src/components/home.c',
+  'src/markup/markup.c',
   'src/layout/layout-clay.c',
   version_h, default_tokens_h, icons_data_h,
   include_directories: [root_inc, public_inc, src_inc, font_inc, clay_inc],
@@ -116,6 +117,9 @@ import('pkgconfig').generate(libminpocket_ui,
   url: 'https://github.com/mriverodorta/minpocketui',
   version: full_version)
 
+# The theme markup compiler (docs/MARKUP.md)
+install_data('tools/mp-ui-markup.py', install_dir: get_option('bindir'), rename: 'mp-ui-markup',
+  install_mode: 'rwxr-xr-x')
 install_data('themes/default/tokens.json', install_dir: get_option('datadir') / 'minpocket-ui' / 'themes' / 'default')
 install_data('LICENSE', 'THIRD_PARTY.md', 'vendor/clay/LICENSE.md', 'fonts/monogram/CC0-1.0.txt',
   'vendor/pixelarticons/LICENSE',
@@ -140,6 +144,7 @@ if get_option('examples')
   subdir('examples/home-proto')
   subdir('examples/settings')
   subdir('examples/picker')
+  subdir('examples/markup')
 endif
 if get_option('tests')
   subdir('tests')

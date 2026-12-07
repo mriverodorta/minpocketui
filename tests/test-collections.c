@@ -101,7 +101,7 @@ static int64_t settle(mp_ui *ui, model *m) {
   return due;
 }
 
-/* Steps until nothing moves (focus colours ease for a while), then returns the step's answer. */
+/* Steps until nothing moves (title scrolling, progress, spinners), then returns the step's answer. */
 static int64_t rest(mp_ui *ui, model *m) {
   int64_t due = settle(ui, m);
   for (int i = 0; i < 100 && due != MP_UI_IDLE && due <= 33334; ++i)
@@ -115,6 +115,20 @@ static void press(mp_ui *ui, model *m, mp_ui_action action) {
   mp_ui_input(ui, action, false, now);
   mp_ui_step(ui, declare, m, now);
   settle(ui, m);
+}
+
+/* The fastest of 30 forced layouts, in microseconds (the minimum is the least noisy). */
+static double layout_us(mp_ui *ui, model *m) {
+  double best = 1e9;
+  for (int i = 0; i < 30; ++i) {
+    mp_ui_invalidate(ui);
+    mp_ui_step(ui, declare, m, now += 1000);
+    mp_ui_stats stats = {.size = sizeof(stats)};
+    mp_ui_stats_get(ui, &stats);
+    if (stats.layout_us < best)
+      best = stats.layout_us;
+  }
+  return best;
 }
 
 static mp_ui_id row_id(const model *m, unsigned index) {
@@ -189,6 +203,12 @@ int main(void) {
   settle(ui, &m);
   CHECK(m.focused >= before + 6 && m.focused <= before + 10);
   CHECK(m.highest == m.focused && m.rows_declared == fit);
+
+  /* 2.0.0-pre.14: a step moves the focus look at once, so nothing is left to animate after the press's frame. */
+  now += 200000;
+  mp_ui_input(ui, MP_UI_ACT_UP, true, now);
+  mp_ui_input(ui, MP_UI_ACT_UP, false, now);
+  CHECK(settle(ui, &m) == MP_UI_IDLE);
 
   /* Accept opens; X (the screen's action) marks the focused row. */
   press(ui, &m, MP_UI_ACT_ACCEPT);
@@ -350,6 +370,27 @@ int main(void) {
     mp_ui_destroy(bench);
   }
   printf("list step: %.1f us with 50 entries, %.1f us with 5000 (rows declared: %u)\n", cost[0], cost[1], fit);
+
+  /* 2.0.0-pre.14: layout keeps its cost after 4,000 different rows were shown. Each one-line title is a clip element
+   * in Clay; their records were never dropped before, which made a 4,000-row walk about four times slower per step. */
+  {
+    mp_ui *walk = mp_ui_create(&(mp_ui_config){.width = 640, .height = 600});
+    model w = {.count = 5000, .marked = ~0u};
+    settle(walk, &w);
+    mp_ui_focus(walk, w.list);
+    settle(walk, &w);
+    double fresh = layout_us(walk, &w);
+    for (unsigned i = 0; i < 4000; ++i) {
+      mp_ui_input(walk, MP_UI_ACT_DOWN, true, now += 100000);
+      mp_ui_input(walk, MP_UI_ACT_DOWN, false, now);
+      settle(walk, &w);
+    }
+    CHECK(w.focused == 4000);
+    double walked = layout_us(walk, &w);
+    printf("layout: %.1f us fresh, %.1f us after 4000 rows\n", fresh, walked);
+    CHECK(walked < fresh * 2 + 20);
+    mp_ui_destroy(walk);
+  }
   CHECK(cost[1] < cost[0] * 3 + 50); /* virtualised: no cost per entry */
   puts("collections: virtualised list, focus, repeat, pages, wrap, actions, empty state and timers passed (with trigger pages and title scrolling).");
   return 0;

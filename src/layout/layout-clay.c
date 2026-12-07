@@ -431,6 +431,11 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
   if (ui->node_count > 0)
     emit(ui, 0);
   Clay_RenderCommandArray commands = Clay_EndLayout();
+  /* Clay keeps one record per clip element (each one-line ellipsized text is one) and scans them all for every clip
+   * element; only this call drops the records of elements no longer declared. Without it every row ever shown stayed
+   * and layout slowed as a session browsed (2.0.0-pre.14). Scrolling uses explicit child offsets, so the call moves
+   * nothing: no pointer, no delta, no momentum. */
+  Clay_UpdateScrollContainers(false, (Clay_Vector2){0, 0}, 0);
 
   mp_ui_rect screen = {0, 0, out_w, out_h};
   mp_ui_rect clip_stack[64];

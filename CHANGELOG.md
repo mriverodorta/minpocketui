@@ -3,6 +3,19 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.14 (2026-12-07)
+
+Phase 5 (apps): the cost of a D-pad step (owner decision on the File Manager per-tap CPU).
+
+- The focus look of every component (list rows, settings rows, dialogs, pages, task switcher, pane headers) changes
+  at once instead of easing with the snappy spring. A step now draws one frame instead of about seven; on the MP1 a
+  File Manager step cost 12.5 ms of CPU against v1's 1.5 ms. Movement (list and grid scrolling, drawers, toasts)
+  still animates. No API change.
+- Fixed: Clay kept a record for every clip element ever declared (each one-line ellipsized text is one) and scanned
+  them all for every clip element, so layout slowed as a session browsed (about 4x after 4,000 list rows). The layout
+  now drops the records of elements no longer declared after each pass.
+- Test `collections`: a step leaves nothing to animate; layout keeps its cost after a 4,000-row walk.
+
 ## 2.0.0-pre.13 (2026-12-07)
 
 Phase 5 (apps): the owner's answers to the Scraper review.

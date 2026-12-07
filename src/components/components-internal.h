@@ -9,8 +9,10 @@
 /* A style literal with its size set. */
 #define ST(...) (&(mp_ui_style){.size = sizeof(mp_ui_style), __VA_ARGS__})
 
-/* The component focus look eases like the RFC's "snappy focus". */
-#define MP_UI__FOCUS_SPRING MP_UI_SPRING_SNAPPY
+/* 2.0.0-pre.14 (owner, 2026-12-07): the focus look changes at once, without the colour fade the RFC's "snappy
+ * focus" had. A fade made every D-pad step draw and lay out about seven frames instead of one (File Manager: 12.5 ms
+ * of CPU per step against v1's 1.5 ms). MP_UI_SPRING_UNSET is "no transition". */
+#define MP_UI__FOCUS_SPRING MP_UI_SPRING_UNSET
 
 mp_ui_row_props mp_ui__row_props(const mp_ui_row_props *props);
 /* A per-element boolean that survives frames (false the first time). */

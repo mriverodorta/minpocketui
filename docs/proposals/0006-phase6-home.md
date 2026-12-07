@@ -181,3 +181,19 @@ use the same tree.
   (the M-hold shortcut legend).
 - **Backdrop art** (`mp_ui_backdrop_art()`): fills the open element with a picture; a changed picture cross-fades
   with a spring (0 = at once, as v1).
+
+## Milestone 2 results (2.0.0-pre.15)
+
+The components above, with `examples/home-proto` rebuilt on them, held Right on the MP1 for 12 s at 30 fps (paced,
+engine key repeat 400/80 ms, 109 focus steps), 3 rounds each; % of one core is the process CPU over the wall time.
+
+| Path | CPU (3 rounds) | Frame median / p95 | Frames over 33 ms | Notes |
+|---|---|---|---|---|
+| 1, everything in software | 42.4, 41.7, 41.8 % | 18.4 / 24.6 ms | 11, 3, 7 of 360 | milestone 1 prototype: 53 % |
+| 3, UI layer + upload | 17.9, 17.8, 18.2 % | 6.3 / 12.0 ms | 0 | milestone 1 (no upload): 21 % |
+
+Path 3's frame includes the layer upload, modelled as copying the damaged rectangles into a texture-sized buffer (a
+CPU write into a shared-memory texture): median 2.6 ms, p95 5.2 ms, for a median damage of 197,088 pixels. The host
+gets 10.2 pictures per frame from `mp_ui_pictures()`. Not measured: the GPU compositing of those pictures (the
+compositor is not written yet; v1's GPU worker used about 10 % of a core and ran the GPU at 600-800 MHz), power, and
+the preview video. v1 Home under the same hold used 35 % of a core (milestone 1).

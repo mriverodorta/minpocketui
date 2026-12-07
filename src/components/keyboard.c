@@ -1029,7 +1029,7 @@ bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text,
   MP_UI_ROW(ui, "trail", .align = MP_UI_ALIGN_CENTER,
             .fg = empty ? MP_UI_C_FG_SUBTLE : mp_ui__row_value_color(lit, &row_props)) {
     mp_ui_text(ui, "value", empty ? (p.placeholder ? p.placeholder : "") : shown,
-               ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .max_w = MP_UI_SZ_TRACK));
+               ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .max_w = MP_UI_SZ_FIELD));
   }
   erase(shown, sizeof(shown));
   bool committed = false;

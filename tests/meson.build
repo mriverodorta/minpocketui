@@ -18,7 +18,7 @@ test('paint', executable('test-paint', 'test-paint.c', dependencies: minpocket_u
 test('picker', executable('test-picker', 'test-picker.c', dependencies: minpocket_ui_dep), suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')

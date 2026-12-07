@@ -119,6 +119,7 @@ typedef enum mp_ui_size {
   MP_UI_SZ_ROW_LIST,     /* 2.0.0-pre.6: list row height */
   MP_UI_SZ_TRAY,         /* 2.0.0-pre.8: height of the system tray bar's row at the top of the screen */
   MP_UI_SZ_DRAWER,       /* 2.0.0-pre.8: drawer width */
+  MP_UI_SZ_FIELD,        /* 2.0.0-pre.13: widest TextField value in a settings row */
   MP_UI_SZ_COUNT_
 } mp_ui_size;
 

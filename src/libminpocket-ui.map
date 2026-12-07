@@ -73,6 +73,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_resize;
     mp_ui_screen_begin;
     mp_ui_screen_end;
+    mp_ui_screen_end_tone;
     mp_ui_select_row;
     mp_ui_set_controls;
     mp_ui_set_perf_hud;

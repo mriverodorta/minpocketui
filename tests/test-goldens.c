@@ -553,6 +553,22 @@ static void scene_picker(mp_ui *ui, void *user) {
   }
 }
 
+/* 2.0.0-pre.13: a settings screen with a long username in a TextField (value up to MP_UI_SZ_FIELD) and an error
+ * in the danger tone on the status line. */
+static void scene_screen_tone(mp_ui *ui, void *user) {
+  (void)user;
+  static char name[64] = "pocket.player.2026";
+  static char word[32] = "secret";
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "Account"});
+  mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+  MP_UI_COL(ui, "rows", .w = MP_UI_GROW(1)) {
+    mp_ui_text_field(ui, "user", "Username", name, sizeof(name), NULL);
+    mp_ui_text_field(ui, "pass", "Password", word, sizeof(word),
+                     &(mp_ui_text_field_props){.size = sizeof(mp_ui_text_field_props), .kind = MP_UI_TEXT_PASSWORD});
+  }
+  mp_ui_screen_end_tone(ui, "Wrong username or password.", MP_UI_TONE_DANGER);
+}
+
 static const struct {
   const char *name;
   mp_ui_declare_fn declare;
@@ -568,7 +584,7 @@ static const struct {
               {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
               {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
               {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200},
-              {"picker", scene_picker, 640, 480}};
+              {"picker", scene_picker, 640, 480}, {"screen-tone", scene_screen_tone, 640, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4) {

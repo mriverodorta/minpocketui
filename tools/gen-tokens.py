@@ -21,7 +21,7 @@ DURATION_KEYS = ["instant", "fast", "base", "slow", "page", "drawer"]
 SPRING_KEYS = ["snappy", "smooth", "gentle", "bouncy"]
 SIZE_KEYS = ["icon-sm", "icon-md", "icon-lg", "row-sm", "row-md", "row-lg", "rail", "rail-expanded", "header",
              "page-top", "inset", "legend", "row-setting", "rail-item", "track", "switch-w", "switch-h", "dialog",
-             "dialog-min", "dialog-max", "glyph", "legend-slots", "row-list", "tray", "drawer"]
+             "dialog-min", "dialog-max", "glyph", "legend-slots", "row-list", "tray", "drawer", "field"]
 BREAKPOINT_KEYS = ["sm", "md", "lg"]
 
 

@@ -182,7 +182,8 @@ if (mp_ui_text_field(ui, "name", "Name", name, sizeof(name),
 ```
 
 A settings row whose value is the text (`'*'` per character for `MP_UI_TEXT_PASSWORD` and `MP_UI_TEXT_PIN`, the
-`placeholder` while it is empty). Accept opens the Keyboard, MinPocket's PocketKeys, as a modal layer: the text in a
+`placeholder` while it is empty), at most the `field` size token wide (400 px since 2.0.0-pre.13; longer values end
+in "..."). Accept opens the Keyboard, MinPocket's PocketKeys, as a modal layer: the text in a
 panel near the top with its title and label, and a 716 px dock of keys at the bottom over a light dim of the page.
 Start commits (after `validate`, whose message keeps the keyboard open and is shown under the text), B cancels, and
 focus returns to the row. The text buffer is written only on commit; at most 255 bytes of UTF-8.
@@ -301,7 +302,9 @@ mp_ui_screen_end(ui, path_or_notice);
 The Screen is an app screen: the title at the top left (the system status bar stays on the right), a content row,
 a status line and the legend bar. A Pane is one side of a two-pane screen: a header with the shoulder glyph that
 selects it and its title (in the focus colours while active), a body the caller fills, and a summary line. The
-`two-pane` golden shows both with striped lists. List rows can line titles up with `detail_width` (a fixed,
+`two-pane` golden shows both with striped lists. Since 2.0.0-pre.13 `mp_ui_screen_end_tone(ui, status, tone)` shows
+the status line in a tone for notices (`MP_UI_TONE_INFO`, `_SUCCESS`, `_WARNING`, `_DANGER`; `_NEUTRAL` is the muted
+line of `mp_ui_screen_end()`); the `screen-tone` golden shows an error in the danger tone. List rows can line titles up with `detail_width` (a fixed,
 right-aligned detail column) and scroll a long name with `title_skip` (characters left out at the start).
 
 ### Text dialog

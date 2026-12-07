@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.13 (2026-12-07)
+
+Phase 5 (apps): the owner's answers to the Scraper review.
+
+- `mp_ui_screen_end_tone()` with `mp_ui_tone` (neutral, info, success, warning, danger): a Screen's status line in a
+  tone for notices, in the theme's role colours. `mp_ui_screen_end()` stays the neutral, muted line
+  (`MP_UI_FEATURE_SCREEN_TONE`, feature 20; symbol added to the 2.0 node).
+- TextField values may be up to the new size token `field` (`MP_UI_SZ_FIELD`, 400 px) wide instead of the slider
+  track (144 px), so usernames show in full (about 22 characters).
+- Golden `screen-tone`.
+
 ## 2.0.0-pre.12 (2026-12-07)
 
 Phase 5 (apps), milestone 8 follow-up: a smooth gallery scroll.

@@ -393,9 +393,13 @@ void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *pr
   mp_ui_open(ui, "content", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_2_5));
 }
 
-void mp_ui_screen_end(mp_ui *ui, const char *status) {
+void mp_ui_screen_end(mp_ui *ui, const char *status) { mp_ui_screen_end_tone(ui, status, MP_UI_TONE_NEUTRAL); }
+
+void mp_ui_screen_end_tone(mp_ui *ui, const char *status, mp_ui_tone tone) {
   if (!ui)
     return;
+  static const uint8_t tones[] = {MP_UI_C_FG_MUTED, MP_UI_C_INFO, MP_UI_C_SUCCESS, MP_UI_C_WARNING, MP_UI_C_DANGER};
+  uint8_t ink = (unsigned)tone < sizeof(tones) ? tones[tone] : MP_UI_C_FG_MUTED;
   mp_ui_close(ui); /* content */
   if (ui->screen_compact) {
     ui->screen_compact = 0;
@@ -406,7 +410,7 @@ void mp_ui_screen_end(mp_ui *ui, const char *status) {
     return;
   }
   mp_ui_text(ui, "status", status ? status : "",
-             ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+             ST(.type = MP_UI_T_SM, .fg = ink, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   mp_ui_legend_bar(ui, "legend", NULL);
   mp_ui_close(ui); /* screen */
 }

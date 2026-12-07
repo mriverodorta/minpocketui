@@ -393,6 +393,19 @@ MP_UI_API void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen
 /* Closes the content area, then the status line (NULL = empty; none on a compact screen) and the legend bar. */
 MP_UI_API void mp_ui_screen_end(mp_ui *ui, const char *status);
 
+/* 2.0.0-pre.13 (MP_UI_FEATURE_SCREEN_TONE): the tone of a Screen's status line, for notices. NEUTRAL is the muted
+ * colour mp_ui_screen_end() uses; the others use the theme's info, success, warning and danger colours. */
+typedef enum mp_ui_tone {
+  MP_UI_TONE_NEUTRAL = 0,
+  MP_UI_TONE_INFO,
+  MP_UI_TONE_SUCCESS,
+  MP_UI_TONE_WARNING,
+  MP_UI_TONE_DANGER,
+} mp_ui_tone;
+
+/* mp_ui_screen_end() with the status line in a tone (an unknown tone is NEUTRAL). */
+MP_UI_API void mp_ui_screen_end_tone(mp_ui *ui, const char *status, mp_ui_tone tone);
+
 /* Grid (2.0.0-pre.7, MP_UI_FEATURE_COLLECTIONS): a page of tiles for a collection of pictures (screenshots). Like the
  * List it is one focusable element that keeps *focused itself and declares only the tiles on the page: cell(ui,
  * index, user) is called for each of them inside a cell box the grid has opened, usually to declare a GridTile. The

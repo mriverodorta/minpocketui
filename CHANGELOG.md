@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.20 (2026-12-08)
+
+Phase 6 (Home), milestone 4 step 3 review (owner's feedback on the device: "the text is being cut off ... this needs to
+be fixed in general everywhere not case specific").
+
+- Text descenders: glyphs are drawn from the line top, so with `line_rows` below 12 the tails of g, j, p, q and y
+  reach below the line box. A text's own clip (a one-line ellipsis) now cuts only horizontally, and a clipped
+  multi-line text keeps its last line's descenders. Containers still clip as declared.
+- Golden: `markup-home` (the play legend's "y" keeps its tail).
+
 ## 2.0.0-pre.19 (2026-12-08)
 
 Phase 6 (Home), milestone 4 step 3a (owner: "Start step 3"). The icons v1 Home's navigation and preview video use,

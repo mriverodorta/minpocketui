@@ -538,7 +538,19 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       if (clip_depth < 64) {
         const mp_ui__node *sn = node_index >= 0 && node_index < ui->node_count ? &ui->nodes[node_index] : NULL;
         bool unclipped = sn && sn->style.shrink && !sn->style.clip && !sn->style.scroll;
-        clip_stack[clip_depth] = unclipped ? clip : mp_ui__rect_intersect(clip, box);
+        mp_ui_rect area = box;
+        if (sn && sn->kind == MP_UI__NODE_TEXT) {
+          /* Glyphs are drawn from the line top and with line_rows < 12 their descenders reach below the line box
+           * (2.0.0-pre.20): a one-line text's own clip (for its ellipsis) cuts only horizontally, and a clipped text
+           * keeps its last line's descenders. */
+          if (!sn->style.clip && !sn->style.shrink) {
+            area.y = clip.y;
+            area.h = clip.h;
+          } else {
+            area.h += (GLYPH_HEIGHT - sn->line_rows) * mp_ui__type_scale(ui, sn->type);
+          }
+        }
+        clip_stack[clip_depth] = unclipped ? clip : mp_ui__rect_intersect(clip, area);
         clip_node[clip_depth] = node_index;
       }
       clip_depth++;

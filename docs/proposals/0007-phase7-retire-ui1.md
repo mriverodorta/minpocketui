@@ -160,3 +160,10 @@ Owner answers on milestone 1 (2026-12-08, "approved"):
 2. "No copy": the client code moves to the OS module and leaves so.1. so.1's GPU client becomes stubs (its exported
    symbols stay and return 0, ABI kept) in a UI 1 release, since nothing uses it once the fallback draws in software.
 3. "If needed yes": Home keeps `mp_theme_color` (SDK core) now; moving to UI 2 tokens is revisited in milestone 6.
+
+Milestone 1 results (2026-12-08, build 09ncCgnZv3 on the MP1): UI 2 Home composes through the launcher's
+`gpu-compose.c` ("GPU composed host frame"); so.1 is not loaded during a Home session (no first call through the
+bridge) and loads on demand when Settings opens; the v1 fallback flag switches to software v1 and back. Launcher RSS
+on Home 39.0 MB. Speed test: Home 674 ms (baseline 666.5), boot-to-game 2154 ms (2372). A first build failed to
+start UI 2: the late phase had also been waiting for the system image through the so.1 load, so it now waits for
+UI 2's library in `/usr/lib`. Not yet measured: idle and video power, Home scrolling frame times.

@@ -154,3 +154,9 @@ Questions for review:
    until it is deleted. Sharing one source would mean a UI 1 release (1.31.0-r3) only to delete it later.
 3. Colours: keep `mp_theme_color` (SDK core) for Home's background and roles in this milestone, and move them to
    UI 2 tokens with the theme-scene cleanup in milestone 6?
+
+Owner answers on milestone 1 (2026-12-08, "approved"):
+1. Yes: the v1 Home fallback draws in software until milestone 6 removes it.
+2. "No copy": the client code moves to the OS module and leaves so.1. so.1's GPU client becomes stubs (its exported
+   symbols stay and return 0, ABI kept) in a UI 1 release, since nothing uses it once the fallback draws in software.
+3. "If needed yes": Home keeps `mp_theme_color` (SDK core) now; moving to UI 2 tokens is revisited in milestone 6.

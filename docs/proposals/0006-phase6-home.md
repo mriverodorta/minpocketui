@@ -356,3 +356,11 @@ does today. The v1 interpreter stays for Settings, Apps and the snapshot until t
    move the snapshot renderer to UI 2 first?
 2. Default: keep v1 Home as the default behind a switch until step 4's measurements, then decide? (proposed)
 3. Battery A/B for step 4: idle Home and Home with the preview video, each against v1; how long per run?
+
+### Owner answers (2026-12-08)
+
+1. Boot handover: the small text change when the live UI 2 screen replaces the v1 snapshot is accepted until
+   milestone 5.
+2. Default: v1 Home stays the default until step 4's measurements.
+3. Battery: the owner unplugged the MP1 for the battery test deferred from phase 5 (the motion boost's held scroll in
+   Screenshots); the Home battery A/B stays part of step 4.

@@ -86,6 +86,12 @@ MP_UI_API const char *mp_ui_markup_screen_name(const mp_ui_markup *markup, unsig
  * Returns 0, or -1 when there is no such screen. Takes effect at the next declaration (call mp_ui_invalidate()). */
 MP_UI_API int mp_ui_markup_show(mp_ui_markup *markup, const char *screen);
 MP_UI_API const char *mp_ui_markup_current_screen(const mp_ui_markup *markup);
+/* 2.0.0-pre.25 (MP_UI_FEATURE_MARKUP_SCREENS): the host's own `screen:<name>` and `back` actions. Open shows a screen
+ * and puts the current one, with its focused node, on the back history (16 deep), so `back` (Back on any focusable
+ * node, or mp_ui_markup_back()) returns to the node it left. Back returns to the previous screen. Both return 0, or -1
+ * for an unknown screen, a full history (open) or an empty one (back). They take effect at the next step. */
+MP_UI_API int mp_ui_markup_open(mp_ui_markup *markup, mp_ui *ui, const char *screen);
+MP_UI_API int mp_ui_markup_back(mp_ui_markup *markup, mp_ui *ui);
 /* Focuses a node of the current screen by its id at the next declaration. Returns 0, or -1 for an unknown or
  * unfocusable node. */
 MP_UI_API int mp_ui_markup_focus(mp_ui_markup *markup, const char *node);

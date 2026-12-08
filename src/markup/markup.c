@@ -533,6 +533,47 @@ static void focus_node(ctx *c, uint32_t n) {
   }
 }
 
+/* `screen:<name>`: the current screen and its focused node go on the back history. */
+static int open_screen(mp_ui_markup *m, mp_ui *ui, const char *screen) {
+  int next = find_screen(m, screen);
+  if (next < 0 || m->history_count >= 16)
+    return -1;
+  mp_ui_id focused = mp_ui_focused(ui);
+  unsigned at = m->screen[m->current][2];
+  for (unsigned i = 0; i < m->nodes; i++)
+    if (m->owner[i] == m->current && m->ids[i] == focused && focused)
+      at = i;
+  m->history[m->history_count] = (uint8_t)m->current;
+  m->history_focus[m->history_count++] = (uint16_t)at;
+  m->current = (unsigned)next;
+  m->pending_focus = (int)m->screen[next][2];
+  m->pending_tries = 0;
+  memset(m->ids, 0, sizeof(m->ids));
+  m->holder = 0;
+  mp_ui__wake_at(ui, ui->now_us + 1);
+  return 0;
+}
+
+/* `back`: the previous screen, focus on the node it had. */
+static int back_screen(mp_ui_markup *m, mp_ui *ui) {
+  if (!m->history_count)
+    return -1;
+  unsigned n = --m->history_count;
+  m->current = m->history[n];
+  m->pending_focus = m->history_focus[n];
+  m->pending_tries = 0;
+  memset(m->ids, 0, sizeof(m->ids));
+  m->holder = 0;
+  mp_ui__wake_at(ui, ui->now_us + 1);
+  return 0;
+}
+
+int mp_ui_markup_open(mp_ui_markup *m, mp_ui *ui, const char *screen) {
+  return m && ui && screen ? open_screen(m, ui, screen) : -1;
+}
+
+int mp_ui_markup_back(mp_ui_markup *m, mp_ui *ui) { return m && ui ? back_screen(m, ui) : -1; }
+
 static void run_action(ctx *c, const char *action, const char *source, unsigned index) {
   mp_ui_markup *m = c->m;
   if (!action || !*action)
@@ -544,32 +585,11 @@ static void run_action(ctx *c, const char *action, const char *source, unsigned 
     return;
   }
   if (!strncmp(action, "screen:", 7)) {
-    int next = find_screen(m, action + 7);
-    if (next >= 0 && m->history_count < 16) {
-      mp_ui_id focused = mp_ui_focused(c->ui);
-      unsigned at = m->screen[m->current][2];
-      for (unsigned i = 0; i < m->nodes; i++)
-        if (m->owner[i] == m->current && m->ids[i] == focused && focused)
-          at = i;
-      m->history[m->history_count] = (uint8_t)m->current;
-      m->history_focus[m->history_count++] = (uint16_t)at;
-      m->current = (unsigned)next;
-      m->pending_focus = (int)m->screen[next][2];
-      m->pending_tries = 0;
-      memset(m->ids, 0, sizeof(m->ids));
-      m->holder = 0;
-      mp_ui__wake_at(c->ui, c->ui->now_us + 1);
-    }
+    (void)open_screen(m, c->ui, action + 7);
     return;
   }
   if (!strcmp(action, "back") && m->history_count) {
-    unsigned n = --m->history_count;
-    m->current = m->history[n];
-    m->pending_focus = m->history_focus[n];
-    m->pending_tries = 0;
-    memset(m->ids, 0, sizeof(m->ids));
-    m->holder = 0;
-    mp_ui__wake_at(c->ui, c->ui->now_us + 1);
+    (void)back_screen(m, c->ui);
     return;
   }
   if (c->b.action)

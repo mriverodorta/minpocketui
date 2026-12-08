@@ -49,6 +49,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_MARKUP_OPTIONS = 24,      /* 2.0.0-pre.18: overflow SENTENCE, scroll Y_START, style.z/hidden/min_h_px, Shelf CENTER and wrap */
   MP_UI_FEATURE_HOME_ICONS = 25,          /* 2.0.0-pre.19: icons.h SEARCH, HOME, STAR, DENO, PLAY, STOP */
   MP_UI_FEATURE_ICON_FIT = 26,            /* 2.0.0-pre.20: style.icon_fit, markup icon_fit */
+  MP_UI_FEATURE_MARKUP_SCREENS = 27,      /* 2.0.0-pre.25: mp_ui_markup_open, mp_ui_markup_back */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

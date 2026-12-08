@@ -218,6 +218,24 @@ int main(int argc, char **argv) {
   CHECK(focused(ui, s.markup, "consoles"));
   CHECK(box_of(ui, s.markup, "rail").w == 48); /* eased back */
 
+  /* ---- the host's screen actions (2.0.0-pre.25): open keeps the focused node, back returns to it ---- */
+  CHECK(mp_ui_has(MP_UI_FEATURE_MARKUP_SCREENS));
+  CHECK(mp_ui_markup_back(s.markup, ui) == -1); /* nothing to go back to */
+  CHECK(mp_ui_markup_open(s.markup, ui, "nowhere") == -1);
+  CHECK(mp_ui_markup_open(s.markup, ui, "menu") == 0);
+  rest(ui, &s);
+  CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "menu"));
+  CHECK(focused(ui, s.markup, "menuList"));
+  CHECK(mp_ui_markup_back(s.markup, ui) == 0);
+  rest(ui, &s);
+  CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "home"));
+  CHECK(focused(ui, s.markup, "consoles"));
+  CHECK(mp_ui_markup_open(s.markup, ui, "menu") == 0);
+  rest(ui, &s);
+  press(ui, &s, MP_UI_ACT_BACK); /* Back on the opened screen's node does the same */
+  CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "home"));
+  CHECK(focused(ui, s.markup, "consoles"));
+
   /* ---- host focus and screens, empty collections ---- */
   CHECK(mp_ui_markup_focus(s.markup, "consoles") == 0);
   mp_ui_invalidate(ui);

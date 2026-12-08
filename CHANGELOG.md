@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.25 (2026-12-08)
+
+Phase 6 (Home), milestone 6: the Library page becomes a screen of the Home markup (owner: "keep an empty Library page
+because we will build it later").
+
+- Markup: `mp_ui_markup_open()` and `mp_ui_markup_back()` (`MP_UI_FEATURE_MARKUP_SCREENS`) let the host run the
+  `screen:<name>` and `back` actions itself: an opened screen goes on the back history with the node that had focus,
+  and Back returns to it. `mp_ui_markup_show()` still clears the history.
+- Tests: `markup` (open and back from the host, and Back on the opened screen, return focus to the node it left),
+  `api` (feature list).
+
 ## 2.0.0-pre.24 (2026-12-08)
 
 Phase 6 (Home), milestone 5 (owner: "a lot of frame drops while the tray bar is loading and if you start moving the

@@ -112,6 +112,8 @@ light, shadow, graph_line, graph_trace, input_bg); without it roles map to the e
 `focus:<id>` moves focus; `screen:<name>` shows a screen (kept in a 16-deep history); `back` returns. An empty
 accept action on a collection, or `item.action`, runs the action the item's `item` value gives. Back with no action
 and a history returns. Everything else goes to the host's `action(action, source, index)`.
+The host runs the same two itself with `mp_ui_markup_open(markup, ui, screen)` and `mp_ui_markup_back(markup, ui)`
+(2.0.0-pre.25), for a screen opened from outside the markup (a system shortcut) that Back should leave the same way.
 
 ## Rejections
 

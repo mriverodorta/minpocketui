@@ -216,3 +216,31 @@ Questions for review:
 2. Look: the same layout, icons and sizes as v1 first, with any improvements proposed separately once it runs? Or do
    you already have improvements in mind for this rebuild?
 3. Keep the v1 bar as the fallback until milestone 6 (proposed)?
+
+### Milestone 2 plan: the tray standard (owner choices, 2026-12-08)
+
+The tray is system chrome, not part of any screen. The owner chose:
+- **Placement: its own display plane.** UI 2 renders the tray into a small buffer on a spare hardware plane above
+  every screen and redraws only the changed part (the clock's box each minute). Pages, apps and Home never draw it;
+  it costs nothing per frame and looks the same everywhere. Hidden with the plane over emulators and when an app asks.
+- **Look: the approved one, unchanged.** Transparent, top right with 10 px margins; battery percentage and the Cyan
+  Edge battery with its charging sweep, Wi-Fi, then the clock; 30 px icons, 27 px text, 18 px gaps, 800 ms out-cubic
+  slides; the availability rules of the theme brief. Checked against the frozen reference pixels
+  (`design/themes/minpocket-default/status-bar-reference.json`) and v1 device captures. Improvements are later,
+  separate proposals.
+- **Theming: tokens only.** Themes set colours, sizes, gaps, item order and which items show, through UI 2 tokens like
+  Home. One system component.
+- **Items:** battery, Wi-Fi and the clock, plus four kinds of extra items shown left of them while there is room,
+  newest first (today's bag rule): background task progress (scraper, installs, downloads: icon and percentage),
+  app items posted through the SDK (one temporary icon-and-text item per app, rate-limited), audio output
+  (headphones or another output, muted), and the developer readouts (font size, inspector, activity).
+
+Order of work inside milestone 2:
+1. **2a, parity.** The StatusBar component in UI 2 (a release with feature flag, test, golden against the reference
+   frames, docs, example) for battery, Wi-Fi, clock and generic extra items; the launcher host on the plane; the
+   developer readouts as extra items; the v1 bar kept only as the fallback when UI 2 cannot load (removed in
+   milestone 6). Exit as in the draft above: captures match, CPU per tick and idle wakeups no higher than v1, idle power
+   not worse, speed test within noise. Owner confirms the build.
+2. **2b, new items.** Background task progress (from the launcher's task and install state), audio output (from the
+   audio service), then the SDK call for app items (public API in the SDK core client, a limit per app, docs, example,
+   check, release bump). Each is shown to the owner on the device.

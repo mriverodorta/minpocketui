@@ -167,3 +167,15 @@ bridge) and loads on demand when Settings opens; the v1 fallback flag switches t
 on Home 39.0 MB. Speed test: Home 674 ms (baseline 666.5), boot-to-game 2154 ms (2372). A first build failed to
 start UI 2: the late phase had also been waiting for the system image through the so.1 load, so it now waits for
 UI 2's library in `/usr/lib`. Not yet measured: idle and video power, Home scrolling frame times.
+
+Milestone 1 exit checks (2026-12-08, 09ncCgnZv3; phase 6 references from build nIm1hw9l, same scripts):
+- Home scrolling, UI 2: 30 fps, 95 % of frames within 36 ms, launcher 20.7 %, GPU worker 3.4 % (phase 6: 30 fps,
+  97 %, 21.5 %, 3.8 %).
+- Battery, on battery, ABBA 10 min blocks: UI 2 idle 1,721 mW, UI 2 preview video 2,331 mW (phase 6: 1,834 and
+  2,427; this run at 42-32 % charge, so absolute values are not strictly comparable; in the same run UI 2 is below the
+  v1 fallback in both).
+- so.1 hidden (bind mount) and the launcher restarted: UI 2 Home starts, composes on the GPU and scrolls; Settings
+  opens blank (still on so.1 until milestone 4). Restored afterwards.
+- The v1 fallback, now in software, scrolls at 12 fps (14 % within 36 ms) and plays preview video at 2,717 mW. It is
+  only the failure path and goes in milestone 6.
+Exit met for Home. Image size and memory before/after are reported at milestone 6.

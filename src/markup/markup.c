@@ -385,6 +385,9 @@ static paint color_of(const ctx *c, uint32_t word) {
   return (paint){word < MP_UI_MARKUP_ROLES ? role_tokens[word] : 0, 0};
 }
 
+/* v1 Home lines are 10 font rows apart (cap height 7): mp_font_line_height_px. */
+enum { LINE_ROWS = 10 };
+
 /* v1 sizes text by cap height in pixels; UI 2 draws Monogram at whole-number scales (cap height 7 per scale). */
 static uint8_t type_of(uint32_t px) {
   unsigned scale = (px + 3) / 7;
@@ -634,8 +637,8 @@ static void text_child(ctx *c, const uint32_t *p, const char *text, paint fg, bo
   t.type = type_of(p[W_FONT]);
   t.lines = (uint8_t)p[W_LINES];
   if (p[W_H_MODE] == M_FIXED) {
-    /* UI 2 lines are taller than v1's (12 font rows a line, not 10): never show a cut line, ellipsize earlier */
-    int line = 12 * mp_ui__type_scale(c->ui, t.type) / (c->ui->scale > 0 ? c->ui->scale : 1);
+    /* never show a cut line: ellipsize the last one that fits */
+    int line = LINE_ROWS * mp_ui__type_scale(c->ui, t.type) / (c->ui->scale > 0 ? c->ui->scale : 1);
     int room = (int)p[W_H] - (int)p[W_PAD_T] - (int)p[W_PAD_B];
     unsigned fit = line > 0 && room > line ? (unsigned)(room / line) : 1;
     if (!t.lines || t.lines > fit)
@@ -975,6 +978,7 @@ void mp_ui_markup_declare(mp_ui *ui, mp_ui_markup *markup, const mp_ui_markup_bi
   mp_ui_style root = {.size = sizeof(mp_ui_style), .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .clip = 1};
   root.bg = bg.token;
   root.bg_argb = bg.argb;
+  root.line_rows = LINE_ROWS; /* every text on the screen, components' included, spaces lines as v1 Home did */
   mp_ui_open(ui, str(markup, screen[0]), 0, &root);
   /* a pending focus whose node is not available falls back to the screen's initial node, then the first one */
   if (markup->pending_focus >= 0 && !available(&c, (unsigned)markup->pending_focus)) {

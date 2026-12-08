@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
 #include "internal.h"
+#include "core/canvas.h"
 
 #include <errno.h>
 #include <stddef.h>
@@ -189,6 +190,8 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
   n->fg = n->style.fg ? n->style.fg : (p ? p->fg : MP_UI_C_FG);
   n->fg_argb = n->style.fg_argb >> 24 ? n->style.fg_argb : n->style.fg ? 0 : (p ? p->fg_argb : 0);
   n->type = n->style.type ? n->style.type : (p ? p->type : MP_UI_T_MD);
+  n->line_rows = n->style.line_rows ? (n->style.line_rows > MP_UI__GLYPH_HEIGHT ? MP_UI__GLYPH_HEIGHT : n->style.line_rows)
+                                    : (p ? p->line_rows : MP_UI__GLYPH_HEIGHT);
   if (p) {
     mp_ui__node *pm = &ui->nodes[parent];
     if (pm->last >= 0)

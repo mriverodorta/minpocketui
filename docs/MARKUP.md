@@ -133,11 +133,12 @@ the body), 24-byte screen records (name, root, focus, background), 48-word node 
 
 ## Known differences from the v1 interpreter
 
-Measured on the four native themes against the v1 interpreter with one synthetic model (2.4-11 % of pixels differ,
+Measured on the four native themes against the v1 interpreter with one synthetic model (2.1-7.2 % of pixels differ,
 mostly text):
 
-- Text is Monogram at whole scales: glyphs are up to 10 % wider than v1's smooth sizes and lines are 12 font rows
-  instead of 10, so multi-line text is taller and what follows it moves down; fixed-height text shows fewer lines.
+- Text is Monogram at whole scales: glyphs are up to 10 % wider (and lines up to 10 % taller) than v1's smooth sizes,
+  so some labels ellipsize a few characters earlier and a small fixed-height text may show one line fewer. Lines are
+  10 font rows apart as in v1 (each screen sets `line_rows` 10, 2.0.0-pre.17).
 - `overflow: sentence` ellipsizes like `ellipsis`; `anchor: last-line`, `reserve_lines` and `layer` are accepted and
   ignored; `carousel` scrolls like a shelf (no centred wrapping mode); `focus-start` columns scroll like a scroll
   column; `opacity: 0` draws at 1/255.

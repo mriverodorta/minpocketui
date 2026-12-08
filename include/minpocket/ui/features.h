@@ -45,6 +45,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_SCREEN_TONE = 20,         /* 2.0.0-pre.13: mp_ui_screen_end_tone(), mp_ui_tone; MP_UI_SZ_FIELD */
   MP_UI_FEATURE_HOME = 21,                /* 2.0.0-pre.15: style.opacity, Picture and external pictures, Shelf, NavRail, BackdropArt */
   MP_UI_FEATURE_MARKUP = 22,              /* 2.0.0-pre.16: markup.h theme screens; exact pixel style props, literal colours, style.position */
+  MP_UI_FEATURE_LINE_HEIGHT = 23,         /* 2.0.0-pre.17: style.line_rows */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

@@ -26,6 +26,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_SCREEN_TONE:
   case MP_UI_FEATURE_HOME:
   case MP_UI_FEATURE_MARKUP:
+  case MP_UI_FEATURE_LINE_HEIGHT:
     return true;
   default:
     return false;

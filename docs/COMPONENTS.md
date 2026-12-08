@@ -594,6 +594,16 @@ using tokens):
 | `bg_argb`, `fg_argb`, `border_argb` | literal colours used instead of the tokens when their alpha byte is non-zero; `fg_argb` is inherited by text |
 | `shrink` | the box takes the size `w` and `h` give even when its children need more; they overflow it, unclipped |
 
+2.0.0-pre.17 (`MP_UI_FEATURE_LINE_HEIGHT`) adds `line_rows`: the line height of text in font rows, 1-12, inherited
+like `type`. 0 keeps the whole 12-row Monogram cell (the default); markup uses 10, the v1 Home spacing. Lines are
+`line_rows` x type scale pixels apart, a text box is that tall per line, and glyphs are drawn from the line top.
+
+```c
+MP_UI_COL(ui, "about", .line_rows = 10) { /* every text inside spaces its lines 10 rows apart */
+  mp_ui_text(ui, "body", description, &(mp_ui_style){.type = MP_UI_T_SM, .lines = 3});
+}
+```
+
 `clip` now only clips drawing: a clipped box's children still shrink to fit it (they used to keep their content size,
 as in a scroll area). Scroll areas are unchanged.
 

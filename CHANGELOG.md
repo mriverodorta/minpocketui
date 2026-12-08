@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.17 (2026-12-07)
+
+Phase 6 (Home), milestone 3 follow-up (owner: "Yes, add line height").
+
+- `mp_ui_style.line_rows` (appended) and `MP_UI_FEATURE_LINE_HEIGHT` (feature 23): line height in font rows, 1-12,
+  inherited by text; 0 keeps the whole 12-row Monogram cell. Glyphs are drawn from the line top, so their descenders
+  reach into the space below a shorter line.
+- Markup sets 10 rows on each screen, the v1 Home line height: multi-line theme text is as tall as in v1, so theme 0's
+  Consoles shelf stays on screen and theme 1's description shows three lines again. Goldens `markup-home` and
+  `markup-menu` updated.
+- Test `engine` checks inherited, own and capped line heights.
+
 ## 2.0.0-pre.16 (2026-12-07)
 
 Phase 6 (Home), milestone 3 of proposal 0006: theme markup (owner answer 2: today's theme JSON keeps working, no

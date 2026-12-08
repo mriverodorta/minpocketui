@@ -130,6 +130,11 @@ typedef struct mp_ui_style {
   /* 1 = the box takes the size its w and h give even when its children need more; they overflow it, unclipped.
    * Without it a grow or percent box never shrinks below what its children need. */
   uint8_t shrink;
+  /* ---- 2.0.0-pre.17 ---- */
+  /* Line height in font rows, 1-12, inherited by text: 0 = 12, the whole Monogram cell. Lines are this far apart and a
+   * line of text is this tall; the glyphs are drawn from its top, so with fewer than 12 rows their descenders reach
+   * into the space below. Theme markup uses 10, the v1 Home line height. */
+  uint8_t line_rows;
 } mp_ui_style;
 
 /* State flags for recipes. */

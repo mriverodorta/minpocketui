@@ -193,7 +193,7 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   d.layout.sizing.height = sizing_axis(ui, h, s->min_h, s->max_h);
   if (n->kind == MP_UI__NODE_TEXT && s->lines > 1 && d.layout.sizing.height.type == CLAY__SIZING_TYPE_FIT) {
     /* 2.0.0-pre.9: at most `lines` lines tall; the lines past it are not drawn (the last one ellipsized). */
-    float most = (float)(s->lines * GLYPH_HEIGHT * mp_ui__type_scale(ui, n->type));
+    float most = (float)(s->lines * n->line_rows * mp_ui__type_scale(ui, n->type));
     if (d.layout.sizing.height.size.minMax.max <= 0 || d.layout.sizing.height.size.minMax.max > most)
       d.layout.sizing.height.size.minMax.max = most;
   }
@@ -304,7 +304,7 @@ static void emit(mp_ui *ui, int32_t index) {
         .userData = (void *)(uintptr_t)(index + 1),
         .textColor = clay_color(n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg)),
         .fontSize = (uint16_t)scale,
-        .lineHeight = (uint16_t)(GLYPH_HEIGHT * scale),
+        .lineHeight = (uint16_t)(n->line_rows * scale), /* glyphs drawn from the line top (no centring offset) */
         .wrapMode = n->style.lines == 1 ? CLAY_TEXT_WRAP_NONE : CLAY_TEXT_WRAP_WORDS,
         .textAlignment = ta[n->style.text_align > 2 ? 0 : n->style.text_align],
     };
@@ -559,6 +559,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
           }
         }
       }
+      box.h = GLYPH_HEIGHT * td->fontSize; /* the whole cell: with line_rows < 12 descenders reach below the line */
       cmd = mp_ui__list_push(ui, list);
       if (!cmd)
         break;

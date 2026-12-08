@@ -45,6 +45,7 @@ typedef struct mp_ui__node {
   uint8_t fit; /* image */
   mp_ui_style style;
   uint8_t fg, type; /* inherited, resolved tokens */
+  uint8_t line_rows; /* inherited line height in font rows (2.0.0-pre.17), 1-12 */
   uint32_t fg_argb; /* inherited literal text colour (2.0.0-pre.16), 0 = use fg */
   const char *text; /* in the frame text pool */
   int32_t text_len;

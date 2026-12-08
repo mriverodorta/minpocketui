@@ -62,6 +62,23 @@ static void declare_layout(mp_ui *ui, void *user) {
   }
 }
 
+/* 2.0.0-pre.17: line_rows. XS text is scale 2 (12 px advance); 36 px wide, "aa bb cc" wraps to three lines. */
+typedef struct lines_model {
+  mp_ui_id inherited, own, capped;
+} lines_model;
+
+static void declare_lines(mp_ui *ui, void *user) {
+  lines_model *m = user;
+  MP_UI_COL(ui, "root", .w = MP_UI_PX(36), .line_rows = 10) {
+    mp_ui_text(ui, "inherited", "aa bb cc", &(mp_ui_style){.type = MP_UI_T_XS});
+    m->inherited = mp_ui_last_id(ui);
+    mp_ui_text(ui, "own", "aa bb cc", &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_XS, .line_rows = 12});
+    m->own = mp_ui_last_id(ui);
+    mp_ui_text(ui, "capped", "aa bb cc", &(mp_ui_style){.type = MP_UI_T_XS, .lines = 2});
+    m->capped = mp_ui_last_id(ui);
+  }
+}
+
 int main(void) {
   /* Theme */
   const mp_ui_theme *theme = mp_ui_theme_default();
@@ -200,6 +217,17 @@ int main(void) {
   CHECK(ow == 400 && oh == 200);
   mp_ui_step(ui, declare_layout, &m, 0);
   CHECK(mp_ui_element_box(ui, m.row, &box) == 0 && RECT_EQ(box, 16, 16, 368, 48));
+  mp_ui_destroy(ui);
+
+  /* Line height in font rows is inherited; 0 is the whole 12-row cell. */
+  ui = mp_ui_create(&(mp_ui_config){.width = 200, .height = 300});
+  CHECK(ui);
+  lines_model lm = {0};
+  mp_ui_step(ui, declare_lines, &lm, 0);
+  CHECK(mp_ui_last_error(ui) == 0);
+  CHECK(mp_ui_element_box(ui, lm.inherited, &box) == 0 && box.y == 0 && box.h == 60); /* 3 x 10 rows x 2 */
+  CHECK(mp_ui_element_box(ui, lm.own, &box) == 0 && box.y == 60 && box.h == 72);      /* 3 x 12 rows x 2 */
+  CHECK(mp_ui_element_box(ui, lm.capped, &box) == 0 && box.y == 132 && box.h == 40);  /* at most 2 lines */
   mp_ui_destroy(ui);
 
   /* Element capacity is enforced. */

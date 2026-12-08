@@ -283,3 +283,8 @@ Owner answer 2 rules out a format break, so UI 2 markup **is** today's theme sce
   3. Not reproduced yet, with no visible effect on the shipped Home screens with this model: `layer`, `anchor:
      last-line`, `reserve_lines`, `overflow: sentence`, v1 icon bytes, the carousel's centred wrapping mode, shelf
      `always` navigation, the focus-start column's scrollbar, and `opacity: 0` (drawn at 1/255).
+- **Owner decision on difference 1 (2026-12-07): "Yes, add line height".** 2.0.0-pre.17 adds `mp_ui_style.line_rows`
+  (`MP_UI_FEATURE_LINE_HEIGHT`) and markup sets 10 rows on each screen. Theme 0's Consoles shelf is back on screen
+  and theme 1's description shows three lines. Pixels that differ now: theme 0 7.2 % (drawer open 6.8 %), theme 1
+  4.0 %, theme 2 4.3 %, theme 3 2.1 % (menu 3.6 %), all from glyph size (difference 2). Theme 2's metadata still
+  shows one line, because its whole-scale glyphs are taller than v1's.

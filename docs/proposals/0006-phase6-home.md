@@ -411,3 +411,26 @@ the UI 2 host needs, in order; each sub-step ends tested and the switch keeps v1
   session on any load, markup or compositor failure.
 - 3e. Device checks: graphics 1.4.0-r1 installed (appctl re-pins RetroArch), every theme's Home, drawer and menu
   against v1 captures, scrolling at 30 fps, CPU and GPU load while holding Right.
+
+### Step 4 results (2026-12-08): exit measurements with UI 2 Home on
+
+Device: MP1 on battery, OS build nIm1hw9l (UI 1.31.0-r2, UI 2 2.0.0-pre.21), theme 0, brightness 18, volume 5. The
+launcher reads the UI 2 Home switch from a file on Data as well as /run, so the speed test can restart with it on, and a
+frame UI 2 cannot compose yet (the compositor right after boot) is drawn by v1 and retried instead of ending UI 2 for
+the session (30 misses in a row still fall back).
+
+| Measurement | v1 Home | UI 2 Home |
+|---|---|---|
+| Boot to Home, median of 6 | 674.5 ms | 675.0 ms |
+| Boot to game (Metroid Fusion resume), median of 3 | 2137 ms (2136-2138) | 2170 ms (2154-2170) |
+| Holding Left/Right: frame rate, frames within 36 ms | 30 fps, 93 % | 30 fps, 97 % |
+| Holding Left/Right: launcher / GPU worker CPU | 21.9 % / 8.8 % of a core | 21.5 % / 3.8 % of a core |
+| Battery, Home idle (10 min) | 1,781 mW | 1,834 mW (+53 mW, +3.0 %) |
+| Battery, preview video playing (10 min) | 2,346 mW | 2,427 mW (+81 mW, +3.5 %) |
+
+- Boot to Home is the v1 snapshot either way (milestone 5); UI 2 takes over after the second refresh.
+- Battery blocks ran v1-idle, v2-idle, v2-video, v1-video (ABBA); per-minute means spread 21-49 mW (standard error of
+  a 10-minute mean about 7-15 mW), so the +3 % is a real cost, not noise. CPU time is the same at idle and lower with
+  UI 2 while the video plays (32.6 % vs 36.0 % of a core), so the extra power is likely GPU composition: UI 2 Home
+  blends a full-screen ARGB layer over the pictures on every composed frame, where v1 draws text and fills directly.
+- The decision whether UI 2 becomes the default is the owner's (owner answer 2).

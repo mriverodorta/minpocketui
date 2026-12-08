@@ -1,6 +1,6 @@
 # Proposal 0007: phase 7, retire UI 1 and tag 2.0.0
 
-Status: **draft for review, 2026-12-08**. Nothing is built yet. Scope: roadmap phase 7 in `docs/DESIGN.md` §12
+Status: **approved 2026-12-08** (owner: "approved the 0007 proposal"; answers below). Nothing is built yet. Scope: roadmap phase 7 in `docs/DESIGN.md` §12
 ("2.0.0: remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`"). Like
 0001-0006, the order of work and the open decisions are reviewed before anything is built. Phase 7 starts after
 phase 6 closes (proposal 0006, milestone 6: the game detail and Library pages).
@@ -97,3 +97,14 @@ refresh) and the at-most-one-fallback rule.
    preference?
 5. **Push.** minpocketui pushes once per phase: phase 6 (pre.15 to pre.24, 24 local commits) is pushed when it
    closes after its milestone 6, before phase 7 starts.
+
+## Owner answers (2026-12-08)
+
+1. No third-party apps exist yet (a development project with no other developers): so.1 is removed outright at
+   2.0.0, with no compatibility period.
+2. The status bar is rebuilt on UI 2 from the ground up ("if necessary, and that way we may be able to do some
+   improvements to it"). The cost criterion of milestone 2 stays as the exit.
+3. Settings becomes themable like Home (its screens declared in markup that a theme can replace), but only the
+   default Settings is built now; Settings themes come later, in a different stage of the project.
+4. The order of milestones 2-5 stays as proposed.
+5. Phase 6 is pushed when it closes, before phase 7 starts.

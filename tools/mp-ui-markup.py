@@ -43,11 +43,12 @@ FIELDS = {
     'border', 'border_width', 'text_align', 'empty', 'fade_left', 'fade_right', 'fade_top', 'fade_bottom', 'opacity',
     'children', 'item_width', 'item_height', 'item_spacing', 'transition_ms', 'focus_percent', 'anchor',
     'border_when', 'mask', 'opacity_from', 'layer', 'overflow', 'anchor_y', 'background_opacity', 'border_position',
-    'reserve_lines', 'fit_rows'}
+    'reserve_lines', 'fit_rows', 'icon_fit'}
 # flags word
 F_FOCUSABLE, F_WRAP, F_ABSOLUTE, F_CLIP, F_EDIT, F_FOLLOW, F_UNLESS, F_ITEM = 1, 2, 4, 8, 16, 32, 64, 128
 F_LAST_LINE, F_FOCUS_BORDER, F_CURVED, F_OPACITY_BIND, F_SENTENCE, F_LAYER, F_TEXT_CLIP = 256, 512, 1024, 2048, 4096, 8192, 16384
 F_BOTTOM, F_BG_ALPHA, F_BORDER_OUTSIDE, F_RESERVE_LINES, F_FIT_ROWS = 32768, 65536, 131072, 262144, 524288
+F_ICON_FIT = 1048576
 
 
 class MarkupError(ValueError):
@@ -297,6 +298,11 @@ class Compiler:
             flags |= F_RESERVE_LINES
         # A `fit_rows` collection is a vertically scrolling list of fixed-height rows: it shows as many rows as fit
         # in the height its layout gives it (at most `rows`).
+        # `icon_fit` (2.0.0-pre.20): an icon id fills the node's box instead of drawing at its own size.
+        if not isinstance(m.get('icon_fit', False), bool) or (m.get('icon_fit') and kind != 'icon'):
+            fail('icon_fit belongs on icons, as true or false')
+        if m.get('icon_fit'):
+            flags |= F_ICON_FIT
         if not isinstance(m.get('fit_rows', False), bool):
             fail('Invalid fit_rows')
         if m.get('fit_rows'):
@@ -312,9 +318,13 @@ class Compiler:
         for direction, target in nav.items():
             always = False
             if isinstance(target, dict):
-                if set(target) - {'target', 'when'} or target.get('when', 'edge') not in ('edge', 'always'):
+                if set(target) - {'target', 'when', 'return'} or target.get('when', 'edge') not in ('edge', 'always') \
+                        or not isinstance(target.get('return', False), bool):
                     fail('Invalid navigation edge')
                 always = target.get('when') == 'always'
+                # `return` (2.0.0-pre.20): back to the node focus came from, else the target
+                if target.get('return'):
+                    n[W['always']] |= 16 << DIRECTIONS.index(direction)
                 target = target.get('target')
             if not isinstance(target, str):
                 fail('Invalid focus target')

@@ -170,6 +170,12 @@ int main(int argc, char **argv) {
   mp_ui_invalidate(ui);
   rest(ui, &s);
   CHECK(focused(ui, s.markup, "rail"));
+  press(ui, &s, MP_UI_ACT_RIGHT); /* `return` (2.0.0-pre.20): back to consoles, where focus came from, not games */
+  CHECK(focused(ui, s.markup, "consoles"));
+  CHECK(mp_ui_markup_focus(s.markup, "rail") == 0);
+  mp_ui_invalidate(ui);
+  rest(ui, &s);
+  CHECK(focused(ui, s.markup, "rail"));
 
   /* ---- screens ---- */
   press(ui, &s, MP_UI_ACT_ACCEPT); /* screen:menu */
@@ -193,8 +199,8 @@ int main(int argc, char **argv) {
   press(ui, &s, MP_UI_ACT_BACK); /* back: home, focus back on the rail */
   CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "home"));
   CHECK(focused(ui, s.markup, "rail"));
-  press(ui, &s, MP_UI_ACT_RIGHT);
-  CHECK(focused(ui, s.markup, "games"));
+  press(ui, &s, MP_UI_ACT_RIGHT); /* return: consoles held focus before the rail */
+  CHECK(focused(ui, s.markup, "consoles"));
   CHECK(box_of(ui, s.markup, "rail").w == 48); /* eased back */
 
   /* ---- host focus and screens, empty collections ---- */

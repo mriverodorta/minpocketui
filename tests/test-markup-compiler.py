@@ -71,6 +71,15 @@ d = copy.deepcopy(fixture)
 node(d, 'home', 'games')['navigation']['left'] = 'drawer'
 expect('missing focus target', rejected(d, 'Unknown or non-focusable target: drawer'))
 
+# icon_fit (2.0.0-pre.20): a flag on icons only.
+d = copy.deepcopy(fixture)
+node(d, 'home', 'title')['icon_fit'] = True
+expect('icon_fit on text', rejected(d, 'icon_fit belongs on icons'))
+d = copy.deepcopy(fixture)
+node(d, 'home', 'brand')['type'] = 'icon'
+node(d, 'home', 'brand')['icon_fit'] = True
+expect('icon_fit on icon', not rejected(d, 'icon_fit'))
+
 # Unreachable focus: the rail is reached only by the shelf's explicit Left. Without it (and with every other way
 # shut), it cannot be reached; a host action on the shelf, or an auto direction, may reach it again.
 d = copy.deepcopy(fixture)

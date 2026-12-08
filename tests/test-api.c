@@ -19,9 +19,9 @@ int main(void) {
   CHECK(MP_UI_VERSION_MAJOR == 2);
   CHECK(mp_ui_has(MP_UI_FEATURE_CORE));
   CHECK(!mp_ui_has(MP_UI_FEATURE_NONE));
-  for (uint32_t f = MP_UI_FEATURE_CORE; f <= MP_UI_FEATURE_HOME_ICONS; ++f)
+  for (uint32_t f = MP_UI_FEATURE_CORE; f <= MP_UI_FEATURE_ICON_FIT; ++f)
     CHECK(mp_ui_has(f));
-  CHECK(!mp_ui_has(MP_UI_FEATURE_HOME_ICONS + 1));
+  CHECK(!mp_ui_has(MP_UI_FEATURE_ICON_FIT + 1));
   CHECK(!mp_ui_has(UINT32_MAX));
   printf("minpocket-ui %s\n", mp_ui_version());
   return 0;

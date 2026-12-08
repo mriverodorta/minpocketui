@@ -676,6 +676,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->key = sub_key(n->id, 0x1c0u);
       cmd->icon = n->icon;
       cmd->scale = ui->scale;
+      cmd->fit = n->style.icon_fit ? 1 : 0;
       cmd->color = n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg) | 0xff000000u;
       break;
     case CLAY_RENDER_COMMAND_TYPE_IMAGE:

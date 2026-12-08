@@ -12,7 +12,7 @@
          "mask": "curved", "fade_left": 25, "fade_bottom": 4},
         {"type": "column", "id": "rail", "width": 48, "height": 480, "focus_width": 200, "focus": true,
          "background": "panel", "padding": [8, 8, 16, 16], "gap": 8, "clip": true,
-         "navigation": {"right": "games", "up": "none", "down": "none"}, "on": {"accept": "screen:menu"},
+         "navigation": {"right": {"target": "games", "return": true}, "up": "none", "down": "none"}, "on": {"accept": "screen:menu"},
          "children": [
            {"type": "image", "id": "brand", "bind": "asset:logo", "width": 32, "height": 32, "fit": "contain"},
            {"type": "text", "id": "railLabel", "text": "Menu", "font": 14, "lines": 1, "visible": "focus:rail"}]},

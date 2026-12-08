@@ -52,7 +52,7 @@ The compiler reads `format` (1), `id` (0-15), `screens` (1-32, by name) and the 
 | `text` | `mp_ui_text()` in a box of the node's size |
 | `button` | a focusable box holding its text |
 | `image` | `mp_ui_picture()` with the host's picture handle, `fit`, edge fades and the `curved` mask |
-| `icon` | `mp_ui_icon()` when the binding gives an icon id, else the image as a picture |
+| `icon` | `mp_ui_icon()` when the binding gives an icon id, else the image as a picture; `icon_fit: true` (2.0.0-pre.20, `style.icon_fit`) scales the icon id to fill the node's box, as v1 draws its 32-pixel icon font |
 | `spacer` | an empty box |
 | `collection` | a grid of `columns` x `rows` copies of its item template, paged, or scrolled to follow the selection (`scroll: follow`); `fit_rows` shows as many fixed-height rows as fit; `empty` text when there are no items |
 | `shelf`, `carousel` | `mp_ui_shelf()` with the item template as the card (`item_width`, `item_height`, `item_spacing`, `focus_percent`, `transition_ms`); a carousel is `MP_UI_SHELF_CENTER`, with `wrap` looping |
@@ -86,7 +86,7 @@ Sizes and offsets are pixels of the 960x720 design (logical pixels of the engine
 | `fit`, `mask`, `fade_left/right/top/bottom` | `cover`, `contain`, `stretch`, `cover-pixels`; `edges`, `curved`; 0-100 % | picture fit, mask and fades |
 | `scroll` | `page`, `follow`, `focus-start` | collection paging; `focus-start`: `MP_UI_SCROLL_Y_START`, the focused child at the column's top |
 | `wrap`, `edit` | boolean | moves wrap around; Left/Right send `$edit.left`/`$edit.right` |
-| `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always"}}` | explicit moves; `auto` is the engine's spatial move |
+| `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always", "return": true}}` | explicit moves; `auto` is the engine's spatial move; `return` (2.0.0-pre.20) goes back to the node focus came from when it is still there, else to `target` |
 | `on` | `{"accept": action, "back": action}` | see Actions |
 | `layer` | `0-30000` | floating descendants draw over the page (`style.z`, at most 99; 2.0.0-pre.18) |
 | `anchor` (`last-line`) | | text one line tall at its last line; the lines above reach up out of it (2.0.0-pre.18) |

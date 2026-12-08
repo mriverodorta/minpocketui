@@ -110,6 +110,43 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   cmd->hash = h;
 }
 
+/* An icon scaled to fill its box, centred, keeping its shape (style.icon_fit, 2.0.0-pre.20). Each output pixel takes
+ * the share of its area the scaled mask covers as alpha: exact coverage of the icon's square grid, which is how v1
+ * rasterized the same Pixelarticons into its 32-pixel icon font. */
+static void draw_icon_fit(mp_ui__canvas *canvas, mp_ui_rect b, const uint32_t *rows, int iw, int ih, uint32_t argb) {
+  /* fixed point: the output pixel is `den` units, a mask cell `num` units */
+  int side_w = b.w * ih <= b.h * iw ? b.w : (b.h * iw + ih / 2) / ih;
+  int side_h = b.w * ih <= b.h * iw ? (b.w * ih + iw / 2) / iw : b.h;
+  if (side_w < 1 || side_h < 1)
+    return;
+  int ox = b.x + (b.w - side_w) / 2, oy = b.y + (b.h - side_h) / 2;
+  uint32_t alpha = argb >> 24, rgb = argb & 0xffffffu;
+  for (int ty = 0; ty < side_h; ++ty) {
+    /* the output row covers mask rows [ty*ih/side_h, (ty+1)*ih/side_h), in units of 1/side_h of a mask row */
+    int y0 = ty * ih, y1 = (ty + 1) * ih;
+    for (int tx = 0; tx < side_w; ++tx) {
+      int x0 = tx * iw, x1 = (tx + 1) * iw;
+      long covered = 0;
+      for (int my = y0 / side_h; my * side_h < y1 && my < ih; ++my) {
+        int cy0 = my * side_h > y0 ? my * side_h : y0, cy1 = (my + 1) * side_h < y1 ? (my + 1) * side_h : y1;
+        uint32_t bits = rows[my];
+        for (int mx = x0 / side_w; mx * side_w < x1 && mx < iw; ++mx) {
+          if (!(bits >> mx & 1u))
+            continue;
+          int cx0 = mx * side_w > x0 ? mx * side_w : x0, cx1 = (mx + 1) * side_w < x1 ? (mx + 1) * side_w : x1;
+          covered += (long)(cx1 - cx0) * (cy1 - cy0);
+        }
+      }
+      if (!covered)
+        continue;
+      long whole = (long)iw * ih;
+      uint32_t a = (uint32_t)((covered * alpha + whole / 2) / whole);
+      if (a)
+        mp_ui__fill_rect(canvas, ox + tx, oy + ty, 1, 1, a << 24 | rgb);
+    }
+  }
+}
+
 /* ---- Damage ---- */
 
 static void damage_full(mp_ui__damage *damage, int out_w, int out_h) {
@@ -314,6 +351,10 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   case MP_UI__CMD_ICON: {
     int iw = 0, ih = 0, s = cmd->scale > 0 ? cmd->scale : 1;
     const uint32_t *rows = mp_ui__icon_mask(cmd->icon, &iw, &ih);
+    if (cmd->fit && rows && iw > 0 && ih > 0) {
+      draw_icon_fit(canvas, b, rows, iw, ih, cmd->color);
+      break;
+    }
     for (int row = 0; rows && row < ih; ++row) {
       uint32_t bits = rows[row];
       for (int x = 0; x < iw;) {

@@ -32,7 +32,8 @@ enum {
   F_FOCUSABLE = 1, F_WRAP = 2, F_ABSOLUTE = 4, F_CLIP = 8, F_EDIT = 16, F_FOLLOW = 32, F_UNLESS = 64, F_ITEM = 128,
   F_LAST_LINE = 256, F_FOCUS_BORDER = 512, F_CURVED = 1024, F_OPACITY_BIND = 2048, F_SENTENCE = 4096,
   F_LAYER = 8192, F_TEXT_CLIP = 16384, F_BOTTOM = 32768, F_BG_ALPHA = 65536, F_BORDER_OUTSIDE = 131072,
-  F_RESERVE_LINES = 262144, F_FIT_ROWS = 524288, F_ALL = 1048575
+  F_RESERVE_LINES = 262144, F_FIT_ROWS = 524288, F_ICON_FIT = 1048576,
+  F_ALL = 2097151
 };
 enum { M_FIXED, M_GROW, M_FIT, M_PERCENT };
 #define NONE 0xffffffffu
@@ -59,6 +60,10 @@ struct mp_ui_markup {
   mp_ui_id ids[MP_UI_MARKUP_MAX_NODES]; /* element of each screen-level node when last declared */
   uint32_t seen[MP_UI_MARKUP_MAX_NODES]; /* serial of the declaration that declared it */
   uint32_t serial;                       /* declarations so far */
+  /* 2.0.0-pre.20: the deepest screen-level focusable node holding focus at the last declaration, and for each node
+   * the one that held focus before it took it (index + 1; 0 = none), for `return` navigation */
+  uint16_t holder;
+  uint16_t came_from[MP_UI_MARKUP_MAX_NODES];
 };
 
 static uint32_t le32(const unsigned char *p) {
@@ -167,7 +172,7 @@ static bool graph_valid(mp_ui_markup *m) {
     if (p[W_ALIGN_X] > 2 || p[W_ALIGN_Y] > 2 || p[W_TEXT_ALIGN] > 2 ||
         (timed ? p[W_FONT] > 1000 : (p[W_FONT] < 8 || p[W_FONT] > 112)) || p[W_RADIUS] > 128 ||
         p[W_BORDER_WIDTH] > 16 || p[W_FIT] > ((p[W_FLAGS] & F_BG_ALPHA) ? 255u : 3u) || p[W_FLAGS] > F_ALL ||
-        p[W_ALWAYS] > 15 || p[W_LINES] < 1 || p[W_LINES] > 12 || p[W_FOCUS_W] > 8192 || p[W_FOCUS_H] > 8192 ||
+        p[W_ALWAYS] > 255 || p[W_LINES] < 1 || p[W_LINES] > 12 || p[W_FOCUS_W] > 8192 || p[W_FOCUS_H] > 8192 ||
         p[W_OPACITY] > 255)
       return false;
     if (kind == K_SHELF) {
@@ -334,6 +339,8 @@ int mp_ui_markup_show(mp_ui_markup *m, const char *screen) {
     return -1;
   m->current = (unsigned)s;
   m->history_count = 0;
+  m->holder = 0;
+  memset(m->came_from, 0, sizeof(m->came_from));
   m->pending_focus = (int)m->screen[s][2];
   m->pending_tries = 0;
   return 0;
@@ -550,6 +557,7 @@ static void run_action(ctx *c, const char *action, const char *source, unsigned 
       m->pending_focus = (int)m->screen[next][2];
       m->pending_tries = 0;
       memset(m->ids, 0, sizeof(m->ids));
+      m->holder = 0;
       mp_ui__wake_at(c->ui, c->ui->now_us + 1);
     }
     return;
@@ -560,6 +568,7 @@ static void run_action(ctx *c, const char *action, const char *source, unsigned 
     m->pending_focus = m->history_focus[n];
     m->pending_tries = 0;
     memset(m->ids, 0, sizeof(m->ids));
+    m->holder = 0;
     mp_ui__wake_at(c->ui, c->ui->now_us + 1);
     return;
   }
@@ -601,8 +610,12 @@ static void navigation(ctx *c, unsigned n, move_fn move) {
     mp_ui_handles(c->ui, acts[d], NULL);
     if (!mp_ui_took(c->ui, acts[d]))
       continue;
+    unsigned back = c->m->came_from[n];
     if (inside)
       move(c, n, d, true);
+    else if ((p[W_ALWAYS] & (16u << d)) && back && back - 1 < c->m->nodes && c->m->owner[back - 1] == c->m->current &&
+             available(c, back - 1))
+      focus_node(c, back - 1); /* `return`: back to where focus came from (2.0.0-pre.20) */
     else if (target != NAV_NONE && target < c->m->nodes && available(c, target))
       focus_node(c, target);
   }
@@ -939,6 +952,7 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
   } else if (kind == K_ICON) {
     if (wm == M_FIT)
       st.w = MP_UI_FIT;
+    st.icon_fit = (p[W_FLAGS] & F_ICON_FIT) ? 1 : 0;
     mp_ui_icon(ui, key, value.icon, &st);
   } else if (kind == K_OVERLAY) {
     mp_ui_open_stack(ui, key, 0, &st);
@@ -1041,4 +1055,15 @@ void mp_ui_markup_declare(mp_ui *ui, mp_ui_markup *markup, const mp_ui_markup_bi
   }
   emit(&c, screen[1], NULL, 0, false, false);
   mp_ui_close(ui);
+  /* where focus is now, and where it came from when it moved (focus moves between declarations) */
+  unsigned holder = 0;
+  for (unsigned i = 0; i < markup->nodes; i++)
+    if (markup->owner[i] == markup->current && (markup->node[i][W_FLAGS] & F_FOCUSABLE) && markup->ids[i] &&
+        markup->seen[i] == markup->serial && mp_ui_has_focus(ui, markup->ids[i], true))
+      holder = i + 1; /* the last match is the deepest */
+  if (holder && holder != markup->holder) {
+    if (markup->holder)
+      markup->came_from[holder - 1] = markup->holder;
+    markup->holder = (uint16_t)holder;
+  }
 }

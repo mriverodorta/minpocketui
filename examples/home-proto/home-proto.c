@@ -205,7 +205,9 @@ static void declare(mp_ui *ui, void *user) {
               .justify = MP_UI_ALIGN_END, .p = MP_UI_SP_4) {
       MP_UI_ROW(ui, "legend", .gap = MP_UI_SP_2, .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_GLASS) {
         mp_ui_text(ui, "button", "R2", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED));
-        mp_ui_icon(ui, "play", MP_UI_ICON_PLAY, ST(.fg = MP_UI_C_FG_MUTED));
+        /* style.icon_fit (2.0.0-pre.20): the 24-pixel icon scaled to the legend text's height */
+        mp_ui_icon(ui, "play", MP_UI_ICON_PLAY,
+                   ST(.fg = MP_UI_C_FG_MUTED, .w = MP_UI_PX(18), .h = MP_UI_PX(18), .icon_fit = 1));
       }
     }
     mp_ui_nav_rail(ui, "rail", &m->nav, items, sizeof(items) / sizeof(items[0]),

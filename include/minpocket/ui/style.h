@@ -158,6 +158,10 @@ typedef struct mp_ui_style {
   uint8_t hidden;
   /* Logical pixels, with MP_UI_PX_MIN_H: the element is at least this tall. */
   uint16_t min_h_px;
+  /* ---- 2.0.0-pre.20 (MP_UI_FEATURE_ICON_FIT) ---- */
+  /* 1 = an icon fills its box (keeping its shape, centred) instead of drawing at its own size times the UI scale; edge
+   * pixels the scaled grid only partly covers are drawn with that coverage as alpha, as v1 draws its icon font. */
+  uint8_t icon_fit;
 } mp_ui_style;
 
 /* State flags for recipes. */

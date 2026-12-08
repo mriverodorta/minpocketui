@@ -244,6 +244,43 @@ static void declare_icon(mp_ui *ui, void *user) {
   MP_UI_COL(ui, "root", .bg = MP_UI_C_BG, .fg = MP_UI_C_ACCENT) { mp_ui_icon(ui, "i", MP_UI_ICON_CHECK, NULL); }
 }
 
+static void declare_icon_fit(mp_ui *ui, void *user) {
+  int fit = *(const int *)user;
+  MP_UI_COL(ui, "root", .bg = MP_UI_C_BG, .fg = MP_UI_C_ACCENT) {
+    mp_ui_icon(ui, "i", MP_UI_ICON_SEARCH,
+               &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_PX(32), .h = MP_UI_PX(32), .icon_fit = (uint8_t)fit});
+  }
+}
+
+/* 2.0.0-pre.20: style.icon_fit scales a 24-pixel icon to its 32-pixel box, with coverage alpha at the edges. */
+static int test_icon_fit(void) {
+  int extent[2], partial[2];
+  for (int fit = 0; fit < 2; ++fit) {
+    mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 40, .height = 40});
+    CHECK(ui);
+    step(ui, declare_icon_fit, &fit);
+    uint32_t pixels[40 * 40];
+    CHECK(mp_ui_render(ui, &(mp_ui_target){.pixels = pixels, .width = 40, .height = 40}, NULL, 0) == 1);
+    uint32_t bg = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_BG);
+    uint32_t accent = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_ACCENT);
+    int x0 = 40, x1 = -1;
+    partial[fit] = 0;
+    for (int i = 0; i < 40 * 40; ++i) {
+      if ((pixels[i] | 0xff000000u) == (bg | 0xff000000u))
+        continue;
+      x0 = i % 40 < x0 ? i % 40 : x0;
+      x1 = i % 40 > x1 ? i % 40 : x1;
+      partial[fit] += (pixels[i] | 0xff000000u) != (accent | 0xff000000u);
+    }
+    extent[fit] = x1 - x0 + 1;
+    mp_ui_destroy(ui);
+  }
+  /* search's ink spans 20 of its 24 columns: 20 at its own size, about 27 filling 32 */
+  CHECK(extent[0] <= 24 && extent[1] >= 26 && extent[1] <= 32);
+  CHECK(partial[0] == 0 && partial[1] > 0);
+  return 0;
+}
+
 static int test_icons(void) {
   int w = 0, h = 0;
   CHECK(mp_ui_icon_size(MP_UI_ICON_CHECK, &w, &h) == 0 && w == 24 && h == 24);
@@ -267,7 +304,7 @@ static int test_icons(void) {
 }
 
 int main(void) {
-  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons())
+  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons() || test_icon_fit())
     return 1;
   puts("input ok");
   return 0;

@@ -11,7 +11,15 @@ be fixed in general everywhere not case specific").
 - Text descenders: glyphs are drawn from the line top, so with `line_rows` below 12 the tails of g, j, p, q and y
   reach below the line box. A text's own clip (a one-line ellipsis) now cuts only horizontally, and a clipped
   multi-line text keeps its last line's descenders. Containers still clip as declared.
-- Golden: `markup-home` (the play legend's "y" keeps its tail).
+- `style.icon_fit` and markup `icon_fit: true` (`MP_UI_FEATURE_ICON_FIT`, feature 26): an icon fills its box, centred,
+  with coverage alpha at the edges, as v1 draws Pixelarticons in its 32-pixel icon font. The Home rail's icons draw at
+  v1's size with it. Example: `mp-ui-home-proto`'s play legend.
+- Markup navigation `return: true`: the move goes back to the node focus came from when it is still there, else to
+  `target` (the Home rail's Right returns to Recently added when focus came from there).
+- Glyphs L, R, L2 and R2 take v1's shoulder-button outline (stepped top) and L and R read L1 and R1, as v1's legends.
+- Golden: `markup-home` (the play legend's "y" keeps its tail), `two-pane` (L1 and R1 glyphs).
+- Tests: `input` (icon_fit scale and coverage), `markup` (return navigation), `markup-compiler` (icon_fit rules),
+  `api` (feature 26).
 
 ## 2.0.0-pre.19 (2026-12-08)
 

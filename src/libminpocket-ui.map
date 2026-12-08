@@ -54,6 +54,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_markup_declare;
     mp_ui_markup_element;
     mp_ui_markup_focus;
+    mp_ui_markup_focused_source;
     mp_ui_markup_free;
     mp_ui_markup_identity;
     mp_ui_markup_load;

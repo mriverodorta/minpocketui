@@ -133,12 +133,15 @@ int main(int argc, char **argv) {
 
   /* ---- focus and navigation ---- */
   CHECK(focused(ui, s.markup, "games")); /* the screen's initial focus */
+  CHECK(mp_ui_markup_focused_source(s.markup, ui) && !strcmp(mp_ui_markup_focused_source(s.markup, ui), "home.games"));
+  CHECK(!mp_ui_markup_focused_source(NULL, ui) && !mp_ui_markup_focused_source(s.markup, NULL));
   press(ui, &s, MP_UI_ACT_RIGHT);
   CHECK(s.host.selected_game == 1);
   press(ui, &s, MP_UI_ACT_ACCEPT); /* item.action: the item's action goes to the host */
   CHECK(!strcmp(s.host.last_action, "launch") && !strcmp(s.host.last_source, "home.games") && s.host.last_index == 1);
   press(ui, &s, MP_UI_ACT_DOWN); /* explicit: games -> consoles */
   CHECK(focused(ui, s.markup, "consoles"));
+  CHECK(!strcmp(mp_ui_markup_focused_source(s.markup, ui), "home.consoles"));
   press(ui, &s, MP_UI_ACT_RIGHT);
   press(ui, &s, MP_UI_ACT_RIGHT); /* item 2 is disabled: skipped */
   CHECK(s.host.selected_console == 3);
@@ -153,6 +156,7 @@ int main(int argc, char **argv) {
   CHECK(s.host.selected_game == 0);
   press(ui, &s, MP_UI_ACT_LEFT); /* first card: the shelf leaves Left; explicit left: rail */
   CHECK(focused(ui, s.markup, "rail"));
+  { const char *rail = mp_ui_markup_focused_source(s.markup, ui); CHECK(!rail || strcmp(rail, "home.games")); }
   r = box_of(ui, s.markup, "rail");
   CHECK(r.w == 200); /* focus_width, eased */
   CHECK(mp_ui_markup_element(s.markup, "railLabel") != 0);

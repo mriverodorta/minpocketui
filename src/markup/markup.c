@@ -353,6 +353,16 @@ mp_ui_id mp_ui_markup_element(const mp_ui_markup *m, const char *node) {
   return n >= 0 && m->seen[n] == m->serial ? m->ids[n] : 0;
 }
 
+const char *mp_ui_markup_focused_source(const mp_ui_markup *m, const mp_ui *ui) {
+  if (!m || !ui)
+    return NULL;
+  for (unsigned i = 0; i < m->nodes; i++)
+    if (m->owner[i] == m->current && is_collection(m->node[i][W_KIND]) && m->ids[i] && m->seen[i] == m->serial &&
+        mp_ui_has_focus(ui, m->ids[i], true))
+      return str(m, m->node[i][W_BIND]);
+  return NULL;
+}
+
 /* ---- declaring ---- */
 
 typedef struct ctx {

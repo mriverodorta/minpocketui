@@ -12,6 +12,8 @@ so a markup host binds them as icon ids drawn in the text colour, as v1 tints th
 - `icons.h` (appended): `MP_UI_ICON_SEARCH`, `_HOME`, `_STAR`, `_DENO`, `_PLAY`, `_STOP` (Pixelarticons 2.4.2, the
   pinned commit; search, home and star identical to the OS's vendored copies; play, stop and deno fetched from the
   same commit with the owner's OK).
+- `mp_ui_markup_focused_source()`: the binding of the collection holding focus, so a host follows which collection
+  its screen-level bindings describe (v1 `mp_ui_scene_focused_source()`; milestone 4 step 3c).
 - Example: `mp-ui-home-proto`'s rail and video legend use them in place of stand-ins (Search, Library, Achievements,
   Network, the play legend).
 - Tests: `input` (each new icon 24x24, the next id unknown), `api` (feature range), `icons` (`gen-icons.py --check`).

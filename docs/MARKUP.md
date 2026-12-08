@@ -27,7 +27,8 @@ static void declare(mp_ui *ui, void *user) {
 
 `mp_ui_markup_show(markup, "name")` switches screens (focus goes to the screen's initial node, history is cleared);
 `mp_ui_markup_focus(markup, "id")` focuses a node; `mp_ui_markup_element(markup, "id")` gives the element a node
-became, for `mp_ui_element_box()` and the focus calls. `examples/markup` (`mp-ui-markup-preview`) previews any
+became, for `mp_ui_element_box()` and the focus calls; `mp_ui_markup_focused_source(markup, ui)` gives the binding
+of the collection holding focus (2.0.0-pre.19), or NULL. `examples/markup` (`mp-ui-markup-preview`) previews any
 compiled theme with placeholder content.
 
 ## Document

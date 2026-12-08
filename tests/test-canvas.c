@@ -4,6 +4,7 @@
  * alpha and every pair of channel values, (s*a + d*(255-a) + 127) / 255 per channel. */
 #include "core/canvas.h"
 
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -59,6 +60,32 @@ int main(void) {
         uint32_t want = a == 255 ? p : a == 0 ? dst : reference(dst, (p & 0xffffffu) | a << 24);
         CHECK(c.pixels[y * W + x] == want);
       }
+  }
+  /* Scaled images (2.0.0-pre.24 works each blit's source columns out once): every pixel is the source pixel
+   * ((col - x) * img_w / w, (row - y) * img_h / h), up and down, opaque, in a clipped box and on a turned canvas. */
+  enum { IW = 37, IH = 23 };
+  static uint32_t image[IW * IH];
+  for (int i = 0; i < IW * IH; ++i)
+    image[i] = 0xff000000u | (uint32_t)i * 2654435761u >> 8;
+  static const int boxes[][4] = {{3, 5, 211, 97}, {-20, 10, 300, 40}, {50, 60, 19, 11}, {0, 0, W, H}};
+  for (int orient = 0; orient < 4; orient += 3) {
+    mp_ui__canvas turned = c;
+    if (orient)
+      mp_ui__canvas_wrap_oriented(&turned, c.pixels, W, H, W, orient);
+    for (unsigned b = 0; b < sizeof boxes / sizeof boxes[0]; ++b) {
+      const int *box = boxes[b];
+      for (int i = 0; i < W * H; ++i)
+        c.pixels[i] = 0xff000000u;
+      mp_ui__canvas_clip(&turned, 0, 0, W, H);
+      mp_ui__blit_image(&turned, box[0], box[1], box[2], box[3], image, IW, IH, IW, 0, 255, true);
+      for (int row = 0; row < H; ++row)
+        for (int col = 0; col < W; ++col) {
+          bool inside = col >= box[0] && col < box[0] + box[2] && row >= box[1] && row < box[1] + box[3];
+          uint32_t want = inside ? image[(row - box[1]) * IH / box[3] * IW + (col - box[0]) * IW / box[2]] : 0xff000000u;
+          size_t at = orient ? (size_t)(W - 1 - col) * W + (size_t)row : (size_t)row * W + (size_t)col;
+          CHECK(c.pixels[at] == want);
+        }
+    }
   }
   mp_ui__canvas_free(&c);
   mp_ui__canvas_free(&layer);

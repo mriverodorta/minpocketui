@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.24 (2026-12-08)
+
+Phase 6 (Home), milestone 5 (owner: "a lot of frame drops while the tray bar is loading and if you start moving the
+game selection carousel", in the first seconds after boot while Home draws UI 2 in software).
+
+- Canvas: a scaled image or picture works out each destination column's source column once per draw instead of
+  dividing for every pixel, and a picture on an upright target writes along the row. Same pixels; a full-screen
+  faded picture on the MP1 (Cortex-A55) takes 19 ms instead of 25.
+- Tests: `canvas` (scaled images, up and down, clipped and on a turned canvas, match the source pixel formula).
+
 ## 2.0.0-pre.23 (2026-12-08)
 
 Phase 6 (Home), milestone 5 (owner: "it boots to home the first screen is showing good but then a quick jump to an empty

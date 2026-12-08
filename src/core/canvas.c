@@ -272,6 +272,18 @@ static inline uint32_t fade_px(uint32_t p, uint32_t opacity) {
   return (p & 0x00ffffffu) | ((((p >> 24) * opacity + 127) / 255) << 24);
 }
 
+/* The source column of each destination column x0..x1-1: (col - ox) * img_w / dw, worked out once per blit instead
+ * of once per pixel (2.0.0-pre.24). NULL when the span is wider than the table: then each pixel divides. */
+enum { SOURCE_COLUMNS = 4096 };
+static const int32_t *source_columns(int x0, int x1, int64_t ox, int img_w, int64_t dw) {
+  static _Thread_local int32_t columns[SOURCE_COLUMNS];
+  if (x1 - x0 > SOURCE_COLUMNS)
+    return NULL;
+  for (int col = x0; col < x1; ++col)
+    columns[col - x0] = (int32_t)((col - ox) * img_w / dw);
+  return columns;
+}
+
 void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint32_t *pixels, int img_w,
                        int img_h, int img_stride, int fit, uint32_t opacity, bool opaque) {
   if (!pixels || img_w <= 0 || img_h <= 0 || w <= 0 || h <= 0 || !opacity)
@@ -306,12 +318,16 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     x1 = (int)(ox + dw);
   if (oy + dh < y1)
     y1 = (int)(oy + dh);
+  if (x0 >= x1 || y0 >= y1)
+    return;
+  const int32_t *sx = source_columns(x0, x1, ox, img_w, dw);
+#define SOURCE_X(col) (sx ? sx[(col) - x0] : (int64_t)((col) - ox) * img_w / dw)
   for (int row = y0; row < y1; ++row) {
     int64_t sy = (row - oy) * img_h / dh;
     const uint32_t *src = pixels + (size_t)sy * (size_t)img_stride;
     if (canvas->orient) {
       for (int col = x0; col < x1; ++col) {
-        uint32_t p = src[(col - ox) * img_w / dw] | force, *d = canvas->pixels + at(canvas, col, row);
+        uint32_t p = src[SOURCE_X(col)] | force, *d = canvas->pixels + at(canvas, col, row);
         if (opacity < 255)
           p = fade_px(p, opacity);
         uint32_t a = p >> 24;
@@ -321,7 +337,7 @@ void mp_ui__blit_image(mp_ui__canvas *canvas, int x, int y, int w, int h, const 
     }
     uint32_t *line = canvas->pixels + (size_t)row * (size_t)canvas->stride;
     for (int col = x0; col < x1; ++col) {
-      uint32_t p = src[(col - ox) * img_w / dw] | force;
+      uint32_t p = src[SOURCE_X(col)] | force;
       if (opacity < 255)
         p = fade_px(p, opacity);
       uint32_t a = p >> 24;
@@ -432,9 +448,11 @@ void mp_ui__blit_picture(mp_ui__canvas *canvas, int x, int y, int w, int h, cons
   if (table)
     for (int col = x0; col < x1; ++col)
       columns[col - x0] = x_term(shape, w, col - x);
+  const int32_t *sx = source_columns(x0, x1, ox, img_w, dw);
   for (int row = y0; row < y1; ++row) {
     const uint32_t *src = pixels + (size_t)((row - oy) * img_h / dh) * (size_t)img_stride;
     axis_term ty = y_term(shape, h, row - y);
+    uint32_t *line = canvas->orient ? NULL : canvas->pixels + (size_t)row * (size_t)canvas->stride;
     for (int col = x0; col < x1; ++col) {
       uint32_t f = combine(shape, table ? columns[col - x0] : x_term(shape, w, col - x), ty);
       /* opacity * f in 8.16; the fraction decides, against the dither threshold, whether to round up */
@@ -443,15 +461,17 @@ void mp_ui__blit_picture(mp_ui__canvas *canvas, int x, int y, int w, int h, cons
         ++a8;
       if (!a8)
         continue;
-      uint32_t p = src[(col - ox) * img_w / dw] | force;
+      uint32_t p = src[SOURCE_X(col)] | force;
       if (a8 < 255)
         p = fade_px(p, a8);
       uint32_t a = p >> 24;
-      uint32_t *d = canvas->pixels + at(canvas, col, row);
+      uint32_t *d = line ? line + col : canvas->pixels + at(canvas, col, row);
       *d = a == 255 ? p : (a == 0 ? *d : paint_px(canvas, *d, p));
     }
   }
 }
+
+#undef SOURCE_X
 
 void mp_ui__stroke_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, int width, uint32_t argb) {
   if (width <= 0)

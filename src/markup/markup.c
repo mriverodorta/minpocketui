@@ -353,6 +353,19 @@ mp_ui_id mp_ui_markup_element(const mp_ui_markup *m, const char *node) {
   return n >= 0 && m->seen[n] == m->serial ? m->ids[n] : 0;
 }
 
+int mp_ui_markup_focus_source(mp_ui_markup *m, const char *source) {
+  if (!m || !source)
+    return -1;
+  for (unsigned i = 0; i < m->nodes; i++)
+    if (m->owner[i] == m->current && is_collection(m->node[i][W_KIND]) && (m->node[i][W_FLAGS] & F_FOCUSABLE) &&
+        !strcmp(str(m, m->node[i][W_BIND]), source)) {
+      m->pending_focus = (int)i;
+      m->pending_tries = 0;
+      return 0;
+    }
+  return -1;
+}
+
 const char *mp_ui_markup_focused_source(const mp_ui_markup *m, const mp_ui *ui) {
   if (!m || !ui)
     return NULL;

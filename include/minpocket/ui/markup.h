@@ -97,6 +97,9 @@ MP_UI_API mp_ui_id mp_ui_markup_element(const mp_ui_markup *markup, const char *
  * in an item, after the last declaration; NULL when focus is elsewhere. A host uses it to follow which collection
  * its screen-level bindings describe (v1 mp_ui_scene_focused_source()). */
 MP_UI_API const char *mp_ui_markup_focused_source(const mp_ui_markup *markup, const mp_ui *ui);
+/* 2.0.0-pre.19: focuses the current screen's focusable collection, shelf or carousel bound to source at the next
+ * declaration (v1 mp_ui_scene_focus_source()). Returns 0, or -1 when there is none. */
+MP_UI_API int mp_ui_markup_focus_source(mp_ui_markup *markup, const char *source);
 
 /* Declares the current screen inside the open element (or as the root), filling it. Call it from the declare
  * callback of mp_ui_step() on every declaration. */

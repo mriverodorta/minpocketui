@@ -14,6 +14,7 @@ so a markup host binds them as icon ids drawn in the text colour, as v1 tints th
   same commit with the owner's OK).
 - `mp_ui_markup_focused_source()`: the binding of the collection holding focus, so a host follows which collection
   its screen-level bindings describe (v1 `mp_ui_scene_focused_source()`; milestone 4 step 3c).
+- `mp_ui_markup_focus_source()`: focus the collection bound to a source (v1 `mp_ui_scene_focus_source()`).
 - Example: `mp-ui-home-proto`'s rail and video legend use them in place of stand-ins (Search, Library, Achievements,
   Network, the play legend).
 - Tests: `input` (each new icon 24x24, the next id unknown), `api` (feature range), `icons` (`gen-icons.py --check`).

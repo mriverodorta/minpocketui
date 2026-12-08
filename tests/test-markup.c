@@ -162,6 +162,14 @@ int main(int argc, char **argv) {
   CHECK(mp_ui_markup_element(s.markup, "railLabel") != 0);
   press(ui, &s, MP_UI_ACT_UP); /* up: none */
   CHECK(focused(ui, s.markup, "rail"));
+  CHECK(mp_ui_markup_focus_source(s.markup, "home.consoles") == 0 && mp_ui_markup_focus_source(s.markup, "nope") == -1);
+  mp_ui_invalidate(ui);
+  rest(ui, &s);
+  CHECK(focused(ui, s.markup, "consoles"));
+  CHECK(mp_ui_markup_focus(s.markup, "rail") == 0);
+  mp_ui_invalidate(ui);
+  rest(ui, &s);
+  CHECK(focused(ui, s.markup, "rail"));
 
   /* ---- screens ---- */
   press(ui, &s, MP_UI_ACT_ACCEPT); /* screen:menu */

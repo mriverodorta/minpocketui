@@ -179,3 +179,40 @@ Milestone 1 exit checks (2026-12-08, 09ncCgnZv3; phase 6 references from build n
 - The v1 fallback, now in software, scrolls at 12 fps (14 % within 36 ms) and plays preview video at 2,717 mW. It is
   only the failure path and goes in milestone 6.
 Exit met for Home. Image size and memory before/after are reported at milestone 6.
+
+## Milestone 2 design (draft, 2026-12-08, for review)
+
+What the code does today:
+- The v1 bar (`status-bar.c`, 544 lines, with `indicators/*.c` and `style.c`) is a container of providers: clock,
+  Wi-Fi and battery are named by the theme's `status.indicator_order` and reserve their width at the right; any other
+  provider (activity, the font-size and inspector developer readouts) is a "bag" item shown newest first while it
+  fits. Providers paint palette-indexed pixels (theme art 1-12, status text 13, critical 14) into a cached raster.
+- The launcher paints that raster on the CPU into every frame it draws, after the page: over v1 pages, over app frames,
+  and over UI 2 Home's GPU frame (`paint_home_status`). It is hidden over emulators and when an app asks.
+- `mp_status_bar_wait_ms` drives the launcher's wakeups (the clock minute, battery and Wi-Fi changes, item motion).
+
+Proposed work:
+1. **StatusBar component in UI 2** (minpocketui, a new release and feature flag, with a test, golden, docs and
+   example). Props, not pixels: an ordered list of items, each a clock (text), Wi-Fi (level, connected), battery
+   (level, charging, percentage shown, critical) or a generic item (icon and text). Named items keep their reserved
+   width at the right; other items behave like v1's bag items (newest first, shown while they fit, animated in and
+   out). Drawn with UI 2 tokens and icons; the theme keeps `indicator_order` and maps its status colours to tokens.
+2. **Launcher host `native/status-ui2.c`** replaces the painting side. The providers keep their data sources (battery
+   monitor, Wi-Fi status, clock, activity, developer readouts) and hand values instead of pixels. The host renders the
+   bar into its own small ARGB buffer only when a value or an animation changes, damage-limited (a clock tick redraws
+   the clock's box).
+3. **Where it shows** (question 1): on its own display plane, the one the v1 volume panel used (`MP1_OVERLAY_VOLUME`;
+   the UI 2 Hud is on the system plane since phase 4). The bar then costs nothing per frame, stays the same over Home,
+   Settings and apps without each page repainting it, and is hidden with the plane over emulators. The alternative
+   keeps v1's way: blit the cached bar into every frame.
+4. **Fallback**: if UI 2 cannot load, the v1 bar keeps drawing (removed with the other fallbacks in milestone 6).
+
+Exit (device): the bar matches its v1 capture on Home, Settings and an app, or each difference is approved; clock,
+Wi-Fi, battery (charging, low, critical) and a bag item verified; launcher CPU per clock tick and idle wakeups per
+second no higher than v1; idle power not worse; speed test within noise.
+
+Questions for review:
+1. Its own display plane (proposed), or painted into every frame as v1 does?
+2. Look: the same layout, icons and sizes as v1 first, with any improvements proposed separately once it runs? Or do
+   you already have improvements in mind for this rebuild?
+3. Keep the v1 bar as the fallback until milestone 6 (proposed)?

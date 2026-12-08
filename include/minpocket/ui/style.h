@@ -34,7 +34,14 @@ typedef struct mp_ui_len {
 typedef enum mp_ui_dir { MP_UI_DIR_COL = 0, MP_UI_DIR_ROW } mp_ui_dir;
 /* Cross-axis alignment of children, and main-axis justification. */
 typedef enum mp_ui_align { MP_UI_ALIGN_START = 0, MP_UI_ALIGN_CENTER, MP_UI_ALIGN_END } mp_ui_align;
-typedef enum mp_ui_overflow { MP_UI_OVERFLOW_CLIP = 0, MP_UI_OVERFLOW_ELLIPSIS } mp_ui_overflow;
+typedef enum mp_ui_overflow {
+  MP_UI_OVERFLOW_CLIP = 0,
+  MP_UI_OVERFLOW_ELLIPSIS,
+  /* 2.0.0-pre.18 (MP_UI_FEATURE_MARKUP_OPTIONS): text cut at style.lines ends its last line at the last sentence end
+   * in it (. ! ? and closing quotes or brackets; not after abbreviations such as "Dr." or single capitals), with no
+   * "..."; a last line without one ends with "..." as ELLIPSIS. One-line text ellipsizes. */
+  MP_UI_OVERFLOW_SENTENCE,
+} mp_ui_overflow;
 typedef enum mp_ui_text_align { MP_UI_TEXT_START = 0, MP_UI_TEXT_CENTER, MP_UI_TEXT_END } mp_ui_text_align;
 
 /* 2.0.0-pre.3: focus flags (style.focus). */
@@ -43,7 +50,13 @@ enum {
   MP_UI_FOCUS_GROUP = 1u << 1, /* remembers its last focused descendant; moving or focusing into the group lands there */
 };
 /* 2.0.0-pre.3: style.scroll. */
-typedef enum mp_ui_scroll { MP_UI_SCROLL_NONE = 0, MP_UI_SCROLL_Y } mp_ui_scroll;
+typedef enum mp_ui_scroll {
+  MP_UI_SCROLL_NONE = 0,
+  MP_UI_SCROLL_Y,
+  /* 2.0.0-pre.18 (MP_UI_FEATURE_MARKUP_OPTIONS): as Y, but the child holding focus is scrolled to the top of the
+   * viewport (also past the end of the content), easing there over the base duration; no scrollbar. */
+  MP_UI_SCROLL_Y_START,
+} mp_ui_scroll;
 /* 2.0.0-pre.3: style.presence. */
 typedef enum mp_ui_presence { MP_UI_PRESENCE_NONE = 0, MP_UI_PRESENCE_FADE } mp_ui_presence;
 /* 2.0.0-pre.3: style.layer. */
@@ -71,6 +84,7 @@ enum {
   MP_UI_PX_PAD = 1u << 1,    /* pad_px: left, right, top, bottom */
   MP_UI_PX_RADIUS = 1u << 2, /* radius_px */
   MP_UI_PX_BORDER = 1u << 3, /* border_px */
+  MP_UI_PX_MIN_H = 1u << 4,  /* min_h_px (2.0.0-pre.18) */
 };
 /* 2.0.0-pre.16: style.position. */
 typedef enum mp_ui_position {
@@ -135,6 +149,15 @@ typedef struct mp_ui_style {
    * line of text is this tall; the glyphs are drawn from its top, so with fewer than 12 rows their descenders reach
    * into the space below. Theme markup uses 10, the v1 Home line height. */
   uint8_t line_rows;
+  /* ---- 2.0.0-pre.18 (MP_UI_FEATURE_MARKUP_OPTIONS) ---- */
+  /* Drawing order of a floating element (MP_UI_POS_PARENT or _SCREEN, or a stack's child), 0-99: higher draws over
+   * lower and over the page, and floating descendants take it unless they set their own. A stack's first child with
+   * a z floats too (the stack keeps the size its w and h give). Modal and toast layers stay above every z. */
+  uint8_t z;
+  /* 1 = the element is laid out but neither it nor its children are drawn. */
+  uint8_t hidden;
+  /* Logical pixels, with MP_UI_PX_MIN_H: the element is at least this tall. */
+  uint16_t min_h_px;
 } mp_ui_style;
 
 /* State flags for recipes. */

@@ -35,6 +35,9 @@ typedef struct model {
   uint8_t art_spring;
   mp_ui_shelf_view view;
   mp_ui_id shelf, rail;
+  /* carousel (scene 2) */
+  bool wrap;
+  mp_ui_id lit_id;
 } model;
 
 static uint32_t white[16 * 16], red[16 * 16], blue[16 * 16];
@@ -106,12 +109,55 @@ static void home_scene(mp_ui *ui, model *m) {
   }
 }
 
+/* 2.0.0-pre.18: a carousel, the focused card centred; with wrap the row loops. */
+static void slide(mp_ui *ui, const mp_ui_shelf_card *c, void *user) {
+  model *m = user;
+  m->cards_declared++;
+  if (c->index < m->lowest)
+    m->lowest = c->index;
+  if (c->index > m->highest)
+    m->highest = c->index;
+  MP_UI_STACK(ui, "slide", .w = MP_UI_PX(c->width), .h = MP_UI_PX(c->height)) {
+    if (c->lit)
+      m->lit_id = mp_ui_last_id(ui);
+    MP_UI_BOX(ui, "face", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_ACCENT) {}
+    /* a stack's second child floats: it must stay inside the row's clip like the face */
+    MP_UI_BOX(ui, "badge", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_DANGER) {}
+  }
+}
+
+static void carousel_scene(mp_ui *ui, model *m) {
+  m->cards_declared = 0;
+  m->lowest = ~0u;
+  m->highest = 0;
+  m->lit_id = 0;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .pl = MP_UI_SP_16) {
+    MP_UI_ROW(ui, "clip", .w = MP_UI_PX(860)) { /* x 64..923 */
+      m->shelf = mp_ui_id_of(ui, "slides", 0);
+      mp_ui_shelf(ui, "slides", 5, &m->focus, slide, m,
+                  &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .card_width = 200, .card_height = 120,
+                                       .focus_percent = 100, .scroll = MP_UI_SHELF_CENTER, .wrap = m->wrap,
+                                       .view = &m->view});
+    }
+  }
+}
+
 static void declare(mp_ui *ui, void *user) {
   model *m = user;
   if (m->scene == 0)
     paint_scene(ui, m);
-  else
+  else if (m->scene == 1)
     home_scene(ui, m);
+  else
+    carousel_scene(ui, m);
+}
+
+/* The focused card's centre, minus the carousel's. */
+static int off_centre(mp_ui *ui, model *m) {
+  mp_ui_rect card, row;
+  if (!m->lit_id || mp_ui_element_box(ui, m->lit_id, &card) || mp_ui_element_box(ui, m->shelf, &row))
+    return 9999;
+  return (card.x + card.w / 2) - (row.x + row.w / 2);
 }
 
 static uint64_t now = 1000000;
@@ -283,6 +329,46 @@ int main(void) {
   CHECK(placed[1].alpha > 0 && placed[1].alpha < 255);
   rest(ui, &m);
   CHECK(mp_ui_pictures(ui, placed, 1) >= 1 && placed[0].handle == 1 && placed[0].alpha == 255);
+
+  /* ---- Carousel: Shelf MP_UI_SHELF_CENTER (2.0.0-pre.18) ---- */
+  CHECK(mp_ui_has(MP_UI_FEATURE_MARKUP_OPTIONS));
+  m.scene = 2;
+  m.focus = 0;
+  m.wrap = false;
+  mp_ui_invalidate(ui);
+  rest(ui, &m);
+  mp_ui_focus(ui, m.shelf);
+  rest(ui, &m);
+  CHECK(mp_ui_has_focus(ui, m.shelf, true));
+  int centre = off_centre(ui, &m);
+  CHECK(centre >= -1 && centre <= 1);            /* the first card centred, nothing to its left */
+  CHECK(m.lowest == 0 && m.highest == 2);        /* 860 px around a centred 200 px card: two more on the right */
+  press(ui, &m, MP_UI_ACT_LEFT);                 /* no wrap: not taken at the first card */
+  CHECK(m.focus == 0);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  centre = off_centre(ui, &m);
+  CHECK(m.focus == 2 && centre >= -1 && centre <= 1);
+  CHECK(m.lowest == 0 && m.highest == 4);
+  /* card 0 is cut by the row's left edge (x 64): its floating badge is clipped with it */
+  uint32_t danger = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_DANGER);
+  CHECK(px(ui, &m, 100, 60) == danger && px(ui, &m, 40, 60) != danger);
+  m.wrap = true;
+  mp_ui_invalidate(ui);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  press(ui, &m, MP_UI_ACT_RIGHT);
+  press(ui, &m, MP_UI_ACT_RIGHT); /* past the last card: the first, the short way on */
+  centre = off_centre(ui, &m);
+  CHECK(m.focus == 0 && centre >= -1 && centre <= 1);
+  CHECK(m.lowest == 0 && m.highest == 4); /* cards 3 and 4 on its left again */
+  press(ui, &m, MP_UI_ACT_LEFT);
+  centre = off_centre(ui, &m);
+  CHECK(m.focus == 4 && centre >= -1 && centre <= 1);
+  m.focus = 1; /* moved by the screen: the near way, and centred */
+  mp_ui_invalidate(ui);
+  rest(ui, &m);
+  centre = off_centre(ui, &m);
+  CHECK(centre >= -1 && centre <= 1);
 
   mp_ui_destroy(ui);
   printf("home: ok\n");

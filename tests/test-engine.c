@@ -79,6 +79,111 @@ static void declare_lines(mp_ui *ui, void *user) {
   }
 }
 
+/* 2.0.0-pre.18: overflow SENTENCE, style.z, style.hidden, min_h_px, scroll Y_START. XS text: 12 px advance, 24 px
+ * lines; 60 px wide holds five letters. "aa bb. cc dd" wraps to "aa", "bb.", "cc dd". */
+typedef struct options_model {
+  uint8_t overflow;
+  const char *text;
+  unsigned focus;
+  mp_ui_id texts, low, hidden, tall, column, child[3];
+} options_model;
+
+static void declare_options(mp_ui *ui, void *user) {
+  options_model *m = user;
+  MP_UI_ROW(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    MP_UI_COL(ui, "texts", .w = MP_UI_PX(60), .fg = MP_UI_C_FG) { /* x 0..59 */
+      mp_ui_text(ui, "t", m->text,
+                 &(mp_ui_style){.type = MP_UI_T_XS, .lines = 2, .overflow = m->overflow, .w = MP_UI_GROW(1)});
+      m->texts = mp_ui_last_id(ui);
+    }
+    MP_UI_STACK(ui, "stack", .w = MP_UI_PX(40), .h = MP_UI_PX(40)) { /* x 60..99 */
+      MP_UI_BOX(ui, "low", .w = MP_UI_PX(40), .h = MP_UI_PX(40), .bg = MP_UI_C_ACCENT, .z = 5) {
+        m->low = mp_ui_last_id(ui);
+      }
+      MP_UI_BOX(ui, "high", .w = MP_UI_PX(20), .h = MP_UI_PX(40), .bg = MP_UI_C_DANGER) {}
+    }
+    MP_UI_BOX(ui, "hidden", .w = MP_UI_PX(20), .h = MP_UI_PX(40), .bg = MP_UI_C_ACCENT, .hidden = 1) { /* 100..119 */
+      m->hidden = mp_ui_last_id(ui);
+    }
+    MP_UI_COL(ui, "side", .w = MP_UI_PX(20)) { /* 120..139 */
+      MP_UI_BOX(ui, "tall", .w = MP_UI_GROW(1), .exact = MP_UI_PX_MIN_H, .min_h_px = 50) {
+        m->tall = mp_ui_last_id(ui);
+      }
+    }
+    MP_UI_COL(ui, "column", .w = MP_UI_PX(20), .h = MP_UI_PX(50), .scroll = MP_UI_SCROLL_Y_START) { /* 140..159 */
+      m->column = mp_ui_last_id(ui);
+      for (unsigned i = 0; i < 3; ++i) {
+        mp_ui_open(ui, "row", i,
+                   &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_GROW(1), .h = MP_UI_PX(30),
+                                  .focus = MP_UI_FOCUSABLE});
+        m->child[i] = mp_ui_last_id(ui);
+        mp_ui_close(ui);
+      }
+    }
+  }
+}
+
+/* Pixels unlike the background in a rectangle of a 200 x 100 frame. */
+static int inked(const uint32_t *px, int x0, int y0, int x1, int y1) {
+  int n = 0;
+  for (int y = y0; y < y1; ++y)
+    for (int x = x0; x < x1; ++x)
+      n += px[y * 200 + x] != 0xff24283bu;
+  return n;
+}
+
+static int test_options(void) {
+  CHECK(mp_ui_has(MP_UI_FEATURE_MARKUP_OPTIONS));
+  uint32_t *px = calloc(200 * 100, sizeof(uint32_t));
+  CHECK(px);
+  mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = px, .width = 200, .height = 100};
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 200, .height = 100});
+  CHECK(ui);
+  /* the second line "bb." and more after it: SENTENCE ends there, ELLIPSIS draws "bb..." over five letters */
+  options_model m = {.overflow = MP_UI_OVERFLOW_ELLIPSIS, .text = "aa bb. cc dd"};
+  uint64_t now = 0;
+  mp_ui_step(ui, declare_options, &m, now);
+  CHECK(mp_ui_last_error(ui) == 0);
+  mp_ui_render(ui, &target, NULL, 0);
+  CHECK(inked(px, 36, 24, 60, 48) > 0);
+  m.overflow = MP_UI_OVERFLOW_SENTENCE;
+  mp_ui_invalidate(ui);
+  mp_ui_step(ui, declare_options, &m, now += 1000);
+  mp_ui_render(ui, &target, NULL, 0);
+  CHECK(inked(px, 0, 24, 36, 48) > 0 && inked(px, 36, 24, 60, 48) == 0);
+  m.text = "aa Dr. cc dd"; /* an abbreviation ends no sentence: "..." as ELLIPSIS */
+  mp_ui_invalidate(ui);
+  mp_ui_step(ui, declare_options, &m, now += 1000);
+  mp_ui_render(ui, &target, NULL, 0);
+  CHECK(inked(px, 36, 24, 60, 48) > 0);
+  /* z: the stack's first child floats over its second */
+  uint32_t accent = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_ACCENT);
+  CHECK(px[10 * 200 + 70] == accent);
+  /* hidden: laid out, not drawn */
+  mp_ui_rect box;
+  CHECK(mp_ui_element_box(ui, m.hidden, &box) == 0 && box.x == 100 && box.w == 20);
+  CHECK(inked(px, 100, 0, 120, 40) == 0);
+  /* min_h_px */
+  CHECK(mp_ui_element_box(ui, m.tall, &box) == 0 && box.h == 50);
+  /* Y_START: the focused row eases to the top of the column, the last one past the content's end */
+  mp_ui_focus(ui, m.child[1]);
+  mp_ui_step(ui, declare_options, &m, now += 1000);
+  mp_ui_step(ui, declare_options, &m, now += 1000000);
+  mp_ui_rect top;
+  CHECK(mp_ui_element_box(ui, m.column, &top) == 0);
+  CHECK(mp_ui_element_box(ui, m.child[1], &box) == 0 && box.y == top.y);
+  mp_ui_focus(ui, m.child[2]);
+  mp_ui_step(ui, declare_options, &m, now += 1000);
+  int64_t due = mp_ui_step(ui, declare_options, &m, now += 40000);
+  CHECK(due != MP_UI_IDLE); /* still easing */
+  CHECK(mp_ui_element_box(ui, m.child[2], &box) == 0 && box.y > top.y);
+  mp_ui_step(ui, declare_options, &m, now += 1000000);
+  CHECK(mp_ui_element_box(ui, m.child[2], &box) == 0 && box.y == top.y);
+  mp_ui_destroy(ui);
+  free(px);
+  return 0;
+}
+
 int main(void) {
   /* Theme */
   const mp_ui_theme *theme = mp_ui_theme_default();
@@ -229,6 +334,9 @@ int main(void) {
   CHECK(mp_ui_element_box(ui, lm.own, &box) == 0 && box.y == 60 && box.h == 72);      /* 3 x 12 rows x 2 */
   CHECK(mp_ui_element_box(ui, lm.capped, &box) == 0 && box.y == 132 && box.h == 40);  /* at most 2 lines */
   mp_ui_destroy(ui);
+
+  if (test_options())
+    return 1;
 
   /* Element capacity is enforced. */
   ui = mp_ui_create(&(mp_ui_config){.width = 200, .height = 100, .max_elements = 3});

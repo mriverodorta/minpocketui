@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
   CHECK(s.markup && error == 0);
   free(data);
   CHECK(mp_ui_markup_identity(s.markup) == 9);
-  CHECK(mp_ui_markup_screen_count(s.markup) == 3);
+  CHECK(mp_ui_markup_screen_count(s.markup) == 4);
   CHECK(!strcmp(mp_ui_markup_screen_name(s.markup, 1), "menu"));
   CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "home"));
   CHECK(mp_ui_markup_show(s.markup, "nowhere") == -1);
@@ -199,6 +199,27 @@ int main(int argc, char **argv) {
   rest(ui, &s);
   CHECK(mp_ui_markup_element(s.markup, "emptyList") != 0);
   CHECK(!focused(ui, s.markup, "emptyList")); /* an empty collection cannot hold focus */
+  CHECK(mp_ui_last_error(ui) == 0);
+
+  /* ---- 2.0.0-pre.18 options: reserve_lines, anchor last-line, opacity 0, layer, a wrapping carousel ---- */
+  CHECK(mp_ui_has(MP_UI_FEATURE_MARKUP_OPTIONS));
+  s.host.games = 11;
+  s.host.selected_game = 0;
+  CHECK(mp_ui_markup_show(s.markup, "options") == 0);
+  mp_ui_invalidate(ui);
+  rest(ui, &s);
+  mp_ui_rect story = box_of(ui, s.markup, "story"), last = box_of(ui, s.markup, "lastLine");
+  CHECK(last.h > 0 && story.h == 2 * last.h); /* no text, two lines kept; the last-line text is one line tall */
+  CHECK(last.y == story.y + story.h);
+  mp_ui_rect ghost = box_of(ui, s.markup, "ghost"), raised = box_of(ui, s.markup, "raised");
+  CHECK(ghost.w == 40 && ghost.y == last.y + last.h); /* laid out */
+  CHECK(px(ui, &s, ghost.x + 20, ghost.y + 10) != host_roles[4]); /* not drawn */
+  CHECK(raised.y == ghost.y + 20 && px(ui, &s, raised.x + 20, raised.y + 10) == host_roles[4]);
+  CHECK(focused(ui, s.markup, "slides"));
+  press(ui, &s, MP_UI_ACT_LEFT); /* wrap: from the first game to the last */
+  CHECK(s.host.selected_game == 10);
+  press(ui, &s, MP_UI_ACT_RIGHT);
+  CHECK(s.host.selected_game == 0);
   CHECK(mp_ui_last_error(ui) == 0);
 
   mp_ui_destroy(ui);

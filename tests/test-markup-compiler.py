@@ -46,7 +46,7 @@ def node(document, screen, identity):
 data = markup.compile_document(fixture)
 magic, version, identity, screens, nodes, pool, crc = struct.unpack_from('<8s6I', data)
 expect('magic', magic == b'MPSCENE1' and version == 1 and identity == 9)
-expect('counts', screens == 3 and len(data) == 32 + screens * 24 + nodes * 192 + pool)
+expect('counts', screens == 4 and len(data) == 32 + screens * 24 + nodes * 192 + pool)
 expect('checksum', zlib.crc32(data[32:]) == crc)
 
 # Unknown props and types.

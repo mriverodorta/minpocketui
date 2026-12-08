@@ -288,3 +288,30 @@ Owner answer 2 rules out a format break, so UI 2 markup **is** today's theme sce
   and theme 1's description shows three lines. Pixels that differ now: theme 0 7.2 % (drawer open 6.8 %), theme 1
   4.0 %, theme 2 4.3 %, theme 3 2.1 % (menu 3.6 %), all from glyph size (difference 2). Theme 2's metadata still
   shows one line, because its whole-scale glyphs are taller than v1's.
+
+## Milestone 3 close (2.0.0-pre.18, 2026-12-08)
+
+- **Owner decision on difference 2 (2026-12-08): "letter size approved".** Monogram at whole scales stays; no
+  smooth-size text renderer.
+- **Themes in flow layout:** the owner asked for the shipped themes to use the UI 2 layout system (padding, gaps,
+  grow, alignment) instead of fixed positions, with the margins measured from v1. Themes 0, 1 and 3 were rewritten
+  that way and stay pixel-identical in v1 for every theme and state (theme 2 already was). The OS ships them as
+  `minpocket-themes` 1.3.5; they were installed on the MP1 (owner: "do the new theme files on device") and its Home
+  matched the previous build.
+- **The options that were accepted and ignored now work** (difference 3), as SDK pieces any app can use
+  (`MP_UI_FEATURE_MARKUP_OPTIONS`): `overflow: sentence` (`MP_UI_OVERFLOW_SENTENCE`, v1's sentence rule),
+  `focus-start` columns (`MP_UI_SCROLL_Y_START`, the focused child eased to the top, no scrollbar), `layer`
+  (`style.z` for floating elements, below modal and toast layers), `opacity: 0` (`style.hidden`), `reserve_lines`
+  (`style.min_h_px`), `anchor: last-line` (one line tall, the lines above reach up) and the carousel
+  (`MP_UI_SHELF_CENTER` with `wrap`: the focused card centred, the row looping the short way). The comparison found
+  and fixed one engine bug: a stack's floating children ignored their parent's clip, so a shelf card cut by the row's
+  edge drew its caption band over the rail.
+- **What remains different, none visible on the shipped Home screens:** a carousel and a focus-start column ease with
+  the engine's spring or base duration instead of `transition_ms`; `layer` values above 99 draw at 99; v1's icon
+  bytes are drawn as the SDK's icons; `when: always` on a shelf's Left or Right is not honoured while the shelf can
+  still move (no theme uses it; Up and Down work).
+- **Comparison now** (flow themes, one synthetic model): theme 0 9.1 % (drawer open 8.2 %), theme 1 4.0 %, theme 2
+  4.3 %, theme 3 2.1 % (menu 3.6 %); theme 0 was 7.2 % with its fixed positions. The new options change none of
+  these states (the synthetic description has no sentence end on its last line; Consoles is not focused).
+- **Left for milestone 4:** the speed test on the build with the new theme files (needs the MP1 on USB), and the
+  battery A/B, which belongs to milestone 4's exit.

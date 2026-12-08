@@ -360,6 +360,7 @@ typedef struct ctx {
   mp_ui_markup *m;
   mp_ui_markup_bindings b;
   float grow; /* the shelf card being declared: 0 at rest .. 1 grown */
+  uint8_t z;  /* the drawing order `layer` gives the node's floating descendants (style.z), 0 = none */
 } ctx;
 
 typedef struct paint {
@@ -632,19 +633,36 @@ static void children(ctx *c, unsigned n, const char *source, unsigned index, boo
     emit(c, child, source, index, active, overlay);
 }
 
+/* A line of text of the node's font, logical pixels. */
+static int line_px(ctx *c, const uint32_t *p) {
+  return LINE_ROWS * mp_ui__type_scale(c->ui, type_of(p[W_FONT])) / (c->ui->scale > 0 ? c->ui->scale : 1);
+}
+
 static void text_child(ctx *c, const uint32_t *p, const char *text, paint fg, bool box_fit_width) {
   mp_ui_style t = {.size = sizeof(mp_ui_style)};
   t.type = type_of(p[W_FONT]);
   t.lines = (uint8_t)p[W_LINES];
+  int line = line_px(c, p);
   if (p[W_H_MODE] == M_FIXED) {
     /* never show a cut line: ellipsize the last one that fits */
-    int line = LINE_ROWS * mp_ui__type_scale(c->ui, t.type) / (c->ui->scale > 0 ? c->ui->scale : 1);
     int room = (int)p[W_H] - (int)p[W_PAD_T] - (int)p[W_PAD_B];
     unsigned fit = line > 0 && room > line ? (unsigned)(room / line) : 1;
     if (!t.lines || t.lines > fit)
       t.lines = (uint8_t)(fit > 255 ? 255 : fit);
   }
-  t.overflow = (p[W_FLAGS] & F_TEXT_CLIP) ? MP_UI_OVERFLOW_CLIP : MP_UI_OVERFLOW_ELLIPSIS;
+  t.overflow = (p[W_FLAGS] & F_TEXT_CLIP)  ? MP_UI_OVERFLOW_CLIP
+               : (p[W_FLAGS] & F_SENTENCE) ? MP_UI_OVERFLOW_SENTENCE
+                                           : MP_UI_OVERFLOW_ELLIPSIS;
+  if ((p[W_FLAGS] & F_RESERVE_LINES) && t.lines) {
+    /* as tall as its lines whatever the text: the layout does not move with the text's length */
+    t.exact |= MP_UI_PX_MIN_H;
+    t.min_h_px = (uint16_t)(t.lines * line);
+  }
+  if (p[W_FLAGS] & F_LAST_LINE) {
+    /* anchor last-line: the node is one line tall at its last line; the lines above reach up out of it */
+    t.position = MP_UI_POS_PARENT;
+    t.anchor = MP_UI_ANCHOR_BOTTOM_LEFT;
+  }
   t.text_align = (uint8_t)p[W_TEXT_ALIGN];
   t.align = t.text_align; /* lines shorter than the box: place the text, not only its lines within it */
   t.w = box_fit_width ? MP_UI_FIT : MP_UI_GROW(1);
@@ -702,7 +720,8 @@ static void shelf(ctx *c, unsigned n, bool focused) {
   props.card_height = height;
   props.gap = nearest_space((int)p[W_GAP] - width);
   props.focus_percent = (uint8_t)(carousel ? 100 : p[W_RADIUS]);
-  props.scroll = carousel ? MP_UI_SHELF_START : MP_UI_SHELF_END;
+  props.scroll = carousel ? MP_UI_SHELF_CENTER : MP_UI_SHELF_END; /* a carousel centres its selection, as v1 */
+  props.wrap = carousel && (p[W_FLAGS] & F_WRAP);
   shelf_user user = {c, n, source};
   (void)focused;
   mp_ui_shelf(c->ui, "shelf", count, &selected, shelf_card, &user, &props);
@@ -795,6 +814,8 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
   }
   st.w = len_of(wm, w);
   st.h = len_of(hm, h);
+  if (kind == K_TEXT && (p[W_FLAGS] & F_LAST_LINE))
+    st.h = MP_UI_PX(line_px(c, p) + p[W_PAD_T] + p[W_PAD_B]); /* one line: its text reaches up out of it */
   st.dir = kind == K_ROW ? MP_UI_DIR_ROW : MP_UI_DIR_COL;
   uint8_t ax = (uint8_t)p[W_ALIGN_X], ay = (uint8_t)p[W_ALIGN_Y];
   st.justify = kind == K_ROW ? ax : ay;
@@ -848,7 +869,13 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
     unsigned amount = v.number < 0 ? 0 : v.number > 255 ? 255 : (unsigned)v.number;
     opacity = (opacity * amount + 127) / 255;
   }
-  st.opacity = (uint8_t)(opacity >= 255 ? 0 : opacity ? opacity : 1);
+  st.opacity = (uint8_t)(opacity >= 255 ? 0 : opacity);
+  st.hidden = opacity == 0; /* laid out, not drawn */
+  uint8_t outer_z = c->z;
+  if (p[W_FLAGS] & F_LAYER) /* layer: floating descendants draw over the page's (style.z 1-99) */
+    c->z = (uint8_t)(p[W_COLUMNS] < 1 ? 1 : p[W_COLUMNS] > 99 ? 99 : p[W_COLUMNS]);
+  if (overlay_child || (p[W_FLAGS] & F_ABSOLUTE))
+    st.z = c->z;
   if (p[W_FLAGS] & F_ABSOLUTE)
     st.position = MP_UI_POS_SCREEN;
   else if (overlay_child)
@@ -862,7 +889,7 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
   if (focusable && !rolling)
     st.focus = MP_UI_FOCUSABLE;
   if (kind == K_COLUMN && (p[W_FLAGS] & F_FOLLOW))
-    st.scroll = MP_UI_SCROLL_Y; /* focus-start: keeps the focused child in view */
+    st.scroll = MP_UI_SCROLL_Y_START; /* focus-start: the focused child at the top */
 
   /* Image and icon nodes are elements of their own. */
   if (kind == K_IMAGE || (kind == K_ICON && !value.icon)) {
@@ -964,6 +991,7 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
     }
     mp_ui_close(ui);
   }
+  c->z = outer_z;
 }
 
 void mp_ui_markup_declare(mp_ui *ui, mp_ui_markup *markup, const mp_ui_markup_bindings *bindings) {

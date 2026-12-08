@@ -56,6 +56,20 @@
             "focus_color": "focus_text", "font": 14, "lines": 1}]},
         {"type": "text", "id": "menuFooter", "text": "Footer", "height": 60, "font": 14, "color": "muted"}]}
     },
+    "options": {
+      "focus": "slides",
+      "root": {"type": "column", "id": "optionsRoot", "children": [
+        {"type": "text", "id": "story", "bind": "options.story", "width": 120, "height": "fit", "font": 14,
+         "lines": 2, "overflow": "sentence", "reserve_lines": true},
+        {"type": "text", "id": "lastLine", "text": "One two three four five six", "width": 120, "height": "fit",
+         "font": 14, "lines": 2, "anchor": "last-line"},
+        {"type": "panel", "id": "ghost", "width": 40, "height": 20, "background": "accent", "opacity": 0},
+        {"type": "overlay", "id": "raised", "width": 40, "height": 20, "layer": 5, "children": [
+          {"type": "panel", "id": "raisedPanel", "width": 40, "height": 20, "background": "accent"}]},
+        {"type": "carousel", "id": "slides", "bind": "home.games", "wrap": true, "width": 400, "height": 80,
+         "item_width": 100, "item_height": 60, "item_spacing": 116, "children": [
+           {"type": "text", "id": "slideTitle", "bind": "item.title", "font": 14, "lines": 1}]}]}
+    },
     "empty": {
       "focus": "emptyList",
       "root": {"type": "column", "id": "emptyRoot", "padding": 16, "children": [

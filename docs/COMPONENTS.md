@@ -542,6 +542,17 @@ the shelf holds focus the focused card grows to `focus_percent` (108) around its
 clipped. The view reports the cards in view and the **preload window** (`preload` cards past each side, 2 by
 default): decode those next.
 
+2.0.0-pre.18 (`MP_UI_FEATURE_MARKUP_OPTIONS`) adds the carousel: `MP_UI_SHELF_CENTER` keeps the focused card in the
+middle of the row (the row is not held at its ends), and `wrap` lets Left on the first card reach the last and Right on
+the last reach the first; with both, the row loops and a step past the end takes the short way. A wrapping shelf keeps
+Left and Right, so a rail is reached by another direction.
+
+```c
+mp_ui_shelf(ui, "heroes", count, &focused, hero_card, &lib,
+            &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .card_width = 300, .card_height = 400,
+                                 .focus_percent = 100, .scroll = MP_UI_SHELF_CENTER, .wrap = true});
+```
+
 `mp_ui_shelf_card_view()` is the default card: the picture stretched over the card, a 3 px focus frame while lit, and
 a caption band at the bottom whose opacity is `1 - grow`. The card is a repaint boundary (`style.cache`).
 
@@ -602,6 +613,22 @@ like `type`. 0 keeps the whole 12-row Monogram cell (the default); markup uses 1
 MP_UI_COL(ui, "about", .line_rows = 10) { /* every text inside spaces its lines 10 rows apart */
   mp_ui_text(ui, "body", description, &(mp_ui_style){.type = MP_UI_T_SM, .lines = 3});
 }
+```
+
+2.0.0-pre.18 (`MP_UI_FEATURE_MARKUP_OPTIONS`), for theme markup's options:
+
+| Field | Meaning |
+|---|---|
+| `overflow = MP_UI_OVERFLOW_SENTENCE` | text cut at `lines` ends its last line at the last sentence end in it (. ! ? and closing quotes or brackets; not after "Dr.", "etc." or a single capital), without "..."; with none it ellipsizes |
+| `scroll = MP_UI_SCROLL_Y_START` | a scroll column that brings the child holding focus to its top, past the content's end if need be, easing over the base duration; no scrollbar |
+| `z` | drawing order 0-99 of a floating element (positioned, or a stack's child; a stack's first child with `z` floats too): higher draws over lower and over the page; floating descendants take it. Modal and toast layers stay above |
+| `hidden` | laid out, not drawn, with its children |
+| `exact` `MP_UI_PX_MIN_H`, `min_h_px` | at least this many logical pixels tall |
+
+```c
+mp_ui_text(ui, "blurb", description,
+           &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_SM, .lines = 4,
+                          .overflow = MP_UI_OVERFLOW_SENTENCE, .exact = MP_UI_PX_MIN_H, .min_h_px = 96});
 ```
 
 `clip` now only clips drawing: a clipped box's children still shrink to fit it (they used to keep their content size,

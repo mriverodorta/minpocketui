@@ -4,6 +4,7 @@
  * types; everything else talks to mp_layout__run() and the render list. */
 #include "../internal.h"
 
+#include <ctype.h>
 #include <errno.h>
 #include <math.h>
 #include <stdlib.h>
@@ -234,6 +235,16 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
     if ((axes[a]->type == CLAY__SIZING_TYPE_FIT || axes[a]->type == CLAY__SIZING_TYPE_GROW) &&
         axes[a]->size.minMax.min < pads[a])
       axes[a]->size.minMax.min = pads[a];
+  if ((s->exact & MP_UI_PX_MIN_H) && (d.layout.sizing.height.type == CLAY__SIZING_TYPE_FIT ||
+                                      d.layout.sizing.height.type == CLAY__SIZING_TYPE_GROW)) {
+    /* 2.0.0-pre.18: at least min_h_px tall */
+    float least = (float)(s->min_h_px * ui->scale);
+    Clay_SizingMinMax *mm = &d.layout.sizing.height.size.minMax;
+    if (mm->min < least)
+      mm->min = least;
+    if (mm->max > 0 && mm->max < mm->min)
+      mm->max = mm->min;
+  }
   d.layout.childGap = (uint16_t)(s->exact & MP_UI_PX_GAP ? s->gap_px * ui->scale : mp_ui__space_px(ui, s->gap));
   bool row = s->dir == MP_UI_DIR_ROW;
   d.layout.layoutDirection = row ? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM;
@@ -256,9 +267,9 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   d.cornerRadius = (Clay_CornerRadius){radius, radius, radius, radius};
   if (s->clip || s->shrink) /* shrink: a draw-only clip lets Clay size the box below its children; no scissor */
     d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true, .drawOnly = true};
-  else if (n->kind == MP_UI__NODE_TEXT && s->lines == 1 && s->overflow == MP_UI_OVERFLOW_ELLIPSIS)
+  else if (n->kind == MP_UI__NODE_TEXT && s->lines == 1 && s->overflow != MP_UI_OVERFLOW_CLIP)
     d.clip = (Clay_ClipElementConfig){.horizontal = true}; /* may shrink below its text; ellipsized below */
-  if (s->scroll == MP_UI_SCROLL_Y) {
+  if (s->scroll) {
     mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
     /* Vertical only: a horizontal clip would stop Clay from fitting the rows to the width. */
     d.clip = (Clay_ClipElementConfig){.vertical = true, .childOffset = {0, st ? -(float)st->offset : 0}};
@@ -273,17 +284,28 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   bool placed = s->position == MP_UI_POS_PARENT || s->position == MP_UI_POS_SCREEN;
   if (!s->layer && n->parent >= 0 &&
       (placed || (ui->nodes[n->parent].kind == MP_UI__NODE_STACK &&
-                  (ui->nodes[n->parent].first != index || s->x || s->y || s->anchor)))) {
-    /* Floating children sort by zIndex: inside a layer they take the layer's, so they stay above its first child. */
-    int layer = 0;
-    for (int32_t p = n->parent; p >= 0 && !layer; p = ui->nodes[p].parent)
-      layer = ui->nodes[p].style.layer;
+                  (ui->nodes[n->parent].first != index || s->x || s->y || s->anchor || s->z)))) {
+    /* Floating children sort by zIndex: inside a layer they take the layer's, so they stay above its first child;
+     * z (2.0.0-pre.18) orders them within it, inherited from the nearest floating ancestor that sets one. */
+    int layer = 0, z = s->z;
+    for (int32_t p = n->parent; p >= 0 && (!layer || !z); p = ui->nodes[p].parent) {
+      if (!layer)
+        layer = ui->nodes[p].style.layer;
+      if (!z && !layer)
+        z = ui->nodes[p].style.z;
+    }
+    if (z > 99)
+      z = 99;
     d.floating = (Clay_FloatingElementConfig){
         .attachTo = s->position == MP_UI_POS_SCREEN ? CLAY_ATTACH_TO_ROOT : CLAY_ATTACH_TO_PARENT,
-        .zIndex = (int16_t)(100 * layer),
+        .zIndex = (int16_t)(100 * layer + z),
         .attachPoints = {CLAY_ATTACH_POINT_LEFT_TOP, CLAY_ATTACH_POINT_LEFT_TOP},
         .pointerCaptureMode = CLAY_POINTER_CAPTURE_MODE_PASSTHROUGH,
         .offset = {(float)(s->x * ui->scale), (float)(s->y * ui->scale)},
+        /* 2.0.0-pre.18: a stack's child stays inside its parent's clip (a shelf card cut by the row's edge kept its
+         * floating caption whole, drawn over the rail); an element placed with position may reach out of it (an
+         * outside focus frame) */
+        .clipTo = placed ? CLAY_CLIP_TO_NONE : CLAY_CLIP_TO_ATTACHED_PARENT,
     };
     if (s->anchor == MP_UI_ANCHOR_BOTTOM_LEFT)
       d.floating.attachPoints = (Clay_FloatingAttachPoints){CLAY_ATTACH_POINT_LEFT_BOTTOM, CLAY_ATTACH_POINT_LEFT_BOTTOM};
@@ -348,6 +370,49 @@ static int32_t ellipsize_more(const char *text, int32_t len, int glyph_px, int w
   return i + dots;
 }
 
+/* 2.0.0-pre.18: the length of text up to and including its last sentence end, 0 if none. A sentence ends at . ! or ?
+ * (with closing quotes or brackets after it) followed by a space or the end; not "..", not after a single capital
+ * ("J.") or a listed abbreviation ("Dr."). The rule of v1 Home's sentence overflow. */
+static int32_t sentence_end(const char *text, int32_t len) {
+  static const char *const abbreviations[] = {"mr", "mrs", "ms", "dr", "prof", "st", "vs", "etc", "e.g", "i.e", "no",
+                                              "vol", "co"};
+  int32_t result = 0;
+  for (int32_t i = 0; i < len; ++i) {
+    char ch = text[i];
+    if (ch != '.' && ch != '!' && ch != '?')
+      continue;
+    if (ch == '.') {
+      if ((i && text[i - 1] == '.') || (i + 1 < len && text[i + 1] == '.'))
+        continue;
+      int32_t start = i;
+      while (start > 0 && (isalnum((unsigned char)text[start - 1]) || text[start - 1] == '.'))
+        --start;
+      int32_t n = i - start;
+      if (n == 1 && isupper((unsigned char)text[start]))
+        continue;
+      if (n > 0 && n < 16) {
+        char word[16];
+        for (int32_t k = 0; k < n; ++k)
+          word[k] = (char)tolower((unsigned char)text[start + k]);
+        word[n] = 0;
+        bool abbreviated = false;
+        for (size_t k = 0; k < sizeof(abbreviations) / sizeof(*abbreviations); ++k)
+          abbreviated = abbreviated || !strcmp(word, abbreviations[k]);
+        if (abbreviated)
+          continue;
+      }
+    }
+    int32_t end = i + 1;
+    while (end < len && (text[end] == '"' || text[end] == '\'' || text[end] == ')' || text[end] == ']'))
+      ++end;
+    if (end + 3 <= len && (!memcmp(text + end, "\xe2\x80\x9d", 3) || !memcmp(text + end, "\xe2\x80\x99", 3)))
+      end += 3;
+    if (end == len || isspace((unsigned char)text[end]))
+      result = end;
+  }
+  return result;
+}
+
 /* Fits single-line text into width by cutting code points and adding "...". */
 static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
   int fit = glyph_px > 0 ? width / glyph_px : 0;
@@ -379,7 +444,7 @@ static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width,
 static void scrollbar(mp_layout *layout, mp_ui *ui, mp_ui__list *list, int32_t index, mp_ui_rect clip) {
   const mp_ui__node *n = &ui->nodes[index];
   if (n->style.scroll != MP_UI_SCROLL_Y)
-    return;
+    return; /* Y_START shows none, as v1 Home's focus-start column */
   mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
   mp_ui_rect box;
   if (!st || st->max <= 0 || mp_layout__element_box(layout, n->id, &box) != 0 || box.h <= 0)
@@ -440,6 +505,8 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       else
         alpha = alpha * n->style.opacity / 255;
     }
+    if (n->style.hidden) /* 2.0.0-pre.18: laid out, not drawn */
+      alpha = outer = 0;
     layout->group[i] = group;
     layout->alpha[i] = (uint8_t)alpha;
     layout->cache[i] = cache;
@@ -524,21 +591,25 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       char buffer[1024];
       const char *text = td->stringContents.chars;
       int32_t len = td->stringContents.length;
-      if (n->style.lines > 1 && n->style.overflow == MP_UI_OVERFLOW_ELLIPSIS &&
+      if (n->style.lines > 1 && n->style.overflow != MP_UI_OVERFLOW_CLIP &&
           text_line + 1 == (uint32_t)n->style.lines && len < (int32_t)sizeof(buffer) - 4) {
         /* 2.0.0-pre.9: more text follows the last allowed line: end it with "..." within the text's width. */
         const char *end = n->text + n->text_len, *after = text + len;
         while (after < end && (*after == ' ' || *after == '\n'))
           ++after;
         mp_ui_rect own;
-        if (after < end && mp_layout__element_box(layout, n->id, &own) == 0) {
+        int32_t sentence = after < end && n->style.overflow == MP_UI_OVERFLOW_SENTENCE ? sentence_end(text, len) : 0;
+        if (sentence > 0) {
+          len = sentence; /* 2.0.0-pre.18: the line ends at its last sentence end, without "..." */
+          box.w = len * GLYPH_ADVANCE * td->fontSize;
+        } else if (after < end && mp_layout__element_box(layout, n->id, &own) == 0) {
           int avail = own.x + own.w - box.x;
           len = ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
           text = buffer;
           box.w = len * GLYPH_ADVANCE * td->fontSize;
         }
       }
-      if (n->style.lines == 1 && n->style.overflow == MP_UI_OVERFLOW_ELLIPSIS && n->parent >= 0) {
+      if (n->style.lines == 1 && n->style.overflow != MP_UI_OVERFLOW_CLIP && n->parent >= 0) {
         /* Available width: the parent's content box from the text's left edge. */
         mp_ui_rect pbox;
         const mp_ui__node *p = &ui->nodes[n->parent];

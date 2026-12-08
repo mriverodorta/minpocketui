@@ -4,7 +4,7 @@
  * proposal 0006), timed while a direction is held. Headless; synthetic pictures of the real sizes.
  *
  *   mp-ui-home-proto [--path 1|3] [--seconds S] [--quick] [--ppm FILE] [--instant] [--no-cache] [--settle N]
- *                    [--paced] [--art-settle] [--upright] [--mask]
+ *                    [--paced] [--art-settle] [--upright] [--mask] [--carousel]
  *
  * --path 1: UI 2 draws everything but the video (background art, cards, text) into an opaque buffer.
  * --path 3: external pictures (mp_ui_set_external_pictures()): UI 2 draws only its layer (rail, text, captions,
@@ -25,7 +25,8 @@
  *
  * The shelf scrolls as v1's: focus stays on the third card and the row moves a card per step past it (the Shelf's
  * MP_UI_SHELF_END), the focused card grows to 108 % with a 3 px frame, captions fade as their card grows, and the
- * background art switches with the focused game. */
+ * background art switches with the focused game. --carousel (2.0.0-pre.18) makes the games shelf a carousel instead:
+ * the focused card stays centred (MP_UI_SHELF_CENTER) and the row loops past both ends (wrap). */
 #define _DEFAULT_SOURCE
 #define _DARWIN_C_SOURCE
 #include <minpocket/ui/ui.h>
@@ -57,6 +58,7 @@ typedef struct proto {
   uint8_t cache;      /* MP_UI_CACHE_AUTO, or NONE with --no-cache */
   bool art_settle;    /* --art-settle: the background follows focus only after 220 ms without a step */
   bool mask;          /* --mask */
+  bool carousel;      /* --carousel */
   unsigned art_shown; /* background shown */
   mp_ui_image art[ARTS], card[GAMES], console[CONSOLES], logo;
   char title[GAMES][64], meta[GAMES][48], about[GAMES][200];
@@ -178,7 +180,9 @@ static void declare(mp_ui *ui, void *user) {
           m->shelf = mp_ui_id_of(ui, "games", 0);
           unsigned before = m->focus;
           mp_ui_shelf(ui, "games", GAMES, &m->focus, game_card, m,
-                      &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Play"});
+                      &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Play",
+                                           .scroll = m->carousel ? MP_UI_SHELF_CENTER : MP_UI_SHELF_END,
+                                           .wrap = m->carousel});
           if (m->focus != before)
             m->moved_at = r->now;
         }
@@ -302,10 +306,12 @@ int main(int argc, char **argv) {
       paced = true;
     else if (!strcmp(argv[i], "--no-cache"))
       m->cache = MP_UI_CACHE_NONE;
+    else if (!strcmp(argv[i], "--carousel"))
+      m->carousel = true;
     else {
       fprintf(stderr,
               "usage: %s [--path 1|3] [--seconds S] [--quick] [--ppm FILE] [--instant] [--no-cache]\n"
-              "       [--settle FRAMES] [--paced] [--art-settle] [--upright] [--mask]\n",
+              "       [--settle FRAMES] [--paced] [--art-settle] [--upright] [--mask] [--carousel]\n",
               argv[0]);
       return 2;
     }

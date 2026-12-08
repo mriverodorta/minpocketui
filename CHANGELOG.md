@@ -3,6 +3,30 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.18 (2026-12-08)
+
+Phase 6 (Home), closing milestone 3 (owner: "do the speed test update the proposal and the markup options so we can
+fully close and start with m4"). The markup options that were accepted and ignored now work, through public SDK
+pieces any application can use. `MP_UI_FEATURE_MARKUP_OPTIONS` (feature 24).
+
+- `MP_UI_OVERFLOW_SENTENCE`: text cut at `lines` ends its last line at the last sentence end in it (v1 Home's rule:
+  . ! ? with closing quotes or brackets, not after listed abbreviations or single capitals), else "...".
+- `MP_UI_SCROLL_Y_START`: a scroll column that brings the child holding focus to its top (past the content's end if
+  need be), easing over the base duration, without a scrollbar.
+- `mp_ui_style` (appended): `z` (drawing order 0-99 of floating elements, inherited by floating descendants; a
+  stack's first child with `z` floats), `hidden` (laid out, not drawn), `min_h_px` with `MP_UI_PX_MIN_H`.
+- Shelf: `MP_UI_SHELF_CENTER` (the focused card centred, a carousel) and `mp_ui_shelf_props.wrap` (appended): Left
+  and Right wrap at the ends; centred, the row loops and steps take the short way.
+- Markup: `overflow: sentence`, `anchor: last-line`, `reserve_lines`, `layer`, `carousel` (centred, `wrap`),
+  `focus-start` columns and `opacity: 0` (hidden) use them. Golden `markup-home` updated: a caption faded to 0 was
+  drawn at 1/255 and is now not drawn (3,888 pixels, one level).
+- Fixed: a stack's floating children (not placed with `position`) stay inside their parent's clip. A shelf card cut by
+  the row's edge drew its caption band whole, over the rail (seen mid-scroll; a carousel rests with cut cards).
+- Example: `mp-ui-home-proto --carousel` (smoke test `home-proto-smoke-carousel`).
+- Tests: `engine` (sentence and abbreviation, z over a later sibling, hidden, min height, focus-start ease and
+  overshoot), `home` (carousel centred, ends, wrap the short way, focus moved by the screen), `markup` (a fourth
+  fixture screen with the options; screen count 4 in `markup` and `markup-compiler`).
+
 ## 2.0.0-pre.17 (2026-12-07)
 
 Phase 6 (Home), milestone 3 follow-up (owner: "Yes, add line height").

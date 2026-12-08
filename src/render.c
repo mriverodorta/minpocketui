@@ -4,6 +4,7 @@
 #include "internal.h"
 
 #include <errno.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -797,7 +798,7 @@ static bool scroll_fixup(mp_ui *ui) {
   int32_t focused = mp_ui__find_node(ui, ui->focus_id);
   for (int32_t i = 0; i < ui->node_count; ++i) {
     const mp_ui__node *n = &ui->nodes[i];
-    if (n->style.scroll != MP_UI_SCROLL_Y)
+    if (!n->style.scroll)
       continue;
     mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
     mp_ui_rect box, child;
@@ -814,8 +815,36 @@ static bool scroll_fixup(mp_ui *ui) {
     if (max < 0)
       max = 0;
     int offset = st->offset;
-    if (focused >= 0 && descends(ui, focused, i) &&
-        mp_layout__element_box(ui->layout, ui->focus_id, &child) == 0) {
+    if (n->style.scroll == MP_UI_SCROLL_Y_START) {
+      /* the child holding focus at the top, past the content's end if need be; eased over the base duration */
+      int32_t holder = focused;
+      while (holder >= 0 && ui->nodes[holder].parent != i)
+        holder = ui->nodes[holder].parent;
+      int target = st->target;
+      if (holder >= 0 && mp_layout__element_box(ui->layout, ui->nodes[holder].id, &child) == 0)
+        target = child.y - top + st->offset;
+      else if (holder < 0)
+        target = 0;
+      if (target < 0)
+        target = 0;
+      if (target != st->target) {
+        st->from = st->offset;
+        st->target = target;
+        st->start_us = ui->now_us;
+      }
+      int ms = ui->reduced_motion ? 0 : mp_ui_theme_duration_ms(ui->theme, MP_UI_DUR_BASE);
+      uint64_t span = (uint64_t)(ms > 0 ? ms : 0) * 1000u, gone = ui->now_us - st->start_us;
+      if (!span || gone >= span || st->from == st->target) {
+        offset = st->target;
+      } else {
+        float t = 1.0f - (float)gone / (float)span; /* ease out cubic */
+        offset = st->target - (int)lroundf((float)(st->target - st->from) * t * t * t);
+        ui->animating_paint = true;
+      }
+      if (max < st->target)
+        max = st->target;
+    } else if (focused >= 0 && descends(ui, focused, i) &&
+               mp_layout__element_box(ui->layout, ui->focus_id, &child) == 0) {
       if (child.y < top)
         offset -= top - child.y;
       else if (child.y + child.h > bottom)

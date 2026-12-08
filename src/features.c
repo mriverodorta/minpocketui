@@ -27,6 +27,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_HOME:
   case MP_UI_FEATURE_MARKUP:
   case MP_UI_FEATURE_LINE_HEIGHT:
+  case MP_UI_FEATURE_MARKUP_OPTIONS:
     return true;
   default:
     return false;

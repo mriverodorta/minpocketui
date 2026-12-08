@@ -305,6 +305,9 @@ const uint32_t *mp_ui__icon_mask(uint16_t icon, int *width, int *height); /* row
 typedef struct mp_ui__scroll {
   int offset; /* pixels scrolled down */
   int max;    /* largest offset from the last layout */
+  /* MP_UI_SCROLL_Y_START (2.0.0-pre.18): the ease to the focused child */
+  int from, target;
+  uint64_t start_us;
 } mp_ui__scroll;
 mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
 

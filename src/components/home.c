@@ -28,7 +28,14 @@ enum { SHELF_CARD_W = 224, SHELF_CARD_H = 160, SHELF_FOCUS = 108, SHELF_PRELOAD 
 
 typedef struct shelf_state {
   int offset; /* scroll target in logical pixels (NEAREST keeps it between declarations) */
+  int slot;   /* CENTER with wrap: the focused card's place on the endless row (its index modulo count) */
 } shelf_state;
+
+static int floor_div(int a, int b) { return a >= 0 ? a / b : -((-a + b - 1) / b); }
+static unsigned wrap_index(int k, unsigned count) {
+  int m = k % (int)count;
+  return (unsigned)(m < 0 ? m + (int)count : m);
+}
 
 /* The scroll target: where the row rests for the focused card. */
 static int shelf_target(const mp_ui_shelf_props *p, shelf_state *st, unsigned count, unsigned focused, int view_w,
@@ -42,6 +49,9 @@ static int shelf_target(const mp_ui_shelf_props *p, shelf_state *st, unsigned co
   case MP_UI_SHELF_START:
     at = left < most ? left : most;
     break;
+  case MP_UI_SHELF_CENTER: /* may be below 0 or past the end: the row is not held at its ends */
+    st->offset = (p->wrap ? st->slot * stride : left) - (view_w - card_w) / 2;
+    return st->offset;
   case MP_UI_SHELF_NEAREST:
     at = st->offset;
     if (left < at)
@@ -59,30 +69,36 @@ static int shelf_target(const mp_ui_shelf_props *p, shelf_state *st, unsigned co
   return st->offset;
 }
 
-static void shelf_cards(mp_ui *ui, const mp_ui_shelf_props *p, unsigned count, unsigned focused, bool lit, int at,
-                        int view_w, int card_w, int card_h, int row_h, int stride, mp_ui_shelf_card_fn cardfn,
-                        void *user) {
+static void shelf_cards(mp_ui *ui, const mp_ui_shelf_props *p, unsigned count, unsigned focused, int focused_slot,
+                        bool lit, int at, int view_w, int card_w, int card_h, int row_h, int stride,
+                        mp_ui_shelf_card_fn cardfn, void *user) {
   int pos = 0; /* where the row's next child starts */
-  for (unsigned i = (unsigned)(at / stride); i < count; ++i) {
-    int x = (int)i * stride - at;
+  bool loop = p->scroll == MP_UI_SHELF_CENTER && p->wrap;
+  int k0 = floor_div(at, stride);
+  if (!loop && k0 < 0)
+    k0 = 0;
+  for (int k = k0; loop || k < (int)count; ++k) {
+    int x = k * stride - at;
     if (x >= view_w)
       break;
     if (x + card_w <= 0)
       continue;
-    float target = lit && i == focused ? 1.0f : 0.0f;
+    unsigned i = loop ? wrap_index(k, count) : (unsigned)k;
+    float target = lit && i == focused && (!loop || k == focused_slot) ? 1.0f : 0.0f;
     float grow = p->focus_percent > 100 ? mp_ui_animate(ui, "grow", i, target, (mp_ui_spring)p->spring) : 0.0f;
     if (grow < 0)
       grow = 0;
     int growth = (int)lroundf((float)(p->focus_percent - 100) * grow);
-    mp_ui_shelf_card card = {sizeof(card), i, i == focused, lit && i == focused, grow,
+    bool here = i == focused && (!loop || k == focused_slot);
+    mp_ui_shelf_card card = {sizeof(card), i, here, lit && here, grow,
                              card_w * (100 + growth) / 100, card_h * (100 + growth) / 100};
     if (x > pos) {
-      mp_ui_open(ui, "gap", i, ST(.w = MP_UI_PX(x - pos), .h = MP_UI_PX(1)));
+      mp_ui_open(ui, "gap", (unsigned)k, ST(.w = MP_UI_PX(x - pos), .h = MP_UI_PX(1)));
       mp_ui_close(ui);
     }
     /* A card cut by the left edge: its slot is the part in view, holding the whole card at its right end. */
     int visible = x < 0 ? card_w + x : card_w;
-    mp_ui_open(ui, "slot", i,
+    mp_ui_open(ui, "slot", (unsigned)k,
                ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_PX(visible), .h = MP_UI_PX(row_h), .clip = x < 0 ? 1 : 0,
                   .justify = MP_UI_ALIGN_END, .align = MP_UI_ALIGN_CENTER));
     mp_ui_open(ui, "place", 0,
@@ -133,17 +149,34 @@ bool mp_ui_shelf(mp_ui *ui, const char *key, unsigned count, unsigned *focused, 
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_PX(row_h), .clip = 1,
                 .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE));
+  bool loop = p.scroll == MP_UI_SHELF_CENTER && p.wrap;
+  if (count && loop && wrap_index(st->slot, count) != *focused) {
+    /* moved from outside: the nearest place of the focused card on the endless row */
+    int d = (int)*focused - (int)wrap_index(st->slot, count);
+    if (2 * d > (int)count)
+      d -= (int)count;
+    else if (-2 * d > (int)count)
+      d += (int)count;
+    st->slot += d;
+  }
   if (count) {
-    if (*focused > 0)
+    bool wraps = p.wrap && count > 1;
+    if (*focused > 0 || wraps)
       mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
-    if (*focused + 1 < count)
+    if (*focused + 1 < count || wraps)
       mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
     if (p.accept)
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
-    if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *focused > 0)
-      --*focused;
-    if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *focused + 1 < count)
-      ++*focused;
+    if (mp_ui_took(ui, MP_UI_ACT_LEFT) && (*focused > 0 || wraps)) {
+      *focused = *focused > 0 ? *focused - 1 : count - 1;
+      --st->slot;
+    }
+    if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && (*focused + 1 < count || wraps)) {
+      *focused = *focused + 1 < count ? *focused + 1 : 0;
+      ++st->slot;
+    }
+    if (!loop)
+      st->slot = (int)*focused;
     if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
       accepted = true;
     if (p.actions)
@@ -156,14 +189,24 @@ bool mp_ui_shelf(mp_ui *ui, const char *key, unsigned count, unsigned *focused, 
     int at = target;
     if (!ui->reduced_motion)
       at = (int)lroundf(mp_ui_animate(ui, "scroll", 0, (float)target, (mp_ui_spring)p.spring));
-    if (at < 0)
+    if (at < 0 && p.scroll != MP_UI_SHELF_CENTER)
       at = 0;
-    first = (unsigned)(at / stride);
-    if ((int)first * stride + card_w <= at)
-      ++first; /* only its gap is in view */
-    for (unsigned i = first; i < count && (int)i * stride - at < view_w; ++i)
-      ++shown;
-    shelf_cards(ui, &p, count, *focused, lit, at, view_w, card_w, card_h, row_h, stride, card, user);
+    if (loop) {
+      int k = floor_div(at, stride);
+      if (k * stride + card_w <= at)
+        ++k;
+      first = wrap_index(k, count);
+      for (; k * stride - at < view_w && shown < count; ++k)
+        ++shown;
+    } else {
+      int k = at < 0 ? 0 : at / stride;
+      if (k * stride + card_w <= at)
+        ++k; /* only its gap is in view */
+      first = (unsigned)k;
+      for (unsigned i = first; i < count && (int)i * stride - at < view_w; ++i)
+        ++shown;
+    }
+    shelf_cards(ui, &p, count, *focused, st->slot, lit, at, view_w, card_w, card_h, row_h, stride, card, user);
   }
   if (p.view) {
     unsigned lo = first > preload ? first - preload : 0, hi = first + shown + preload;

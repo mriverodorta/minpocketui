@@ -625,6 +625,9 @@ typedef enum mp_ui_shelf_scroll {
   MP_UI_SHELF_END = 0, /* focus rests on the last whole card in view, as v1 Home: the row moves on every step past it */
   MP_UI_SHELF_START,   /* the focused card is the first in view (until the row's end is in view) */
   MP_UI_SHELF_NEAREST, /* the row moves only as far as needed to keep the focused card whole */
+  /* 2.0.0-pre.18 (MP_UI_FEATURE_MARKUP_OPTIONS): the focused card is centred in the row, a carousel; with props->wrap
+   * the cards repeat past both ends and a step from the last card to the first takes the short way. */
+  MP_UI_SHELF_CENTER,
 } mp_ui_shelf_scroll;
 
 /* What the shelf showed in its last declaration, and what to have ready next (the preload hint). */
@@ -660,6 +663,9 @@ typedef struct mp_ui_shelf_props {
   mp_ui_list_actions_fn actions; /* the screen's own actions for the focused card; may be NULL */
   void *actions_user;
   mp_ui_shelf_view *view;       /* written on each declaration; NULL = not wanted */
+  /* ---- 2.0.0-pre.18 ---- */
+  bool wrap; /* Left on the first card goes to the last and Right on the last to the first (then the shelf keeps
+              * Left and Right). With MP_UI_SHELF_CENTER the row loops. */
 } mp_ui_shelf_props;
 
 /* The shelf grows along its parent's main axis like a spacer across, and is as tall as a grown card. *focused is

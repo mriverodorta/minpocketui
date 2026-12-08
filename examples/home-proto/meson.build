@@ -5,4 +5,5 @@ if host_machine.system() != 'windows'
     install: false)
   test('home-proto-smoke', home_proto, args: ['--quick'], suite: 'smoke')
   test('home-proto-smoke-path3', home_proto, args: ['--quick', '--path', '3'], suite: 'smoke')
+  test('home-proto-smoke-carousel', home_proto, args: ['--quick', '--carousel'], suite: 'smoke')
 endif

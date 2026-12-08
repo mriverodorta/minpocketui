@@ -53,7 +53,7 @@ The compiler reads `format` (1), `id` (0-15), `screens` (1-32, by name) and the 
 | `icon` | `mp_ui_icon()` when the binding gives an icon id, else the image as a picture |
 | `spacer` | an empty box |
 | `collection` | a grid of `columns` x `rows` copies of its item template, paged, or scrolled to follow the selection (`scroll: follow`); `fit_rows` shows as many fixed-height rows as fit; `empty` text when there are no items |
-| `shelf`, `carousel` | `mp_ui_shelf()` with the item template as the card (`item_width`, `item_height`, `item_spacing`, `focus_percent`, `transition_ms`) |
+| `shelf`, `carousel` | `mp_ui_shelf()` with the item template as the card (`item_width`, `item_height`, `item_spacing`, `focus_percent`, `transition_ms`); a carousel is `MP_UI_SHELF_CENTER`, with `wrap` looping |
 | `component`, `setting`, `slider`, `switch`, `field`, `progress` | a box of the node's size in which the host declares a UI 2 component (`component` callback) |
 | `preload` | not declared: a lookahead hint for the host |
 
@@ -73,20 +73,23 @@ Sizes and offsets are pixels of the 960x720 design (logical pixels of the engine
 | `border_width`, `border_when` (`always`, `focused`), `border_position` (`inside`, `outside`) | | `border_px`; an outside border is drawn around the node |
 | `font` | 8-112 (v1 cap height in pixels) | `type`: the nearest Monogram scale, `(font + 3) / 7` (2 = XS, 3 = SM, 4 = MD, 5 = LG, 6-7 = XL, 8+ = 2XL) |
 | `lines` | 1-12 | `lines` (capped to what a fixed height holds) |
-| `overflow` | `ellipsis`, `sentence`, `clip` | `overflow` (`sentence` ellipsizes) |
+| `overflow` | `ellipsis`, `sentence`, `clip` | `overflow` (`sentence`: `MP_UI_OVERFLOW_SENTENCE`) |
 | `text_align` | `start`, `center`, `end` | `text_align`, and the text's place in its box |
 | `position: absolute`, `x`, `y` | | `position = MP_UI_POS_SCREEN` at `x`, `y` |
 | `clip` | boolean, default true | `clip` (drawing only) |
-| `opacity`, `opacity_from` | 0-255, a binding | `opacity` (their product) |
+| `opacity`, `opacity_from` | 0-255, a binding | `opacity` (their product; 0 sets `hidden`) |
 | `visible`, `unless` | a binding, or `focus:<id>` | the node is declared only when true (false) |
 | `focus` | boolean | focusable (default for collections, shelves, carousels, buttons and controls) |
 | `focus_width`, `focus_height`, `transition_ms` | pixels, ms | the fixed size eases to this size while the node holds focus |
 | `fit`, `mask`, `fade_left/right/top/bottom` | `cover`, `contain`, `stretch`, `cover-pixels`; `edges`, `curved`; 0-100 % | picture fit, mask and fades |
-| `scroll` | `page`, `follow`, `focus-start` | collection paging; `focus-start` scrolls a column to its focused child |
+| `scroll` | `page`, `follow`, `focus-start` | collection paging; `focus-start`: `MP_UI_SCROLL_Y_START`, the focused child at the column's top |
 | `wrap`, `edit` | boolean | moves wrap around; Left/Right send `$edit.left`/`$edit.right` |
 | `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always"}}` | explicit moves; `auto` is the engine's spatial move |
 | `on` | `{"accept": action, "back": action}` | see Actions |
-| `layer`, `anchor` (`last-line`), `anchor_y`, `reserve_lines` | | accepted; see Known differences |
+| `layer` | `0-30000` | floating descendants draw over the page (`style.z`, at most 99; 2.0.0-pre.18) |
+| `anchor` (`last-line`) | | text one line tall at its last line; the lines above reach up out of it (2.0.0-pre.18) |
+| `anchor_y` | `bottom` | `y` from the parent's bottom |
+| `reserve_lines` | `true` | fit-height text keeps the height of `lines` lines whatever its text (2.0.0-pre.18) |
 
 ## Bindings
 
@@ -133,12 +136,14 @@ the body), 24-byte screen records (name, root, focus, background), 48-word node 
 
 ## Known differences from the v1 interpreter
 
-Measured on the four native themes against the v1 interpreter with one synthetic model (2.1-7.2 % of pixels differ,
+Measured on the four native themes against the v1 interpreter with one synthetic model (2.1-9.1 % of pixels differ,
 mostly text):
 
 - Text is Monogram at whole scales: glyphs are up to 10 % wider (and lines up to 10 % taller) than v1's smooth sizes,
   so some labels ellipsize a few characters earlier and a small fixed-height text may show one line fewer. Lines are
   10 font rows apart as in v1 (each screen sets `line_rows` 10, 2.0.0-pre.17).
-- `overflow: sentence` ellipsizes like `ellipsis`; `anchor: last-line`, `reserve_lines` and `layer` are accepted and
-  ignored; `carousel` scrolls like a shelf (no centred wrapping mode); `focus-start` columns scroll like a scroll
-  column; `opacity: 0` draws at 1/255.
+- 2.0.0-pre.18 implements the options that were accepted and ignored: `overflow: sentence`
+  (`MP_UI_OVERFLOW_SENTENCE`, v1's rule), `anchor: last-line`, `reserve_lines`, `layer` (`style.z`), `carousel` (a
+  centred shelf, looping with `wrap`), `focus-start` columns (`MP_UI_SCROLL_Y_START`) and `opacity: 0` (laid out, not
+  drawn). What remains different: a carousel and a focus-start column ease with the engine's spring or base duration,
+  not `transition_ms`; `layer` values above 99 all draw at 99, below modal and toast layers.

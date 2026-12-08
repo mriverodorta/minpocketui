@@ -455,3 +455,40 @@ KEZKo0VD (default switch, Hud during video), then 9zasUENj (owner "Looks smooth"
 - Speed test (9zasUENj): Home 677.0 ms, boot-to-game 2140 ms.
 
 Open: milestone 6 (detail and Library pages). Phase 7 is proposed in 0007.
+
+## Milestone 6 design (draft for review, 2026-12-08)
+
+Neither page is in any theme today: both are drawn by the launcher with UI 1 helpers and hand-placed text
+(`native/home.c`, `launcher.c` `draw()`), outside the Home scene.
+
+| Page | Reached from | Shows |
+|---|---|---|
+| Game detail | A on a game card that cannot start: the built-in preview catalog (no ROM) or a game with no default core (`launch_library_game` returns 0) | header, title, metadata line, art in a framed window, a 9-line excerpt, "Catalog preview", "Game runtime not installed. Play is unavailable.", B Back |
+| Library | the rail's Library item, M+B, the "Game Boy Advance" console card, the empty-library card (`MP_HOME_OPEN_LIBRARY`) | "Library" and "Games load from your SD card." only; A on it opens a second placeholder (`game_parent = LIBRARY`) |
+
+Proposed:
+- 6a. **System screens in markup.** The OS ships a default markup for screens that are not Home (here `detail`;
+  phase 7 adds Settings the same way). The theme compiler adds them to each theme's `.mpl` unless the theme declares a
+  screen of the same name, so themes can replace them later (owner answer 3 of 0007) without building any now.
+- 6b. **Game detail on UI 2.** The Home host shows the `detail` screen (`mp_ui_markup_show`) instead of switching the
+  launcher to its GAME page: the selected game's art as a picture, title, metadata and description from the bindings
+  Home already has, the reason it cannot start ("Install RetroArch to play this game." / "Game runtime not installed")
+  and the legend (B Back). Same look as today (v1 capture is the reference), with UI 2 type sizes. B returns to the
+  card it came from (markup history).
+- 6c. **Library.** It has no content today. Proposed: remove the page; `library.open` focuses Home's games shelf
+  (the first card), and the empty-library card shows the "add games to the Roms folder" hint in place, as it does now.
+  The second placeholder (Library -> A) goes with it. Alternative: an EmptyState page on UI 2 until a real Library
+  (all games by system) is designed in a later stage.
+- 6d. **Removal.** `home.c` drawing (`mp_home_draw`, `mp_home_game_draw`, the test-catalog variants), the GAME and
+  LIBRARY pages and `game_parent` leave the launcher.
+- 6e. **Device checks.** The detail page against its v1 capture (preview catalog and a game without a core), B back to
+  the same card, Library from all four entry points, speed test, scrolling unchanged.
+
+Then phase 6 closes: results here, minpocketui pushed (owner answer 5 of 0007), phase 7 starts.
+
+### Questions for review
+
+1. Library: remove it and send `library.open` to Home's games shelf (proposed), or keep an empty Library page on UI 2
+   until a real Library is designed?
+2. Game detail: keep it only for games that cannot start (as today, proposed), or also open it on purpose (for
+   example with Y on a card) to show a game's details before playing?

@@ -391,3 +391,23 @@ test that composes both layer forms against a CPU reference (largest channel dif
 rectangles change, refuses a wrong kind, and checks the preview video's NV12 import still draws correctly. The
 runtime is built but not installed: installing it re-pins RetroArch's graphics runtime and belongs to step 3, when
 the launcher uses it. Step 3's host renders UI 2 into the dmabuf (`mp_ui_target` over its mapping, age 1).
+
+### Step 3 plan (2026-12-08)
+
+What the v1 Home path does today (launcher.c redraw block, home-view.c, home-theme.inc, so.1 scene-gpu.c) and what
+the UI 2 host needs, in order; each sub-step ends tested and the switch keeps v1 the default throughout.
+- 3a. UI 2 icons Home uses that the library lacks (search, home, star, deno, sliders vertical, play, stop, volume 2,
+  the R2 button outline), as library icons so markup `icon` values tint them like v1 (release 2.0.0-pre.19).
+- 3b. One GPU client. The compositor serves a single connection, held by so.1 with the art upload cache (palette
+  and memfd art, curved and rounded masks). Rather than a second client, so.1 gains a small exported call that sends
+  a host's picture list plus the ARGB layer dmabuf through that connection and cache (SDK release, new symbol node).
+- 3c. The Home host in the launcher: loads so.2 at the second refresh (gated on HOME, MARKUP, MARKUP_OPTIONS),
+  declares the theme's .mpl with bindings that mirror home-theme.inc's keys, renders into a dmabuf layer
+  (MP_UI_TARGET_TRANSPARENT, 270 degrees), lists pictures (art handles map to the v1 art) and the preview video,
+  and draws the screen background under them; input goes from the launcher's own repeat into mp_ui_input (UI 2's
+  repeat off) and actions map back to the existing destinations. Status bar, session text and toasts stay drawn
+  after the composition, as now.
+- 3d. The switch: a developer flag (/run/minpocket-ui2-home, as the other render flags) plus fallback to v1 for the
+  session on any load, markup or compositor failure.
+- 3e. Device checks: graphics 1.4.0-r1 installed (appctl re-pins RetroArch), every theme's Home, drawer and menu
+  against v1 captures, scrolling at 30 fps, CPU and GPU load while holding Right.

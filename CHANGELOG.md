@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.26 (2026-12-08)
+
+Phase 7, milestone 2a: the system tray moves to UI 2 (owner choices: its own display plane, the approved look, tokens
+only, extra items newest first while they fit).
+
+- StatusBar: `mp_ui_status_bar()` (`MP_UI_FEATURE_STATUS_BAR`), the tray row at the top right. Reserved items keep
+  their widest width at the right; extra items go to their left, newest leftmost, while the row fits `max_width`; items
+  slide in and out by their width (out-cubic, 800 ms), and the engine is idle while nothing moves.
+- Tests: `status-bar` (reserved widths, order, slides, the fit rule, idle), `golden-status-bar`, `api` (feature list).
+
 ## 2.0.0-pre.25 (2026-12-08)
 
 Phase 6 (Home), milestone 6: the Library page becomes a screen of the Home markup (owner: "keep an empty Library page

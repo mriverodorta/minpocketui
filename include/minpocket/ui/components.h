@@ -170,6 +170,46 @@ typedef struct mp_ui_hud_props {
 /* Declare it at the root, every frame, after the page (before or after a toast stack). */
 MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, const mp_ui_hud_props *props);
 
+/* ---- StatusBar (2.0.0-pre.26, MP_UI_FEATURE_STATUS_BAR) ----
+ * The system tray: a row at the top right with the host's status items. Reserved items (battery, Wi-Fi, clock) sit
+ * at the right in the caller's order and keep the width of their widest text (reserve), so a changing value never
+ * moves its neighbours. Extra items (task progress, app items, readouts) go to their left, newest first, while the
+ * row stays within max_width; the rest wait hidden until space frees. An item that appears or goes slides in or out
+ * by its own width (out-cubic over transition_ms), clipped. Text is MD in fg; ALERT draws it in danger, SELECTED in
+ * accent. The host draws the icons (an image each, shown at its own size) and owns blink and glyph choice. The row
+ * has no background: declare it on a transparent output or over the page. */
+typedef enum mp_ui_status_tone {
+  MP_UI_STATUS_TONE_NORMAL = 0,
+  MP_UI_STATUS_TONE_ALERT,
+  MP_UI_STATUS_TONE_SELECTED
+} mp_ui_status_tone;
+
+typedef struct mp_ui_status_item {
+  uint32_t size;            /* sizeof(mp_ui_status_item); 0 is accepted for literals */
+  const char *key;          /* stable identity of the item, e.g. "battery" */
+  const char *text;         /* NULL or "" = icon only */
+  const char *reserve;      /* reserved items: the widest text, e.g. "100%"; NULL = text */
+  const mp_ui_image *icon;  /* NULL = text only; drawn right of the text */
+  uint8_t tone;             /* mp_ui_status_tone, for the text */
+  uint8_t reserved;         /* 1 = reserved item (right side, keeps its width), 0 = extra item */
+  uint8_t visible;          /* 0 = slides out (or stays out) */
+} mp_ui_status_item;
+
+typedef struct mp_ui_status_bar_props {
+  uint32_t size;            /* sizeof(mp_ui_status_bar_props); 0 is accepted for literals */
+  int margin_top;           /* logical pixels; 0 = 10 */
+  int margin_right;         /* logical pixels; 0 = 10 */
+  int gap;                  /* between items and between text and icon; 0 = 18 */
+  int max_width;            /* row budget for all shown items; 0 = 640 */
+  uint32_t transition_ms;   /* slide time; 0 = 800 */
+  uint8_t reduced_motion;   /* 1 = items appear and go at once */
+} mp_ui_status_bar_props;
+
+/* Declare it every frame, as a child of a box as wide as the output (it grows to that width and aligns right). At
+ * most 16 items; props may be NULL. */
+MP_UI_API void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items, unsigned count,
+                                const mp_ui_status_bar_props *props);
+
 /* ---- Backdrop (MP_UI_FEATURE_OVERLAYS): a blurred copy of the screen below a modal, as the MinPocket power dialog
  * and task switcher show it. The host captures the screen once when the modal opens and passes it here; the
  * component copies it, blurs the copy once, and fades the blurred copy in over the sharp one. ---- */

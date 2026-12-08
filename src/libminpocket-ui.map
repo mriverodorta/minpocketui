@@ -116,6 +116,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_theme_default;
     mp_ui_theme_duration_ms;
     mp_ui_theme_free;
+    mp_ui_status_bar;
     mp_ui_theme_load;
     mp_ui_theme_size;
     mp_ui_theme_space;

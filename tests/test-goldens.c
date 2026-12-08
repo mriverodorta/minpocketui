@@ -227,6 +227,31 @@ static void scene_level_hud(mp_ui *ui, void *user) {
   }
 }
 
+/* The status bar (2.0.0-pre.26) over a page: an extra item, then battery (alert tone), Wi-Fi and clock, settled
+ * (reduced motion, so the first frame shows them). Icons are synthetic: a frame and a filled square. */
+static uint32_t tray_frame[30 * 30], tray_fill[30 * 30];
+static void scene_status_bar(mp_ui *ui, void *user) {
+  (void)user;
+  for (int y = 0; y < 30; y++)
+    for (int x = 0; x < 30; x++) {
+      bool edge = x < 3 || y < 3 || x >= 27 || y >= 27;
+      tray_frame[y * 30 + x] = edge ? 0xffe8e8e8u : 0;
+      tray_fill[y * 30 + x] = (x >= 6 && x < 24 && y >= 6 && y < 24) ? 0xff4cc9f0u : 0;
+    }
+  static const mp_ui_image frame = {.pixels = tray_frame, .width = 30, .height = 30};
+  static const mp_ui_image fill = {.pixels = tray_fill, .width = 30, .height = 30};
+  const mp_ui_status_item items[] = {
+      {.key = "battery", .text = "7%", .reserve = "100%", .icon = &frame, .tone = MP_UI_STATUS_TONE_ALERT,
+       .reserved = 1, .visible = 1},
+      {.key = "wifi", .icon = &fill, .reserved = 1, .visible = 1},
+      {.key = "clock", .text = "12:34", .reserved = 1, .visible = 1},
+      {.key = "task", .text = "Copying 3/9", .visible = 1},
+  };
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    mp_ui_status_bar(ui, "tray", items, 4, &(mp_ui_status_bar_props){.reduced_motion = 1});
+  }
+}
+
 /* A synthetic screen for the overlay backdrops: a gradient with a grid, so the blur shows. */
 static uint32_t screen[800 * 400];
 static const mp_ui_image *backdrop_source(void) {
@@ -650,6 +675,7 @@ static const struct {
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
+              {"status-bar", scene_status_bar, 960, 60},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
               {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
               {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},

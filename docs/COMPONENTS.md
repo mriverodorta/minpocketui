@@ -158,6 +158,30 @@ The host sets `*visible` when the level changes; the Hud clears it after `hide_a
 slides away. A new value restarts that time and moves the fill without sliding again. While it is simply shown the
 engine is idle until it is due to hide.
 
+## StatusBar (2.0.0-pre.26)
+
+```c
+const mp_ui_status_item items[] = {
+    {.key = "battery", .text = "87%", .reserve = "100%", .icon = &battery_icon, .reserved = 1, .visible = 1},
+    {.key = "wifi", .icon = &wifi_icon, .reserved = 1, .visible = wifi_on},
+    {.key = "clock", .text = "12:34", .reserved = 1, .visible = 1},
+    {.key = "copy", .text = "Copying 3/9", .visible = copying},
+};
+mp_ui_status_bar(ui, "tray", items, 4, NULL);
+```
+
+The system tray: a row at the top right, 10 pixels from the top and right edges, with no background. Reserved items
+(battery, Wi-Fi, clock) stay at the right in the caller's order and keep the width of their widest text (`reserve`), so a
+changing value never moves a neighbour. Extra items (background tasks, app items, readouts) go to their left, the newest
+leftmost; the newest get space first, and the row keeps within `max_width` (640): an older item that no longer fits waits
+hidden until space frees. An item that appears or goes slides in or out by its own width over `transition_ms` (800 ms,
+out-cubic), clipped; `reduced_motion` makes it appear at once. While nothing moves the engine is idle.
+
+Text is MD in `fg`; `MP_UI_STATUS_TONE_ALERT` draws it in `danger` and `_SELECTED` in `accent`. Its cap height is
+centred on the icon row, and each slot keeps the font's descender rows below that row. The host draws the icons (an
+image each, at its own size, right of the text) and decides glyphs and blinking: the component only lays them out. The
+MinPocket launcher declares it on its own display plane and redraws it only when an item changes.
+
 ## Legend bar
 
 ```c

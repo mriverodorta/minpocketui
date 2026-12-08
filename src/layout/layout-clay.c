@@ -712,6 +712,16 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       }
       cmd->box = box;
       cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
+      /* 2.0.0-pre.20: an element placed with x/y escapes every Clay clip (an outside focus frame reaches past its
+       * card), but not its scroll container: content scrolled out of view stays out of view. */
+      for (int32_t p = n->parent; p >= 0 && !ui->nodes[p].style.layer; p = ui->nodes[p].parent) {
+        mp_ui_rect view;
+        if (ui->nodes[p].style.scroll) {
+          if (mp_layout__element_box(layout, ui->nodes[p].id, &view) == 0)
+            cmd->clip = mp_ui__rect_intersect(cmd->clip, view);
+          break;
+        }
+      }
       mp_ui__cmd_finish(cmd);
     }
   }

@@ -92,10 +92,10 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
 
   mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .focus = MP_UI_FOCUSABLE));
   if (count) {
-    if (p.wrap || *focused > 0)
-      mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
-    if (p.wrap || *focused + 1 < count)
-      mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+    /* 2.0.0-pre.21: Up/Down at an end wrap to the other end instead of leaving the list by the engine's spatial
+     * move (owner, 2026-12-08: never change section by default). */
+    mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
+    mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
     mp_ui_action page_prev = p.pages == MP_UI_LIST_PAGES_TRIGGERS ? MP_UI_ACT_L2 : MP_UI_ACT_PAGE_PREV;
     mp_ui_action page_next = p.pages == MP_UI_LIST_PAGES_TRIGGERS ? MP_UI_ACT_R2 : MP_UI_ACT_PAGE_NEXT;
     if (p.pages) {
@@ -577,25 +577,33 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_4,
                 .focus = MP_UI_FOCUSABLE));
   if (count) {
-    unsigned row = *focused / columns;
     if (*focused > 0)
       mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
     if (*focused + 1 < count)
       mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
-    if (row > 0)
-      mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
-    if (row < last_row)
-      mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+    /* 2.0.0-pre.21: Up/Down at the first or last row wrap within the column; they never leave the grid */
+    mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
+    mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
     if (p.accept)
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
     if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *focused > 0)
       --*focused;
     if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *focused + 1 < count)
       ++*focused;
-    if (mp_ui_took(ui, MP_UI_ACT_UP) && *focused >= columns)
-      *focused -= columns;
-    if (mp_ui_took(ui, MP_UI_ACT_DOWN) && *focused / columns < last_row)
-      *focused = *focused + columns < count ? *focused + columns : count - 1;
+    if (mp_ui_took(ui, MP_UI_ACT_UP)) {
+      if (*focused >= columns)
+        *focused -= columns;
+      else {
+        unsigned bottom = last_row * columns + *focused;
+        *focused = bottom < count ? bottom : bottom - columns;
+      }
+    }
+    if (mp_ui_took(ui, MP_UI_ACT_DOWN)) {
+      if (*focused / columns < last_row)
+        *focused = *focused + columns < count ? *focused + columns : count - 1;
+      else
+        *focused %= columns;
+    }
     if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
       accepted = true;
     if (p.actions)

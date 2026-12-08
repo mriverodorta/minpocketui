@@ -86,7 +86,7 @@ Sizes and offsets are pixels of the 960x720 design (logical pixels of the engine
 | `fit`, `mask`, `fade_left/right/top/bottom` | `cover`, `contain`, `stretch`, `cover-pixels`; `edges`, `curved`; 0-100 % | picture fit, mask and fades |
 | `scroll` | `page`, `follow`, `focus-start` | collection paging; `focus-start`: `MP_UI_SCROLL_Y_START`, the focused child at the column's top |
 | `wrap`, `edit` | boolean | moves wrap around; Left/Right send `$edit.left`/`$edit.right` |
-| `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always", "return": true}}` | explicit moves; `auto` is the engine's spatial move; `return` (2.0.0-pre.20) goes back to the node focus came from when it is still there, else to `target` |
+| `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always", "return": true}}` | explicit moves; `auto` is the engine's spatial move (since 2.0.0-pre.21 a collection, shelf or carousel never leaves by it on Up/Down: a collection wraps, a shelf stays; declare a target to leave); `return` (2.0.0-pre.20) goes back to the node focus came from when it is still there, else to `target` |
 | `on` | `{"accept": action, "back": action}` | see Actions |
 | `layer` | `0-30000` | floating descendants draw over the page (`style.z`, at most 99; 2.0.0-pre.18) |
 | `anchor` (`last-line`) | | text one line tall at its last line; the lines above reach up out of it (2.0.0-pre.18) |

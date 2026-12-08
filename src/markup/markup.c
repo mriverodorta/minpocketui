@@ -597,6 +597,30 @@ static void actions(ctx *c, unsigned n, const char *source, unsigned count, unsi
   }
 }
 
+/* Up/Down past the end of a collection (no declared target): the first or last available item of the same column. */
+static void edge_wrap(ctx *c, unsigned n, unsigned d) {
+  const uint32_t *p = c->m->node[n];
+  if (p[W_KIND] != K_COLLECTION)
+    return; /* shelves and carousels keep their item */
+  const char *source = str(c->m, p[W_BIND]);
+  unsigned count = count_of(c, source), index = selection_of(c, source, count);
+  if (!count)
+    return;
+  int64_t columns = p[W_COLUMNS] ? (int64_t)p[W_COLUMNS] : 1, column = (int64_t)index % columns;
+  int64_t next = d == 0 ? ((int64_t)(count - 1) / columns) * columns + column : column, step = d == 0 ? -columns : columns;
+  if (next >= (int64_t)count)
+    next -= columns;
+  for (; next >= 0 && next < (int64_t)count; next += step) {
+    mp_ui_markup_value v;
+    resolve(c, "item", source, (unsigned)next, &v);
+    if (!(v.flags & MP_UI_MARKUP_DISABLED)) {
+      if ((unsigned)next != index && c->b.select)
+        c->b.select(c->b.user, source, (unsigned)next);
+      return;
+    }
+  }
+}
+
 /* Explicit navigation of a focusable node; move(d) for the directions a collection moves inside itself. */
 typedef bool (*move_fn)(ctx *c, unsigned n, unsigned direction, bool apply);
 static void navigation(ctx *c, unsigned n, move_fn move) {
@@ -605,13 +629,19 @@ static void navigation(ctx *c, unsigned n, move_fn move) {
   for (unsigned d = 0; d < 4; d++) {
     bool inside = move && !(p[W_ALWAYS] & (1u << d)) && move(c, n, d, false);
     uint32_t target = p[W_UP + d];
-    if (!inside && target == NONE)
+    /* 2.0.0-pre.21: Up/Down never leave a collection, shelf or carousel by the engine's spatial move (owner,
+     * 2026-12-08: "we should never change section by default unless explicitly intended"). A collection wraps to
+     * its other end in the same column; a shelf or carousel stays. Only a declared target leaves. */
+    bool edge = is_collection(p[W_KIND]) && d < 2 && !inside && target == NONE && count_of(c, str(c->m, p[W_BIND]));
+    if (!inside && target == NONE && !edge)
       continue; /* auto: the engine's spatial move */
     mp_ui_handles(c->ui, acts[d], NULL);
     if (!mp_ui_took(c->ui, acts[d]))
       continue;
     unsigned back = c->m->came_from[n];
-    if (inside)
+    if (edge)
+      edge_wrap(c, n, d);
+    else if (inside)
       move(c, n, d, true);
     else if ((p[W_ALWAYS] & (16u << d)) && back && back - 1 < c->m->nodes && c->m->owner[back - 1] == c->m->current &&
              available(c, back - 1))

@@ -152,6 +152,8 @@ int main(int argc, char **argv) {
   CHECK(s.host.selected_console == 0 && focused(ui, s.markup, "consoles"));
   press(ui, &s, MP_UI_ACT_UP); /* then explicit up: games */
   CHECK(focused(ui, s.markup, "games"));
+  press(ui, &s, MP_UI_ACT_UP); /* 2.0.0-pre.21: no declared up: the shelf keeps focus, no spatial move */
+  CHECK(focused(ui, s.markup, "games"));
   press(ui, &s, MP_UI_ACT_LEFT);
   CHECK(s.host.selected_game == 0);
   press(ui, &s, MP_UI_ACT_LEFT); /* first card: the shelf leaves Left; explicit left: rail */
@@ -196,6 +198,19 @@ int main(int argc, char **argv) {
   for (int y = list.y; y < list.y + list.h && !lit; y += 2)
     lit = px(ui, &s, list.x + 4, y) == host_roles[5];
   CHECK(lit);
+  /* 2.0.0-pre.21: Up/Down at a list's end wrap inside it (no declared target), and a held key keeps cycling */
+  for (unsigned i = 0; i < 14; ++i)
+    press(ui, &s, MP_UI_ACT_DOWN);
+  CHECK(s.host.selected_menu == 29);
+  press(ui, &s, MP_UI_ACT_DOWN);
+  CHECK(s.host.selected_menu == 0 && focused(ui, s.markup, "menuList"));
+  press(ui, &s, MP_UI_ACT_UP);
+  CHECK(s.host.selected_menu == 29 && focused(ui, s.markup, "menuList"));
+  press(ui, &s, MP_UI_ACT_DOWN);
+  CHECK(s.host.selected_menu == 0);
+  for (unsigned i = 0; i < 15; ++i)
+    press(ui, &s, MP_UI_ACT_DOWN);
+  CHECK(s.host.selected_menu == 15);
   press(ui, &s, MP_UI_ACT_BACK); /* back: home, focus back on the rail */
   CHECK(!strcmp(mp_ui_markup_current_screen(s.markup), "home"));
   CHECK(focused(ui, s.markup, "rail"));

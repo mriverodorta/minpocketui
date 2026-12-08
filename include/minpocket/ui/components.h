@@ -311,7 +311,7 @@ typedef struct mp_ui_list_props {
   uint32_t size;                        /* sizeof(mp_ui_list_props); 0 is accepted for literals */
   uint8_t row_height;                   /* mp_ui_size; 0 = MP_UI_SZ_ROW_LIST */
   uint8_t gap;                          /* mp_ui_space between rows; 0 = none */
-  bool wrap;                            /* Up on the first row goes to the last one and Down on the last to the first */
+  bool wrap; /* deprecated in 2.0.0-pre.21: a list always wraps Up/Down at its ends (it never leaves by spatial move) */
   uint8_t pages;                        /* mp_ui_list_pages; true = MP_UI_LIST_PAGES_SHOULDERS */
   const char *accept;                   /* Accept's legend on a row; NULL: the list leaves Accept to the screen */
   mp_ui_list_actions_fn actions;        /* may be NULL */

@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.21 (2026-12-08)
+
+Phase 6 (Home), milestone 4 step 3, owner's third review: "when focusing on one section navigating with the arrow keys
+we should never change section by default unless explicitly intended".
+
+- Up/Down at either end of a markup collection with no declared target wrap to the other end of the same column; a
+  shelf or carousel keeps its item. Neither leaves by the engine's spatial move any more (the Home rail went from
+  Search to the content on Up). A declared `navigation` target still leaves. Held keys keep cycling.
+- `mp_ui_list` always takes Up/Down and wraps at its ends; `mp_ui_list_params.wrap` is deprecated (no effect). The
+  grid (`mp_ui_gallery`) wraps Up/Down within the column; Left/Right are unchanged.
+- Tests: `markup` (list wrap both ways, shelf keeps focus), `collections`, `gallery`.
+
 ## 2.0.0-pre.20 (2026-12-08)
 
 Phase 6 (Home), milestone 4 step 3 review (owner's feedback on the device: "the text is being cut off ... this needs to

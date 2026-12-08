@@ -212,7 +212,11 @@ int main(void) {
   CHECK(m.focused == 11);
   press(ui, &m, MP_UI_ACT_DOWN);
   CHECK(m.focused == 13);
+  /* 2.0.0-pre.21: Down on the last row wraps to the top of the column, Up on the first row to its bottom. */
   press(ui, &m, MP_UI_ACT_DOWN);
+  CHECK(m.focused == 1);
+  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(m.focused == 13);
   press(ui, &m, MP_UI_ACT_RIGHT);
   CHECK(m.focused == 13);
 

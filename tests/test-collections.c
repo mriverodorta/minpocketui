@@ -216,23 +216,17 @@ int main(void) {
   press(ui, &m, MP_UI_ACT_SECONDARY);
   CHECK(m.marks == 1 && m.marked == m.focused);
 
-  /* Up on the first row leaves the list (focus moves to the element above). */
+  /* Up on the first row never leaves the list for the element above (2.0.0-pre.21): it wraps to the last row, and
+   * the window ends there; Down on the last row comes back to the first. */
   m.focused = 1;
   mp_ui_invalidate(ui);
   settle(ui, &m);
   CHECK(m.lowest == 1);
   press(ui, &m, MP_UI_ACT_UP);
   CHECK(m.focused == 0 && mp_ui_has_focus(ui, m.list, false));
+  m.wrap = true; /* deprecated: the same behaviour with or without it */
   press(ui, &m, MP_UI_ACT_UP);
-  CHECK(m.focused == 0 && mp_ui_has_focus(ui, m.button, false));
-  mp_ui_focus(ui, m.list);
-  settle(ui, &m);
-
-  /* With wrap, Up on the first row goes to the last one, and the window ends there. */
-  m.wrap = true;
-  mp_ui_invalidate(ui);
-  settle(ui, &m);
-  press(ui, &m, MP_UI_ACT_UP);
+  CHECK(mp_ui_has_focus(ui, m.list, false) && !mp_ui_has_focus(ui, m.button, false));
   CHECK(m.focused == m.count - 1 && m.highest == m.count - 1 && m.lowest == m.count - fit);
   press(ui, &m, MP_UI_ACT_DOWN);
   CHECK(m.focused == 0 && m.lowest == 0);

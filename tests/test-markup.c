@@ -255,22 +255,20 @@ int main(int argc, char **argv) {
   CHECK(s.host.selected_game == 0);
   CHECK(mp_ui_last_error(ui) == 0);
 
-  /* ---- 2.0.0-pre.22: an outside border on its first layout asks for one more declaration at once ---- */
+  /* ---- 2.0.0-pre.22/23: on a fresh engine, one step lays the shelf and the focused card's outside frame out with
+   * their boxes: a host that renders after one step shows the cards (pre.23) and a whole frame (pre.22) ---- */
   {
     mp_ui *fresh = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
     CHECK(fresh);
     CHECK(mp_ui_markup_show(s.markup, "home") == 0);
     CHECK(mp_ui_markup_focus(s.markup, "games") == 0);
-    int64_t due = mp_ui_step(fresh, declare, &s, now);
-    CHECK(due >= 0 && due <= 1); /* the focused card's frame had no box yet */
-    uint64_t declares = 0;
-    mp_ui_stats st = {.size = sizeof st};
-    mp_ui_stats_get(fresh, &st);
-    declares = st.declares;
-    now += 1;
+    mp_ui_set_external_pictures(fresh, true);
     mp_ui_step(fresh, declare, &s, now);
-    mp_ui_stats_get(fresh, &st);
-    CHECK(st.declares == declares + 1); /* declared again, now with the box */
+    mp_ui_placed_picture placed[32];
+    int shown = mp_ui_pictures(fresh, placed, 32), cards = 0;
+    for (int i = 0; i < shown && i < 32; ++i)
+      cards += placed[i].box.w == 150 || placed[i].box.w == 162; /* the shelf's cards (item 150x100, focused 108 %) */
+    CHECK(cards >= 3);
     mp_ui_destroy(fresh);
   }
 

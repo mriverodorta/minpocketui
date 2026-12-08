@@ -1014,6 +1014,18 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
       laid_out = true;
     }
   }
+  /* 2.0.0-pre.23: a declaration that needs a box of the layout it just made (a shelf's width, an outside frame's
+   * size on their first layout) asks to run again at once; do that within this step (twice at most), so the step
+   * never returns a frame laid out without those boxes (a host that renders each step showed an empty shelf). */
+  for (int again = 0; again < 2 && declare && ui->wake_us && ui->wake_us <= now_us + 1; ++again) {
+    ui->wake_us = 0;
+    uint64_t t0 = mp_ui__now_us();
+    run_declare(ui, declare, user);
+    declare_us += mp_ui__now_us() - t0;
+    declared = true;
+    layout_and_diff(ui, damage, &layout_us, &diff_us);
+    laid_out = true;
+  }
   if (declared) {
     ui->stats.declare_us = (uint32_t)declare_us;
     ui->stats.declares = ui->declares;

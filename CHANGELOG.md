@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.23 (2026-12-08)
+
+Phase 6 (Home), milestone 5 (owner: "it boots to home the first screen is showing good but then a quick jump to an empty
+carousel").
+
+- `mp_ui_step`: a declaration that needs a box of the layout it just made (a shelf's width, an outside frame's size on
+  their first layout) asks to run again at once; the step now does that itself (twice at most) before returning. A
+  host that renders after every step no longer shows a fresh engine's first frame with an empty shelf.
+- Tests: `markup` (one step on a fresh engine lists the shelf's cards; fails without the change).
+
 ## 2.0.0-pre.22 (2026-12-08)
 
 Phase 6 (Home), milestone 5: the boot snapshot is drawn by UI 2 (owner: "make the update for the first frame to use the

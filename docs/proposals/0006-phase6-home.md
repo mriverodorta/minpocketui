@@ -1,6 +1,6 @@
 # Proposal 0006: phase 6, Home
 
-Status: **approved 2026-12-07** (owner: "Approved proposal 0006"; answers below, as proposed). Nothing is built yet. Scope: roadmap phase 6 in `docs/DESIGN.md` §12
+Status: **done 2026-12-08** (approved 2026-12-07, owner: "Approved proposal 0006"; results per milestone below). Scope: roadmap phase 6 in `docs/DESIGN.md` §12
 ("Home screen in markup: shelves and carousel with layers and FLIP focus"), with the design in §7 (motion, FLIP), §8
 (markup) and §6 (layers). Like 0001-0005, the API shape and the order of work are reviewed before anything is built.
 
@@ -500,3 +500,18 @@ Then phase 6 closes: results here, minpocketui pushed (owner answer 5 of 0007), 
    is `library` (an empty state with B Back), shown by the Home host; `library.open` keeps its entry points.
 2. Game detail: removed for now; a detail view comes later, in a different view not tied to Home's carousel. A game
    that cannot start stays on Home and shows a toast with the reason (as launch failures already do).
+
+## Milestone 6 results (2.0.0-pre.25, 2026-12-08)
+
+- Library: `mp_ui_markup_open(markup, ui, screen)` and `mp_ui_markup_back(markup, ui)` (feature
+  `MP_UI_FEATURE_MARKUP_SCREENS`) let the host open a screen and go back through the markup's history with focus
+  restored. The OS ships one system screen, `library` (an empty state with a B Back legend), merged into every theme
+  that does not supply its own. M+B and the rail's Library item open it; B returns to the card or rail item it came
+  from. Checked on the device (build RC4l6POhv3).
+- Game detail: removed from the OS. A game that cannot start stays on Home with a toast giving the reason.
+- Speed test on the device: Home 674.5 ms, game 2137 ms (baseline 666.5 ms / 2372 ms). Owner check: "Looks good".
+
+## Phase 6 close (2026-12-08)
+
+All six milestones are done (2.0.0-pre.15 to pre.25). UI 2 draws Home from boot (software until the GPU host is up,
+then GPU) and owns the Library screen; UI 1 remains only where proposal 0007 (phase 7) retires it.

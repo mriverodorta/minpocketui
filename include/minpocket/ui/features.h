@@ -51,6 +51,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_ICON_FIT = 26,            /* 2.0.0-pre.20: style.icon_fit, markup icon_fit */
   MP_UI_FEATURE_MARKUP_SCREENS = 27,      /* 2.0.0-pre.25: mp_ui_markup_open, mp_ui_markup_back */
   MP_UI_FEATURE_STATUS_BAR = 28,          /* 2.0.0-pre.26: mp_ui_status_bar */
+  MP_UI_FEATURE_STATUS_GLYPHS = 29,       /* 2.0.0-pre.27: StatusBar glyph items, tray icons in mp_ui_icon_id */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

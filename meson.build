@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.26',
+  version: '2.0.0-pre.27',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -51,7 +51,10 @@ icons_data_h = custom_target('icons-data.h',
     'vendor/pixelarticons/svg/grid-3x3.svg', 'vendor/pixelarticons/svg/tools.svg', 'vendor/pixelarticons/svg/folder.svg',
     'vendor/pixelarticons/svg/globe.svg', 'vendor/pixelarticons/svg/sliders-vertical.svg',
     'vendor/pixelarticons/svg/chevron-right.svg', 'vendor/pixelarticons/svg/check.svg',
-    'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg', 'icons/file.svg'),
+    'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg', 'icons/file.svg',
+    'vendor/pixelarticons/svg/headphone.svg', 'vendor/pixelarticons/svg/volume-x.svg',
+    'vendor/pixelarticons/svg/download.svg', 'vendor/pixelarticons/svg/clipboard-note.svg',
+    'vendor/pixelarticons/svg/warning-diamond.svg'),
   command: [py, files('tools/gen-icons.py'), icon_svg_dir, '@INPUT0@', '@OUTPUT@'])
 
 # Internal core: canvas, Monogram text, PPM I/O, Clay. Linked whole into the

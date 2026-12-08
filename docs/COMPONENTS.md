@@ -182,6 +182,15 @@ centred on the icon row, and each slot keeps the font's descender rows below tha
 image each, at its own size, right of the text) and decides glyphs and blinking: the component only lays them out. The
 MinPocket launcher declares it on its own display plane and redraws it only when an item changes.
 
+Glyph items (2.0.0-pre.27, `MP_UI_FEATURE_STATUS_GLYPHS`): an item without an image sets `glyph` to an icon id, which is
+drawn in the item's tone colour in a `glyph_size` square (30 by default), centred on the row. The tray icons are
+`MP_UI_ICON_TASK`, `_DOWNLOAD`, `_WARNING`, `_HEADPHONE` and `_VOLUME_X`:
+
+```c
+{.key = "copy", .text = "42%", .glyph = MP_UI_ICON_TASK, .visible = 1},
+{.key = "audio", .glyph = MP_UI_ICON_VOLUME_X, .tone = MP_UI_STATUS_TONE_SELECTED, .visible = muted},
+```
+
 ## Legend bar
 
 ```c

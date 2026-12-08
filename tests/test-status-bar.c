@@ -5,6 +5,7 @@
  * when nothing moves. */
 #include <minpocket/ui/ui.h>
 
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -120,6 +121,26 @@ int main(void) {
 
   /* Nothing moving: the bar sleeps. */
   CHECK(step(ui, &m, 33333) == MP_UI_IDLE);
+
+  /* Glyph items (2.0.0-pre.27): an icon id drawn at the 30 px default, as wide as an image icon of that size. */
+  CHECK(mp_ui_has(MP_UI_FEATURE_STATUS_GLYPHS));
+  m.items[1].visible = 1;
+  m.items[3] = (mp_ui_status_item){.key = "audio", .glyph = MP_UI_ICON_HEADPHONE, .visible = 1};
+  m.items[4] = (mp_ui_status_item){.key = "job", .text = "42%", .glyph = MP_UI_ICON_TASK, .visible = 1};
+  m.count = 5;
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(slot(ui, &m, "audio", &audio) == 0 && audio.w == 30 + 18 && audio.h == 30 + 8);
+  mp_ui_rect job;
+  CHECK(slot(ui, &m, "job", &job) == 0 && job.w > 30 + 18 + 18);
+  /* An unknown id draws nothing and takes no room; a caller built before pre.27 (smaller size) has no glyph. */
+  m.items[3].glyph = 0xfff0;
+  m.items[4].size = (uint32_t)offsetof(mp_ui_status_item, glyph);
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(slot(ui, &m, "audio", &audio) == 0 && audio.w == 18);
+  mp_ui_rect job2;
+  CHECK(slot(ui, &m, "job", &job2) == 0 && job2.w == job.w - 30 - 18);
   mp_ui_destroy(ui);
   puts("status-bar: ok");
   return 0;

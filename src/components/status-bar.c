@@ -39,9 +39,16 @@ static int text_w(mp_ui *ui, const char *text) {
   return mp_ui__text_px(ui, text, MP_UI_T_MD);
 }
 
-static int item_w(mp_ui *ui, const mp_ui_status_item *it, int gap, bool widest) {
+/* Fields after `visible` exist only when the caller's struct has them (size 0 = a literal built with this header). */
+static uint16_t item_glyph(const mp_ui_status_item *it) {
+  if (it->icon || (it->size && it->size < offsetof(mp_ui_status_item, glyph) + sizeof it->glyph))
+    return 0;
+  return mp_ui_icon_size(it->glyph, NULL, NULL) ? 0 : it->glyph;
+}
+
+static int item_w(mp_ui *ui, const mp_ui_status_item *it, int gap, bool widest, int glyph) {
   const char *text = widest && it->reserve ? it->reserve : it->text;
-  int t = text_w(ui, text), i = it->icon ? it->icon->width : 0;
+  int t = text_w(ui, text), i = it->icon ? it->icon->width : item_glyph(it) ? glyph : 0;
   return t + i + (t && i ? gap : 0);
 }
 
@@ -63,6 +70,10 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
   uint32_t ms = props && props->transition_ms ? props->transition_ms : BAR_MS;
   if (props && props->reduced_motion)
     ms = 0;
+  int glyph = 30;
+  if (props && (!props->size || props->size >= offsetof(mp_ui_status_bar_props, glyph_size) + sizeof(int)) &&
+      props->glyph_size > 0)
+    glyph = props->glyph_size;
   mp_ui_id id = mp_ui_id_of(ui, key, 0);
 
   /* States, and which items show: every visible reserved item; then visible extra items, newest first, while the
@@ -81,9 +92,11 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
       st[i]->seen_us = ui->now_us;
     if (it->icon && it->icon->height > height)
       height = it->icon->height;
+    if (item_glyph(it) && glyph > height)
+      height = glyph;
     if (it->reserved && it->visible) {
       want[i] = true;
-      used += item_w(ui, it, gap, true) + gap;
+      used += item_w(ui, it, gap, true, glyph) + gap;
     }
   }
   for (;;) {
@@ -93,7 +106,7 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
         pick = (int)i;
     if (pick < 0)
       break;
-    int w = item_w(ui, &items[pick], gap, false) + gap;
+    int w = item_w(ui, &items[pick], gap, false, glyph) + gap;
     if (used + w > max_w)
       break;
     want[pick] = true;
@@ -136,7 +149,7 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
     any_moving |= moving;
     /* Every slot carries the gap on its left, so a slot's width never depends on its neighbours (the leftmost
      * gap is empty, transparent space). */
-    int full = item_w(ui, it, gap, it->reserved != 0) + gap;
+    int full = item_w(ui, it, gap, it->reserved != 0, glyph) + gap;
     int w = (int)(share * (float)full + 0.5f);
     if (w <= 0)
       continue;
@@ -157,6 +170,11 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
         if (it->icon)
           mp_ui_image_element(ui, "icon", it->icon, MP_UI_FIT_STRETCH,
                               ST(.w = MP_UI_PX(it->icon->width), .h = MP_UI_PX(it->icon->height)));
+        else if (item_glyph(it))
+          /* Centred on the row like the text; whole-pixel edges come from icon_fit's coverage alpha. */
+          mp_ui_icon(ui, "glyph", item_glyph(it),
+                     ST(.w = MP_UI_PX(glyph), .h = MP_UI_PX(glyph), .fg = tone_color(it->tone), .icon_fit = 1,
+                        .y = (int16_t)((height - glyph) / 2)));
       }
     }
   }

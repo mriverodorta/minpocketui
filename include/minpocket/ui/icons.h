@@ -42,6 +42,11 @@ typedef enum mp_ui_icon_id {
   MP_UI_ICON_DENO,
   MP_UI_ICON_PLAY,
   MP_UI_ICON_STOP,
+  MP_UI_ICON_HEADPHONE, /* 2.0.0-pre.27 (MP_UI_FEATURE_STATUS_GLYPHS): tray items */
+  MP_UI_ICON_VOLUME_X,
+  MP_UI_ICON_DOWNLOAD,
+  MP_UI_ICON_TASK, /* Pixelarticons clipboard-note */
+  MP_UI_ICON_WARNING, /* Pixelarticons warning-diamond */
   MP_UI_GLYPH_A = 0x100,
   MP_UI_GLYPH_B,
   MP_UI_GLYPH_X,

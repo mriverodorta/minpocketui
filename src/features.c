@@ -32,6 +32,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_ICON_FIT:
   case MP_UI_FEATURE_MARKUP_SCREENS:
   case MP_UI_FEATURE_STATUS_BAR:
+  case MP_UI_FEATURE_STATUS_GLYPHS:
     return true;
   default:
     return false;

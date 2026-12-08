@@ -20,6 +20,8 @@ ICONS = [
     ("CHEVRON_RIGHT", "chevron-right"), ("CHECK", "check"), ("CLOSE", "close"), ("INFO", "info-box"),
     ("FILE", "@file"),
     ("SEARCH", "search"), ("HOME", "home"), ("STAR", "star"), ("DENO", "deno"), ("PLAY", "play"), ("STOP", "stop"),
+    ("HEADPHONE", "headphone"), ("VOLUME_X", "volume-x"), ("DOWNLOAD", "download"), ("TASK", "clipboard-note"),
+    ("WARNING", "warning-diamond"),
 ]
 # "@name": MinPocket's own icon, icons/name.svg next to glyphs.txt (LGPL-2.1-only).
 # mp_ui_icon_id order from MP_UI_GLYPH_A (append only).

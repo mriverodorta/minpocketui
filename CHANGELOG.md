@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.27 (2026-12-08)
+
+Phase 7, milestone 2b: new tray items (owner choices: headphones and muted audio items, task and app items in theme
+colours, UI 2 icons).
+
+- StatusBar: glyph items (`MP_UI_FEATURE_STATUS_GLYPHS`): `mp_ui_status_item.glyph` draws an icon id in the tone colour
+  at `mp_ui_status_bar_props.glyph_size` (30). Both fields are appended; older callers keep their behaviour.
+- Icons: `MP_UI_ICON_HEADPHONE`, `_VOLUME_X`, `_DOWNLOAD`, `_TASK` (Pixelarticons clipboard-note) and `_WARNING`
+  (warning-diamond), vendored from Pixelarticons 2.4.2.
+- Tests: `status-bar` (glyph widths, unknown ids, older struct sizes), `golden-status-glyphs`, `input` (icon range),
+  `api` (feature list).
+
 ## 2.0.0-pre.26 (2026-12-08)
 
 Phase 7, milestone 2a: the system tray moves to UI 2 (owner choices: its own display plane, the approved look, tokens

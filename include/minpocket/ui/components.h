@@ -193,6 +193,8 @@ typedef struct mp_ui_status_item {
   uint8_t tone;             /* mp_ui_status_tone, for the text */
   uint8_t reserved;         /* 1 = reserved item (right side, keeps its width), 0 = extra item */
   uint8_t visible;          /* 0 = slides out (or stays out) */
+  /* ---- 2.0.0-pre.27 (MP_UI_FEATURE_STATUS_GLYPHS) ---- */
+  uint16_t glyph;           /* mp_ui_icon_id drawn in the tone colour at props.glyph_size, when icon is NULL; 0 = none */
 } mp_ui_status_item;
 
 typedef struct mp_ui_status_bar_props {
@@ -203,6 +205,8 @@ typedef struct mp_ui_status_bar_props {
   int max_width;            /* row budget for all shown items; 0 = 640 */
   uint32_t transition_ms;   /* slide time; 0 = 800 */
   uint8_t reduced_motion;   /* 1 = items appear and go at once */
+  /* ---- 2.0.0-pre.27 (MP_UI_FEATURE_STATUS_GLYPHS) ---- */
+  int glyph_size;           /* logical pixels of a glyph's square; 0 = 30 */
 } mp_ui_status_bar_props;
 
 /* Declare it every frame, as a child of a box as wide as the output (it grows to that width and aligns right). At

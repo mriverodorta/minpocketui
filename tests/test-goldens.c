@@ -252,6 +252,22 @@ static void scene_status_bar(mp_ui *ui, void *user) {
   }
 }
 
+/* Tray glyph items (2.0.0-pre.27): task progress, a download, a warning, headphones and muted audio, in tone colours. */
+static void scene_status_glyphs(mp_ui *ui, void *user) {
+  (void)user;
+  const mp_ui_status_item items[] = {
+      {.key = "clock", .text = "12:34", .reserved = 1, .visible = 1},
+      {.key = "task", .text = "42%", .glyph = MP_UI_ICON_TASK, .visible = 1},
+      {.key = "download", .text = "7%", .glyph = MP_UI_ICON_DOWNLOAD, .visible = 1},
+      {.key = "warning", .glyph = MP_UI_ICON_WARNING, .tone = MP_UI_STATUS_TONE_ALERT, .visible = 1},
+      {.key = "headphone", .glyph = MP_UI_ICON_HEADPHONE, .visible = 1},
+      {.key = "mute", .glyph = MP_UI_ICON_VOLUME_X, .tone = MP_UI_STATUS_TONE_SELECTED, .visible = 1},
+  };
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    mp_ui_status_bar(ui, "tray", items, 6, &(mp_ui_status_bar_props){.reduced_motion = 1});
+  }
+}
+
 /* A synthetic screen for the overlay backdrops: a gradient with a grid, so the blur shows. */
 static uint32_t screen[800 * 400];
 static const mp_ui_image *backdrop_source(void) {
@@ -675,7 +691,7 @@ static const struct {
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
-              {"status-bar", scene_status_bar, 960, 60},
+              {"status-bar", scene_status_bar, 960, 60}, {"status-glyphs", scene_status_glyphs, 960, 60},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
               {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
               {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},

@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.22 (2026-12-08)
+
+Phase 6 (Home), milestone 5: the boot snapshot is drawn by UI 2 (owner: "make the update for the first frame to use the
+ui 2").
+
+- Markup: a `border_position: outside` frame takes its size from the node's box in the last layout; on the node's first
+  layout there is none, and the frame was a dot until something else declared the screen again (a host that steps only
+  on changes, such as the launcher's boot snapshot, kept it). It now asks for one more declaration at once.
+- Tests: `markup` (the first step asks to run again at once and declares again).
+
 ## 2.0.0-pre.21 (2026-12-08)
 
 Phase 6 (Home), milestone 4 step 3, owner's third review: "when focusing on one section navigating with the arrow keys

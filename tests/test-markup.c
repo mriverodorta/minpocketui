@@ -255,6 +255,25 @@ int main(int argc, char **argv) {
   CHECK(s.host.selected_game == 0);
   CHECK(mp_ui_last_error(ui) == 0);
 
+  /* ---- 2.0.0-pre.22: an outside border on its first layout asks for one more declaration at once ---- */
+  {
+    mp_ui *fresh = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+    CHECK(fresh);
+    CHECK(mp_ui_markup_show(s.markup, "home") == 0);
+    CHECK(mp_ui_markup_focus(s.markup, "games") == 0);
+    int64_t due = mp_ui_step(fresh, declare, &s, now);
+    CHECK(due >= 0 && due <= 1); /* the focused card's frame had no box yet */
+    uint64_t declares = 0;
+    mp_ui_stats st = {.size = sizeof st};
+    mp_ui_stats_get(fresh, &st);
+    declares = st.declares;
+    now += 1;
+    mp_ui_step(fresh, declare, &s, now);
+    mp_ui_stats_get(fresh, &st);
+    CHECK(st.declares == declares + 1); /* declared again, now with the box */
+    mp_ui_destroy(fresh);
+  }
+
   mp_ui_destroy(ui);
   mp_ui_markup_free(s.markup);
   return 0;

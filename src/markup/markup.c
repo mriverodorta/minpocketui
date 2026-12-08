@@ -1040,12 +1040,17 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
        * the first layout). */
       int z = (int)p[W_BORDER_WIDTH], scale = ui->scale > 0 ? ui->scale : 1, bw = 0, bh = 0;
       mp_ui_rect box;
-      if (!mp_ui_element_box(ui, id, &box))
+      bool known = !mp_ui_element_box(ui, id, &box);
+      if (known)
         bw = box.w / scale, bh = box.h / scale;
       if (wm == M_FIXED)
         bw = (int)w;
       if (hm == M_FIXED)
         bh = (int)h;
+      /* 2.0.0-pre.22: no box yet (the first layout of this node): declare once more at once, so the frame never
+       * stays a dot until something else changes (a host that steps only on changes, such as a boot snapshot). */
+      if (!known && (wm != M_FIXED || hm != M_FIXED))
+        mp_ui__wake_at(ui, ui->now_us + 1);
       mp_ui_style f = {.size = sizeof(mp_ui_style), .position = MP_UI_POS_PARENT, .x = (int16_t)-z, .y = (int16_t)-z};
       f.w = MP_UI_PX(bw + 2 * z);
       f.h = MP_UI_PX(bh + 2 * z);

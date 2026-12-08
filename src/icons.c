@@ -5,7 +5,7 @@
 
 #include "icons-data.h"
 
-_Static_assert(MP_UI_ICON_FILE - MP_UI_ICON_MONITOR + 1 == sizeof(mp_ui__icons) / sizeof(mp_ui__icons[0]),
+_Static_assert(MP_UI_ICON_STOP - MP_UI_ICON_MONITOR + 1 == sizeof(mp_ui__icons) / sizeof(mp_ui__icons[0]),
                "icons.h and tools/gen-icons.py list different icons");
 _Static_assert(MP_UI_GLYPH_RIGHT - MP_UI_GLYPH_A + 1 == sizeof(mp_ui__glyphs) / sizeof(mp_ui__glyphs[0]),
                "icons.h and tools/gen-icons.py list different glyphs");

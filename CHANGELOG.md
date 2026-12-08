@@ -3,6 +3,19 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.19 (2026-12-08)
+
+Phase 6 (Home), milestone 4 step 3a (owner: "Start step 3"). The icons v1 Home's navigation and preview video use,
+so a markup host binds them as icon ids drawn in the text colour, as v1 tints them. `MP_UI_FEATURE_HOME_ICONS`
+(feature 25).
+
+- `icons.h` (appended): `MP_UI_ICON_SEARCH`, `_HOME`, `_STAR`, `_DENO`, `_PLAY`, `_STOP` (Pixelarticons 2.4.2, the
+  pinned commit; search, home and star identical to the OS's vendored copies; play, stop and deno fetched from the
+  same commit with the owner's OK).
+- Example: `mp-ui-home-proto`'s rail and video legend use them in place of stand-ins (Search, Library, Achievements,
+  Network, the play legend).
+- Tests: `input` (each new icon 24x24, the next id unknown), `api` (feature range), `icons` (`gen-icons.py --check`).
+
 ## 2.0.0-pre.18 (2026-12-08)
 
 Phase 6 (Home), closing milestone 3 (owner: "do the speed test update the proposal and the markup options so we can

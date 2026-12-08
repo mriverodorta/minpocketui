@@ -35,6 +35,13 @@ typedef enum mp_ui_icon_id {
   MP_UI_ICON_CLOSE,
   MP_UI_ICON_INFO,
   MP_UI_ICON_FILE, /* 2.0.0-pre.6 */
+  /* 2.0.0-pre.19 (MP_UI_FEATURE_HOME_ICONS): the Home navigation and preview video icons. */
+  MP_UI_ICON_SEARCH,
+  MP_UI_ICON_HOME,
+  MP_UI_ICON_STAR,
+  MP_UI_ICON_DENO,
+  MP_UI_ICON_PLAY,
+  MP_UI_ICON_STOP,
   MP_UI_GLYPH_A = 0x100,
   MP_UI_GLYPH_B,
   MP_UI_GLYPH_X,

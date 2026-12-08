@@ -248,6 +248,9 @@ static int test_icons(void) {
   int w = 0, h = 0;
   CHECK(mp_ui_icon_size(MP_UI_ICON_CHECK, &w, &h) == 0 && w == 24 && h == 24);
   CHECK(mp_ui_icon_size(MP_UI_GLYPH_A, &w, &h) == 0 && w == 28 && h == 28);
+  for (uint16_t id = MP_UI_ICON_SEARCH; id <= MP_UI_ICON_STOP; ++id) /* 2.0.0-pre.19 Home icons */
+    CHECK(mp_ui_icon_size(id, &w, &h) == 0 && w == 24 && h == 24);
+  CHECK(mp_ui_icon_size(MP_UI_ICON_STOP + 1, &w, &h) == -1);
   CHECK(mp_ui_icon_size(9999, &w, &h) == -1);
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 32, .height = 32});
   CHECK(ui);

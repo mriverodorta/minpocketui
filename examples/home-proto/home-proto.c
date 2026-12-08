@@ -147,9 +147,9 @@ static void declare(mp_ui *ui, void *user) {
   run *r = user;
   proto *m = &r->m;
   static const mp_ui_nav_item items[] = {
-      {"Search", MP_UI_ICON_INFO, MP_UI_GLYPH_X},       {"Library", MP_UI_ICON_GRID, MP_UI_GLYPH_A},
-      {"Manuals", MP_UI_ICON_BOOK_OPEN, MP_UI_GLYPH_B}, {"Achievements", MP_UI_ICON_CHECK, MP_UI_GLYPH_Y},
-      {"Gallery", MP_UI_ICON_ALBUM, MP_UI_GLYPH_L},     {"Network", MP_UI_ICON_GLOBE, MP_UI_GLYPH_R},
+      {"Search", MP_UI_ICON_SEARCH, MP_UI_GLYPH_X},       {"Library", MP_UI_ICON_HOME, MP_UI_GLYPH_A},
+      {"Manuals", MP_UI_ICON_BOOK_OPEN, MP_UI_GLYPH_B}, {"Achievements", MP_UI_ICON_STAR, MP_UI_GLYPH_Y},
+      {"Gallery", MP_UI_ICON_ALBUM, MP_UI_GLYPH_L},     {"Network", MP_UI_ICON_DENO, MP_UI_GLYPH_R},
       {"Tools", MP_UI_ICON_TOOLS, MP_UI_GLYPH_SELECT},  {"Settings", MP_UI_ICON_SLIDERS, MP_UI_GLYPH_START}};
   if (!m->art_settle || r->now - m->moved_at >= ART_SETTLE_US)
     m->art_shown = m->focus;
@@ -205,7 +205,7 @@ static void declare(mp_ui *ui, void *user) {
               .justify = MP_UI_ALIGN_END, .p = MP_UI_SP_4) {
       MP_UI_ROW(ui, "legend", .gap = MP_UI_SP_2, .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_GLASS) {
         mp_ui_text(ui, "button", "R2", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED));
-        mp_ui_icon(ui, "play", MP_UI_ICON_CHEVRON_RIGHT, ST(.fg = MP_UI_C_FG_MUTED));
+        mp_ui_icon(ui, "play", MP_UI_ICON_PLAY, ST(.fg = MP_UI_C_FG_MUTED));
       }
     }
     mp_ui_nav_rail(ui, "rail", &m->nav, items, sizeof(items) / sizeof(items[0]),

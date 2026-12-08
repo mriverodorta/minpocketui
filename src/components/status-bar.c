@@ -33,8 +33,10 @@ static float slide(const item_state *st, uint64_t now_us, uint32_t ms, bool *mov
 static int text_w(mp_ui *ui, const char *text) {
   if (!text || !*text)
     return 0;
-  /* text_px counts the last glyph's ink only; a laid-out line keeps its whole advance (as the Hud does). */
-  return mp_ui__text_px(ui, text, MP_UI_T_MD) + mp_ui__type_scale(ui, MP_UI_T_MD);
+  /* The ink width (text_px counts the last glyph's ink only): the trailing blank column of the last glyph is not
+   * part of the item, so the row ends at the clock's last ink pixel, 10 px from the edge, as the v1 bar did. The
+   * laid-out line is one blank column wider; its slot cuts that column off. */
+  return mp_ui__text_px(ui, text, MP_UI_T_MD);
 }
 
 static int item_w(mp_ui *ui, const mp_ui_status_item *it, int gap, bool widest) {

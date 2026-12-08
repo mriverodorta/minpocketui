@@ -364,3 +364,30 @@ does today. The v1 interpreter stays for Settings, Apps and the snapshot until t
 2. Default: v1 Home stays the default until step 4's measurements.
 3. Battery: the owner unplugged the MP1 for the battery test deferred from phase 5 (the motion boost's held scroll in
    Screenshots); the Home battery A/B stays part of step 4.
+
+### Step 1 result (2026-12-08)
+
+The OS image ships UI 2 2.0.0-pre.18 (build B8stKC3gv3, confirmed by the owner). Overlay surfaces (Home, volume
+Hud, toast, power dialog, task switcher and the frames after each closes) are pixel-identical to pre.14 on the device
+outside the status bar clock; speed test Home 678.5 ms (unchanged), boot-to-game 2211 ms (2142-2308, previous 2170).
+
+### Step 2 result (2026-12-08): the layer is a dmabuf, not an updated texture
+
+The compositor already had picture fades (per-edge percentages, the same rule as `mp_ui_picture_props.fade`) and the
+curved mask (a host-made alpha texture), so step 2 came down to the layer. Measured on the MP1 (Mali-G52) with a
+synthetic 960x720 layer, medians of 60, one run:
+- A texture updated in damaged rectangles (a first version with a new update packet) saved almost nothing: a
+  900x300 scroll strip cost 2.4-3.0 ms, a whole re-upload 2.1-2.8 ms, a 250x180 focus area 1.0 ms (Mali converts
+  the whole texture on a partial update). That packet was removed.
+- An ARGB8888 dmabuf imported once and sampled in place costs the compositor nothing per changed frame; the host
+  draws into it between frames (each frame finishes on the GPU before the compositor replies) and only syncs the
+  CPU cache (writing the same strip plus the sync: 1.5 ms, which UI 2's own render replaces). The frame itself (fill
+  plus full-screen layer) costs the same either way, 4.8-5.9 ms depending on the CPU clock.
+
+Graphics runtime 1.4.0-r1 therefore adds: kind 7 (ARGB with straight alpha, as UI 2's transparent target writes it)
+for an upload or a dmabuf, and the type 4 import of a single-plane ARGB8888 dmabuf. Older compositors refuse both
+(status 14 and 41), so the Home host can fall back to v1. Checks: the protocol guards (host, ASan/UBSan) and a device
+test that composes both layer forms against a CPU reference (largest channel difference 1), confirms only written
+rectangles change, refuses a wrong kind, and checks the preview video's NV12 import still draws correctly. The
+runtime is built but not installed: installing it re-pins RetroArch's graphics runtime and belongs to step 3, when
+the launcher uses it. Step 3's host renders UI 2 into the dmabuf (`mp_ui_target` over its mapping, age 1).

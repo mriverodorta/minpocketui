@@ -689,7 +689,9 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->fit = n->fit;
       cmd->color = 0xff000000u; /* 2.0.0-pre.5: only the alpha is used, as the image's opacity (presence fades) */
       cmd->picture = n->picture;
-      cmd->picture.external = n->picture.on && ui->external_pictures;
+      /* 2.0.0-pre.20: a picture with neither a handle nor an image (a card without art) is no hole in the output;
+       * it cleared what the card drew under it (its empty panel and caption) */
+      cmd->picture.external = n->picture.on && ui->external_pictures && (n->picture.handle || n->image.pixels);
       cmd->node = n->picture.on ? n->id : 0;
       break;
     default:

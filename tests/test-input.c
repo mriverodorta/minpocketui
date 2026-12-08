@@ -281,6 +281,28 @@ static int test_icon_fit(void) {
   return 0;
 }
 
+static void declare_empty_picture(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_STACK(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_ACCENT) {
+    mp_ui_picture(ui, "none", &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props)},
+                  &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)});
+  }
+}
+
+/* 2.0.0-pre.20: with external pictures, a picture with no handle and no image leaves what is under it. */
+static int test_empty_picture(void) {
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 16, .height = 16});
+  CHECK(ui);
+  mp_ui_set_external_pictures(ui, true);
+  step(ui, declare_empty_picture, NULL);
+  uint32_t pixels[16 * 16];
+  CHECK(mp_ui_render(ui, &(mp_ui_target){.pixels = pixels, .width = 16, .height = 16}, NULL, 0) == 1);
+  uint32_t accent = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_ACCENT);
+  CHECK((pixels[8 * 16 + 8] | 0xff000000u) == (accent | 0xff000000u));
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 static int test_icons(void) {
   int w = 0, h = 0;
   CHECK(mp_ui_icon_size(MP_UI_ICON_CHECK, &w, &h) == 0 && w == 24 && h == 24);
@@ -304,7 +326,7 @@ static int test_icons(void) {
 }
 
 int main(void) {
-  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons() || test_icon_fit())
+  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons() || test_icon_fit() || test_empty_picture())
     return 1;
   puts("input ok");
   return 0;

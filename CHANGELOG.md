@@ -20,6 +20,8 @@ be fixed in general everywhere not case specific").
   Home's games cards stayed drawn over the details when focus scrolled down to Recently added.
 - `MP_UI_SCROLL_Y_START` keeps its position while focus is outside the column (Home's page went back to the games
   when the rail opened from Recently added).
+- With external pictures, a picture with neither a handle nor an image no longer clears the output under it (Home's
+  Recently added cards without art lost their panel and caption). Test: `input`.
 - Glyphs L, R, L2 and R2 take v1's shoulder-button outline (stepped top) and L and R read L1 and R1, as v1's legends.
 - Golden: `markup-home` (the play legend's "y" keeps its tail), `two-pane` (L1 and R1 glyphs).
 - Tests: `input` (icon_fit scale and coverage), `markup` (return navigation), `markup-compiler` (icon_fit rules),

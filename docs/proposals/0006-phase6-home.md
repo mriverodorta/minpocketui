@@ -434,3 +434,24 @@ the session (30 misses in a row still fall back).
   UI 2 while the video plays (32.6 % vs 36.0 % of a core), so the extra power is likely GPU composition: UI 2 Home
   blends a full-screen ARGB layer over the pictures on every composed frame, where v1 draws text and fills directly.
 - The decision whether UI 2 becomes the default is the owner's (owner answer 2).
+
+### Milestone 4 close (2026-12-08)
+
+Owner: "make the ui 2 home the default ... move the ui 1 to a flag". UI 2 draws Home in every build (v1 only behind
+/run/minpocket-ui1-home or after a UI 2 failure). Until the GPU host is up (~2.7 s after boot) UI 2 draws in software
+into an upright canvas of its own, copied turned into the frame, and hands over to the GPU when it is still. Boot
+showed three layouts in a row before this (snapshot, v1, UI 2); now snapshot then UI 2 only. Confirmed builds:
+KEZKo0VD (default switch, Hud during video), then 9zasUENj (owner "Looks smooth").
+
+## Milestone 5 results (2.0.0-pre.22 to pre.24, 2026-12-08)
+
+- The boot snapshot (`minpocket-library` publish) is drawn by UI 2 in software from the same markup; it matches the
+  live first frame apart from the status bar and R2 legend, which the launcher draws over it.
+- pre.22: an outside focus frame declares again once it has a box (was a dot in the snapshot).
+- pre.23: `mp_ui_step` declares again within the step when a declaration needs its layout's boxes (the first live
+  frame after boot showed an empty card row).
+- pre.24: scaled images find their source columns once per draw (a full-screen faded picture 25.5 -> 19.3 ms on the
+  MP1). With the canvas, frames while the status bar loads take 9-16 ms (were ~100 ms).
+- Speed test (9zasUENj): Home 677.0 ms, boot-to-game 2140 ms.
+
+Open: milestone 6 (detail and Library pages). Phase 7 is proposed in 0007.

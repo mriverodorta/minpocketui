@@ -1,0 +1,99 @@
+# Proposal 0007: phase 7, retire UI 1 and tag 2.0.0
+
+Status: **draft for review, 2026-12-08**. Nothing is built yet. Scope: roadmap phase 7 in `docs/DESIGN.md` §12
+("2.0.0: remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`"). Like
+0001-0006, the order of work and the open decisions are reviewed before anything is built. Phase 7 starts after
+phase 6 closes (proposal 0006, milestone 6: the game detail and Library pages).
+
+The roadmap gives phase 7 one line. A survey of the OS (2026-12-08) found that removing UI 1 needs more than deleting a
+library: several screens and one piece of Home's own drawing path still run on it every day. This proposal lists them
+and orders the work so that UI 1 can be removed without breaking anything.
+
+## What still runs on UI 1 (survey, 2026-12-08)
+
+"UI 1" here is the previous UI library `libminpocket-ui.so.1` (SDK `minpocket-ui.h`, release 1.31.0-r2), its scene
+interpreter (`MPSCENE1`) and the v1 sources compiled into the launcher (`native/sdk/ui/*.c`, `ui.c`, `scene.c`,
+`status-bar.c`, `style.c`). It does not include the SDK core `libminpocket.so.1` (session client, media, storage), which
+stays.
+
+| # | What | Where | When | UI 2 today |
+|---|---|---|---|---|
+| U1 | GPU composition of UI 2 Home: picture upload cache, masks, the dmabuf target, the call to the GPU worker | `sdk/ui/scene-gpu.c` (in so.1) via `mp_ui_scene_gpu_compose` and `mp_ui_scene_dma_target`; UI 2 Home starts only after so.1 has loaded (`launcher.c`, `mp_scene_runtime_ready`) | every Home frame | none: UI 2 has no compositor client |
+| U2 | Status bar and indicators (battery, Wi-Fi, clock, activity, font size, inspector) | `status-bar.c`, `style.c`, `indicators/*.c` | every screen, always | none (overlays only keep room for it) |
+| U3 | Settings (all pages, modals, status-scale preview) | `settings-view.c`, `settings-*.c`, `status-scale-preview.c`, `sdk/ui/workspace.c`, theme scene "settings" | normal use | the row family, Page, Rail, Select, Slider, Switch, dialogs (phase 2) |
+| U4 | Apps page and "Starting application" | `session.c`, `apps-theme.inc`, theme scene "apps" | normal use | Page, Grid, GridTile, EmptyState (phase 5) |
+| U5 | Placeholder pages (Search, Favorites, Collections, Discovery) and the dead Network and Display pages | `launcher.c` `draw()` | normal use / unreachable | EmptyState, LegendBar |
+| U6 | Text entry (PocketKeys) and the install and automation dialogs | `session.c` (`mp_keyboard_draw_strided`), `install-flow.inc`, `automation.inc` | Wi-Fi password, installs | TextField with keyboard, confirm and info dialogs (phase 4) |
+| U7 | Charging screen | `power-hold.c`, `sdk/ui/charging-screen.c` | at boot when power must be held | none |
+| U8 | v1 Home (fallback): theme scene drawing, native painters, motion helpers, `/run/minpocket-ui1-home` | `home-view.c`, `home-theme.inc`, `home-preview.c` | only on UI 2 failure or the flag | the whole of Home (phase 6) |
+| U9 | v1 layout work done while UI 2 draws Home: `mp_home_view_prepare_cache` runs v1 geometry (so.1 Clay layout) and requests v1 art variants on every redraw | `home-view.c` | every Home redraw | not needed |
+| U10 | Overlay fallbacks: volume panel, power dialog and backdrop, switcher, toasts drawn by v1 when the overlay cannot load | `launcher.c`, `session.c`, `notifications.c`, `power-backdrop.c` | only on overlay failure | the overlay itself (phase 4) |
+| U11 | Boot snapshot tool's v1 fallback | `minpocket-library` (`mp_home_view_snapshot`) | only on UI 2 failure | the snapshot renderer (phase 6) |
+| U12 | Themes: v1-only scenes (settings, apps) in the themes package; colours read through the v1 theme (`mp_theme_color`) | themes package, `sdk/ui/theme.c` | normal use | markup and tokens (phase 6) |
+| U13 | SDK and image packaging: so.1, `minpocket-ui.h`, the v1 headers, `minpocket-ui.pc`, the v1 example; `minpocket-ui 1.31.0-r2` in the image | `package-sdk.py`, `pack-system-image.py` | — | UI 2 ships beside it |
+
+All first-party apps (Scraper, File Manager, Screenshots, Input+) already run on UI 2 (phase 5).
+
+## Goal and exit
+
+The OS draws every screen with UI 2. `libminpocket-ui.so.1`, its scene interpreter and the v1 sources are gone from
+the launcher, the image and the SDK. Exit, measured on the MP1:
+- the launcher, Home, Settings and every overlay run with so.1 absent from the image;
+- every migrated screen matches its v1 device capture, or each difference is listed and approved;
+- the speed test unchanged within noise (Home < 750 ms, boot-to-game not slower);
+- idle and video-playing power and Home scrolling (30 fps, frames within 36 ms) not worse than the confirmed build
+  before phase 7;
+- image size and launcher memory reported before and after;
+- the SDK ships UI 2 only, with the app template and docs on UI 2; `2.0.0` tagged.
+
+## Order of work
+
+Each milestone ends with tests and goldens, a device check against v1 captures, the speed test, and a build the owner
+confirms before the next starts. Every milestone keeps the boot boundaries (snapshot first, UI after the second
+refresh) and the at-most-one-fallback rule.
+
+1. **GPU composition owned by the OS (U1, U12 colours).** The compositor client (connection to the GPU worker,
+   picture upload cache, curved and rounded masks, the dmabuf target, the frame call) moves out of so.1 into an
+   OS module of the launcher that UI 2 hosts call directly. It is device-specific, so it stays in the OS, not in
+   minpocketui. UI 2 Home no longer waits for so.1 to load, and reads its colours from UI 2 tokens. Exit: Home with
+   so.1 renamed away on the device; scrolling, power and speed test as before. This goes first because nothing can
+   be removed while Home needs so.1.
+2. **Status bar on UI 2 (U2).** A StatusBar component (and the indicators as its parts) drawn by UI 2, damage-aware so
+   a clock tick repaints a few hundred pixels, not the bar. The owner approved a UI 2 status bar in the RFC
+   (2026-12-04); the inventory's concern was its cost on the hot path, so the exit adds: CPU per tick and idle
+   wakeups no higher than v1.
+3. **Text entry and system dialogs (U6).** The launcher's text session (Wi-Fi password and app text requests) moves
+   to the UI 2 TextField and keyboard, and the install and automation dialogs to the UI 2 dialogs.
+4. **Settings (U3).** Every page, modal and preview on UI 2 rows inside Page and Rail; the theme scene "settings"
+   replaced by markup (or by the shared default, see question 3). Navigation keeps v1's rules.
+5. **Apps page, placeholders, charging screen (U4, U5, U7).** Apps as a Grid of tiles; the four placeholder pages as
+   EmptyState; the dead Network and Display pages deleted; the charging screen drawn by UI 2 in software (it runs
+   before the GPU host).
+6. **Remove the fallbacks and v1 code from the OS (U8-U11, U12 scenes).** v1 Home and its flag, the native painters,
+   the v1 work in `prepare_cache`, the overlay fallbacks (a failed overlay then shows a plain frame and logs, instead of
+   a v1 copy), `scene-runtime.c`, the snapshot tool's v1 path, the v1-only theme scenes. The launcher no longer
+   compiles `native/sdk/ui/*.c`, `ui.c`, `scene.c`. Measure image size, launcher memory and the speed test.
+7. **SDK, image and 2.0.0 (U13).** The SDK drops so.1 and its headers, `.pc` and example; the app template, docs and
+   examples use UI 2; `pack-system-image.py` drops `minpocket-ui` 1.x (see question 1 for installed apps); the
+   CHANGELOG moves to `2.0.0`; tag and push after the owner's yes.
+
+## What stays out
+
+- The SDK core `libminpocket.so.1` (client protocol, media, storage): not part of UI 1.
+- New features or redesigns of the migrated screens: each keeps its v1 look and behaviour unless the owner asks.
+- The theme file formats (`.mpl`, `.mpt`): UI 2 already reads them; no format break.
+
+## Questions for review
+
+1. **Installed apps that link UI 1.** No first-party app does. Removing so.1 would break any third-party app that
+   still links it (the SDK rules say removal is a separate owner decision). Proposed: remove it from the image at
+   2.0.0 and have `appctl` refuse such apps with a clear message. Alternative: keep only the so.1 file for apps for
+   a set number of releases, with no OS use.
+2. **Status bar on UI 2.** Confirm the RFC decision, with the exit criterion that it costs no more CPU or power than
+   the native bar. If it cannot meet that, keep the native bar outside UI 1 (its own module, no so.1).
+3. **Settings look.** Port each theme's "settings" scene to markup, or use one shared UI 2 Settings for all themes
+   (themes keep colours and fonts)? Proposed: shared, since themes today differ mostly in Home.
+4. **Order.** Milestone 1 first is required. For 2-5, the proposed order puts what users see most first. Any
+   preference?
+5. **Push.** minpocketui pushes once per phase: phase 6 (pre.15 to pre.24, 24 local commits) is pushed when it
+   closes after its milestone 6, before phase 7 starts.

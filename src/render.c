@@ -862,10 +862,9 @@ static bool scroll_fixup(mp_ui *ui) {
       while (holder >= 0 && ui->nodes[holder].parent != i)
         holder = ui->nodes[holder].parent;
       int target = st->target;
+      /* focus outside the column (the Home rail) keeps where it was (2.0.0-pre.20; it went back to the top) */
       if (holder >= 0 && mp_layout__element_box(ui->layout, ui->nodes[holder].id, &child) == 0)
         target = child.y - top + st->offset;
-      else if (holder < 0)
-        target = 0;
       if (target < 0)
         target = 0;
       if (target != st->target) {

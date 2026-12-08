@@ -108,3 +108,49 @@ refresh) and the at-most-one-fallback rule.
    default Settings is built now; Settings themes come later, in a different stage of the project.
 4. The order of milestones 2-5 stays as proposed.
 5. Phase 6 is pushed when it closes, before phase 7 starts.
+
+## Milestone 1 design (draft, 2026-12-08, for review)
+
+What the survey of the code found:
+- UI 2 Home makes one UI 1 call per frame, `mp_ui_scene_gpu_compose` (`home-theme.inc` `home_ui2_draw`), and the
+  launcher lends the GPU target only on Home (`launcher.c`, `mp_scene_runtime_dma_target`). Settings and the other
+  pages draw in software, so the GPU client serves Home only.
+- The host-frame path in `sdk/ui/scene-gpu.c` is about 120 of its 267 lines and is almost self-contained: the
+  connection and frame call, the texture cache (upload, eviction, pinning, live video frames), the ARGB layer import,
+  NV12 conversion when an import fails (`scene-nv12.h`), the curved mask (`scene-fade.h`), and the upload staging
+  (`graphics/upload-stage.h`). Glyphs, `mp_ui_scene_prepare` and the scene command walk are for v1 scenes only.
+- The GPU worker (`graphics/worker.c`) serves **one client at a time** and clears its textures when that client
+  leaves. The OS client and UI 1's client cannot both be connected.
+- The gate: UI 2 Home starts only once `mp_scene_runtime_ready()` has loaded `libminpocket.so.1` and so.1
+  (`launcher.c`, `home_view.sdk_layout`). Even with UI 2 drawing, Home still calls into so.1 through the deferred
+  bridge (`scene-runtime.c`, which loads so.1 on first use): the v1 work in `prepare_cache` (U9) and others still to
+  be counted.
+- Colours: `mp_theme_color` is in the SDK core (`sdk/theme.c`), not in so.1, so it does not tie Home to UI 1.
+
+Proposed work:
+1. **OS module `native/gpu-compose.c/.h`** (launcher only, not SDK, so no release bump). It takes the host-frame
+   path from `scene-gpu.c`, with its own plain types: an item (fill, picture, layer) and a picture (pixels and
+   format, a source fd, or an NV12/ARGB dmabuf, plus an identity string). `home-theme.inc` fills these instead of
+   `mp_ui_scene_gpu_item` and `mp_ui_scene_value`. The frame call, caching and masks are the same code, so their
+   cost is unchanged. so.1 is not edited: its copy stays unused by UI 2 Home and goes when so.1 goes (milestone 7).
+2. **One GPU client at a time.** While UI 2 draws Home, the OS module is the launcher's only GPU client. When Home
+   falls back to v1 (failure or the developer flag), the launcher stops lending the target to so.1 and v1 Home
+   draws in software. The fallback goes in milestone 6 anyway.
+3. **Home without so.1.** UI 2 Home starts when UI 2 and the GPU host are ready, not when so.1 loads. A counter in
+   `scene-runtime.c` (calls, and so.1 loads, written to `/run/minpocket-scene-runtime`) finds every remaining so.1
+   call in a UI 2 Home session; each is skipped while UI 2 draws (U9's v1 `prepare_cache` work comes forward from
+   milestone 6). so.1 then loads only when Settings or a v1 path needs it.
+4. **Test.** A unit test for the module against a mock worker, adapted from `sdk/tests/scene-gpu-assets.c`: fills,
+   cached pictures, masks, video frames, the layer, and a refused frame returning 0.
+
+Exit (device): a Home session with zero so.1 calls and so.1 not loaded; Home still runs with so.1 renamed away on
+the device (renamed back after the check); Home scrolling at 30 fps with frames within 36 ms; idle and video power as
+RC4l6POhv3; the speed test within noise (Home < 750 ms; boot-to-game not slower). Boot may gain the so.1 load time.
+
+Questions for review:
+1. Software drawing for the v1 fallback (item 2): is that acceptable until milestone 6 removes it? The alternative
+   hands the GPU connection back and forth between the two clients.
+2. Copy rather than share (item 1): the OS module gets its own copy of the client code, and so.1 is left untouched
+   until it is deleted. Sharing one source would mean a UI 1 release (1.31.0-r3) only to delete it later.
+3. Colours: keep `mp_theme_color` (SDK core) for Home's background and roles in this milestone, and move them to
+   UI 2 tokens with the theme-scene cleanup in milestone 6?

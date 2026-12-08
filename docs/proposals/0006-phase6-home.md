@@ -315,3 +315,44 @@ Owner answer 2 rules out a format break, so UI 2 markup **is** today's theme sce
   these states (the synthetic description has no sentence end on its last line; Consoles is not focused).
 - **Left for milestone 4:** the speed test on the build with the new theme files (needs the MP1 on USB), and the
   battery A/B, which belongs to milestone 4's exit.
+
+## Milestone 4 design (draft for review, 2026-12-08)
+
+**Where the OS is today.** Live Home is drawn by the v1 theme scene interpreter (libminpocket-ui.so.1) for every
+theme; the launcher's hand-written layout is only a fallback. The interpreter hands its whole scene to the OS GPU
+compositor (a separate GLES process): pictures, text as alpha masks, and the preview video imported without a copy.
+The first frame is a snapshot rendered offline by the same v1 interpreter; the live scene takes over once the catalog
+is loaded. UI 2 (libminpocket-ui.so.2) is already loaded after the second refresh, but only for toasts, the Hud, the
+power dialog and the task switcher; nothing in the OS uses markup or external pictures yet.
+
+**The change (path 3, as decided).** After the second refresh the launcher's Home host declares the theme's compiled
+screen with `mp_ui_markup_declare()` (the same `.mpl` files) and external pictures on. Per frame:
+1. `mp_ui_step()` with Home's input; `mp_ui_render()` into a transparent layer buffer, which returns its damage.
+2. `mp_ui_pictures()` gives the pictures bottom to top (background art with its curved mask, the cards in view with
+   their boxes, clips, opacity and fades); the host maps them to compositor image commands, using the compositor's
+   existing upload cache keyed by the picture handle.
+3. The layer goes to the compositor as one texture, updated only in the damaged rectangles, drawn over the pictures;
+   the preview video stays an imported texture under the layer, as today.
+4. What the launcher draws after Home today (status bar, shortcut legend, session text) stays as it is.
+
+The bindings, counts, selection and actions come from the launcher's existing Home model (the same values the v1
+adapter resolves), so the library, the shelves, the rail and the menu behave as now. If so.2 or the markup does not
+load, or the compositor rejects a frame, Home falls back to the v1 path for the session, as the software fallback
+does today. The v1 interpreter stays for Settings, Apps and the snapshot until their own milestones.
+
+**Steps** (each ends with the device checks named):
+1. Ship UI 2 2.0.0-pre.18 in the image; no behaviour change. *Device: speed test, overlay surfaces unchanged.*
+2. The compositor gains the two inputs it lacks: a layer texture updated by damage rectangles, and picture fades
+   (the curved mask already exists). *Host test with a synthetic layer; device frame-time check.*
+3. The Home host behind a switch (v1 stays the default): markup, bindings, input, external pictures to the
+   compositor. *Device: every theme's Home, drawer and menu against the v1 captures; scrolling at 30 fps; CPU and GPU
+   load against v1's 35 % of a core while holding Right.*
+4. Exit measurements with UI 2 Home on: speed test, frame timing, and the battery A/B (idle Home and Home with the
+   preview playing). Then the owner decides whether UI 2 becomes the default.
+
+**Questions for the owner:**
+1. Boot handover: the first frame stays the v1-rendered snapshot until milestone 5, so with UI 2 Home the text
+   changes size slightly when the live screen takes over (glyph size, approved). Accept that until milestone 5, or
+   move the snapshot renderer to UI 2 first?
+2. Default: keep v1 Home as the default behind a switch until step 4's measurements, then decide? (proposed)
+3. Battery A/B for step 4: idle Home and Home with the preview video, each against v1; how long per run?

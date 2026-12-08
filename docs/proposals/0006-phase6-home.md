@@ -492,3 +492,11 @@ Then phase 6 closes: results here, minpocketui pushed (owner answer 5 of 0007), 
    until a real Library is designed?
 2. Game detail: keep it only for games that cannot start (as today, proposed), or also open it on purpose (for
    example with Y on a card) to show a game's details before playing?
+
+### Owner answers (2026-12-08)
+
+"approve the milestone 6 as proposed", with:
+1. Library: keep an empty Library page (UI 2), because the real Library is built later. So 6a's first system screen
+   is `library` (an empty state with B Back), shown by the Home host; `library.open` keeps its entry points.
+2. Game detail: removed for now; a detail view comes later, in a different view not tied to Home's carousel. A game
+   that cannot start stays on Home and shows a toast with the reason (as launch failures already do).

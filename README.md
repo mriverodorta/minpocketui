@@ -5,10 +5,10 @@ shadcn/Radix-style layered components (headless behaviours plus styled parts), f
 [Clay](https://github.com/nicbarker/clay) solver, gamepad focus and actions, springs and FLIP animation, and a retained
 engine that repaints only what changed.
 
-**Status: 2.0.0.** UI 2 is the only MinPocket UI: the MinPocket OS draws Home, Settings, its tray and dialogs with
+**Status: 2.1.0.** UI 2 is the only MinPocket UI: the MinPocket OS draws Home, Settings, its tray and dialogs with
 it, and every first-party app (File Manager, Screenshots, Input+, ScreenScraper) is a UI 2 app. The UI 1 library
 (`libminpocket-ui.so.1`) left the OS and its SDK at 2.0.0. From 2.0.0 the API and ABI follow
-[Semantic Versioning](https://semver.org): additions only within 2.x. See [docs/DESIGN.md](docs/DESIGN.md) for the
+[Semantic Versioning](https://semver.org): additions only within 2.x. 2.1.0 adds text faces and icon sources (proposal 0008). See [docs/DESIGN.md](docs/DESIGN.md) for the
 architecture, [docs/COMPONENTS.md](docs/COMPONENTS.md) for the components and [docs/MARKUP.md](docs/MARKUP.md) for
 theme markup.
 

@@ -1,6 +1,6 @@
 # Proposal 0008: font and icon styles (UI 2 2.1.0)
 
-Status: **approved 2026-12-09** (owner: "Approve, start M1"; answers below). Milestone 1 in progress. OS task T143 (owner, 2026-12-09): UI 2 honours the
+Status: **done 2026-12-09** (approved "Approve, start M1"; milestones 1-3 confirmed by the owner; released as 2.1.0). OS task T143 (owner, 2026-12-09): UI 2 honours the
 Typeface and Icons settings with the fonts and icon families the OS offered under UI 1.
 
 ## Survey (2026-12-09)
@@ -133,7 +133,7 @@ Each milestone is built, device-tested and confirmed before the next, like phase
    restarting." The cached first frame and the live Home both use the selected face; no Monogram frame is shown
    (design 3).
 
-### Milestone 1 as built (2026-12-09, library only, waiting for owner confirmation)
+### Milestone 1 as built (2026-12-09, library only; confirmed)
 
 - `glyphs.h` (installed, in `ui.h`): `mp_ui_glyph`, `mp_ui_face_metrics`, `mp_ui_text_face` (metrics, glyph, kern)
   and `mp_ui_icon_source`; `mp_ui_set_text_face()` and `mp_ui_set_icon_source()` in symbol node `MINPOCKET_UI_2.1`;
@@ -149,3 +149,20 @@ Each milestone is built, device-tested and confirmed before the next, like phase
   replace and keep, tray unchanged).
 - Visual check with real TTFs through a scratch stb_truetype face (not part of the library): the app template in
   Inter and Roboto lays out, wraps and fits its dialog correctly.
+
+### Milestone 2 as built (2026-12-09, OS; confirmed)
+
+- Core SDK 1.19.0 (`minpocket-font.h`, node `MINPOCKET_1_15`): `mp_font_face_metrics_px`, `mp_font_glyph_px`,
+  `mp_font_kern_px` hand out the selected face (built-in or theme pack) by capital height.
+- Shared adapter (`native/sdk/ui2-style.h`): face from those calls, icons from the pack masks (32 or 48 px, resampled
+  to the asked edge), UI icon id table; Monogram and Pixelarticons set no providers. App host 1.2.0 applies it at
+  start, on `MP_EVENT_STYLE` and on focus; Home, Settings, overlays and charging sync it before each step; the tray
+  never does.
+
+### Milestone 3 as built (2026-12-09, MP1; confirmed)
+
+- Seven combinations switched live from Settings (five built-in pairs, a theme font with its theme icons, a theme
+  font with Pixelarticons): Settings, a dialog, Home, Apps and an app follow; the tray stays pixel style. Scroll 30 fps
+  in Monogram and Inter; boot timing unchanged; the boot cache's first frame is in the selected face.
+- Found and fixed: the confirm and edit dialogs were fixed at 280 px, so three body lines in a taller face ran into the
+  buttons; they now grow by the face's extra line height (2.1.0-pre.2; Monogram unchanged).

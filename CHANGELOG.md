@@ -3,6 +3,12 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.1.0 (2026-12-09)
+
+Font and icon styles (proposal 0008, done): hosts give the engine a text face and an icon source, and every
+component, markup screen and canvas follows them; without either nothing changes (every golden is identical to
+2.0.0). Adds only, symbol node `MINPOCKET_UI_2.1`. The same code as 2.1.0-pre.2.
+
 ## 2.1.0-pre.2 (2026-12-09)
 
 Proposal 0008, milestone 3 device fix.

@@ -440,3 +440,13 @@ Owner answer (2026-12-08): plan approved; start 5a.
 - Placeholder pages use the Library screen's layout: title in the theme's title colour and a 32 px margin, where v1 had
   white and 60 px (owner accepted as is).
 - The launcher's dead NETWORK and DISPLAY pages and their helpers are gone; the v1 flag is `/run/minpocket-ui1-pages`.
+
+### 5b as built (2026-12-08, confirmed)
+
+- The launcher's power-hold charging screen is a UI 2 declaration in C (`native/charging-ui2.c` in minpocket): its own
+  dlopen of seven engine symbols, the engine's default theme, no files. Battery boxes, title, status and detail as v1;
+  same 450 ms fill and 600 ms blink. The launcher no longer links the v1 charging screen (the v1 SDK function stays in
+  libminpocket-ui.so.1 until M6).
+- Differences: text at UI 2 whole font scales (one step larger: title 45 px tall where v1 was 42); status and detail
+  in the Storm muted grey (v1's greys are not in the palette). Checked on the host harness; on the device the normal
+  boot and the speed test only, as no low-battery boot was available. M5 done.

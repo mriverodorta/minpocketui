@@ -60,9 +60,16 @@ Rules:
 
 ### 2.1 Tokens
 
-A theme is a token file, compiled to a binary blob. Tokens are the only thing a theme *must* provide. The default
-tokens ship in `themes/default/tokens.json` and match the current MinPocket Default look: the
+The tokens are one set of resolved values, `mp_ui_theme`. The default tokens are written in
+`themes/default/tokens.json` and match the MinPocket Default look: the
 [Tokyo Night Storm](https://github.com/tokyo-night/tokyo-night-vscode-theme) palette, Monogram text and square corners.
+
+*As built (2.1.0):* the build compiles `tokens.json` into the library (`tools/gen-tokens.py` writes
+`default-tokens.h`), and `mp_ui_theme_default()` returns it. There is no token file to load at run time:
+`mp_ui_theme_load()` is reserved for one and fails with `ENOSYS`, and a host cannot build an `mp_ui_theme` of its own,
+so every engine uses the default tokens. What a host can change at run time is the text face and the icons (§9,
+`glyphs.h`) and, through markup (§8), the layout and colours of the screens it declares that way, such as the OS
+Home. A loadable token file (its format, a compiler and checks) needs its own proposal before it is built.
 
 Colours have two layers, as in Tailwind: a **palette** of named hues, and **roles** that point at palette entries.
 Components only ever use roles, so a theme can recolour everything by changing the palette or the role mapping.
@@ -305,12 +312,16 @@ desktop, the SDL2 backend presents frames; the headless backend writes images fo
 
 ## 8. Markup: one tree for themes and C
 
-- Theme scene files use the same node types, props, recipes and components as the C API (`"type": "ListItem"`,
-  `"p": 4`, `"gap": 3`, `"variant": "primary"`). They are compiled offline to a binary form, so there is no JSON parsing
-  at run time.
-- Screens bind to semantic models (for example `games[]`, `settings.items[]`, `apps[]`). Themes can restructure layout
-  (L3/L6) and override recipe tokens, but cannot change behaviour (L4) or actions.
-- The compiler rejects unknown props, missing tokens, unreachable focus and pixel-rule violations.
+- Theme scene files (`.mpl`, [MARKUP.md](MARKUP.md)) use their own node types, each declared through the C API:
+  `column`, `row`, `overlay`, `text`, `image`, `icon`, `collection`, `shelf`, `carousel`, and slots (`component`,
+  `setting`, ...) in which the host declares a UI 2 component. They are compiled offline to `MPSCENE1`, so there is no
+  JSON parsing at run time.
+- Screens bind to the host's models (for example Home's games and apps). Themes can restructure layout (L3/L6) and
+  colour each node with a token role or a literal (`#rrggbb`), or with roles from a colour table the host supplies;
+  they cannot change the tokens themselves (§2.1), behaviour (L4) or actions.
+- The compiler (`tools/mp-ui-markup.py`) rejects unknown props, missing assets and targets, unreachable focus and
+  documents over its size limits ([MARKUP.md](MARKUP.md), "Rejections"). It does not check pixel rules; the
+  components keep to them.
 - The C API and the markup compile to the same internal node records, so there is one interpreter.
 
 ## 9. Text, assets and i18n

@@ -134,6 +134,35 @@ static int width_of(const mp_ui_text_face *face, const char *text) {
   return box.w;
 }
 
+/* 0008 M3: a three-line confirm dialog keeps its body above the buttons with a taller line box. */
+static void dialog_declare(mp_ui *ui, void *user) {
+  bool *open = user;
+  mp_ui_confirm_dialog(ui, "confirm", open, "Restore appearance?",
+                       "Restore Appearance defaults, including 3-second video previews. Clock settings stay unchanged.",
+                       "Restore");
+}
+static int dialog_boxes(const mp_ui_text_face *face, mp_ui_rect *panel, mp_ui_rect *text, mp_ui_rect *buttons) {
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 640, .height = 480, .scale = 1});
+  uint32_t *px = calloc(640 * 480, sizeof(uint32_t));
+  mp_ui_target target = {sizeof(mp_ui_target), px, 640, 480, 0, 1, 0, 0};
+  mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
+  CHECK(ui && px);
+  if (face)
+    CHECK(mp_ui_set_text_face(ui, face) == 0);
+  bool open = true;
+  for (uint64_t now = 10000000; now <= 40000000; now += 10000000) {
+    mp_ui_step(ui, dialog_declare, &open, now);
+    mp_ui_render(ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+  }
+  mp_ui_id p = mp_ui_id_child(mp_ui_id_child(0, "confirm", 0), "panel", 0);
+  CHECK(mp_ui_element_box(ui, p, panel) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_child(p, "body", 0), "text", 0), text) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(p, "buttons", 0), buttons) == 0);
+  mp_ui_destroy(ui);
+  free(px);
+  return 0;
+}
+
 int main(void) {
   memset(ink, 255, sizeof(ink));
   CHECK(mp_ui_has(MP_UI_FEATURE_TEXT_FACE) && mp_ui_has(MP_UI_FEATURE_ICON_SOURCE));
@@ -233,5 +262,11 @@ int main(void) {
 
   close_run(&r);
   close_run(&mono);
+
+  mp_ui_rect panel, text, buttons;
+  CHECK(dialog_boxes(NULL, &panel, &text, &buttons) == 0);
+  CHECK(panel.h == 280 && text.y + text.h <= buttons.y);
+  CHECK(dialog_boxes(&face, &panel, &text, &buttons) == 0);
+  CHECK(panel.h > 280 && text.h >= 3 * 2 * 7 && text.y + text.h <= buttons.y);
   return 0;
 }

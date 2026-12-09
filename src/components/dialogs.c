@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 Maikel Dorta */
 /* Dialogs: modal layers over a scrim that fade in and out and hold focus. */
 #include "components-internal.h"
+#include "../core/canvas.h"
 
 #include <string.h>
 
@@ -118,8 +119,19 @@ static void toggle_focus(mp_ui *ui, mp_ui_id a, mp_ui_id b) { mp_ui_focus(ui, mp
 int mp_ui__edit_dialog(mp_ui *ui, const char *key, const char *title, const char *body, bool body_large,
                        const char *accept, void (*adjust)(void *user, int direction), void *user) {
   int result = 0;
+  /* 0008: the panel was sized for three body lines and a title in the built-in glyphs; a text face with a taller
+   * line box adds its extra height (whole lines, rounded up to UI pixels) so the body never runs into the buttons.
+   * Without a face the extra is 0 and the panel stays 280. */
+  int extra = 0;
+  const mp_ui_text_face *face = mp_ui__face_of(ui);
+  if (face) {
+    int sc = mp_ui__type_scale(ui, body_large ? MP_UI_T_MD : MP_UI_T_SM);
+    int grow = 3 * (mp_ui__face_line(face, MP_UI__GLYPH_HEIGHT, sc) - MP_UI__GLYPH_HEIGHT * sc);
+    if (grow > 0)
+      extra = (grow + ui->scale - 1) / ui->scale;
+  }
   mp_ui__layer_open(ui, key);
-  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .h = MP_UI_PX(280), .px = MP_UI_SP_4, .pt = MP_UI_SP_3,
+  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .h = MP_UI_PX(280 + extra), .px = MP_UI_SP_4, .pt = MP_UI_SP_3,
             .pb = MP_UI_SP_5, .bg = MP_UI_C_SURFACE) {
     mp_ui_id cancel = mp_ui_id_of(ui, "buttons", 0);
     cancel = mp_ui__make_id(cancel, "button", 0);

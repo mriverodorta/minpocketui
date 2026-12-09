@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.1.0-pre.2 (2026-12-09)
+
+Proposal 0008, milestone 3 device fix.
+
+- The confirm and edit dialogs grow by the extra height of three body lines when a text face has a taller line box,
+  so the body no longer runs into the buttons (seen on the MP1 with Source Sans 3). Without a face the panel stays
+  280 and every golden is unchanged.
+- Tests: `glyphs` checks the dialog body stays above the buttons with and without the fake face.
+
 ## 2.1.0-pre.1 (2026-12-09)
 
 Proposal 0008, milestone 1: font and icon styles in the library. Adds only (symbol node `MINPOCKET_UI_2.1`).

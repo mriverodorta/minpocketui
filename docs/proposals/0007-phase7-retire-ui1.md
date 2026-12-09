@@ -450,3 +450,65 @@ Owner answer (2026-12-08): plan approved; start 5a.
 - Differences: text at UI 2 whole font scales (one step larger: title 45 px tall where v1 was 42); status and detail
   in the Storm muted grey (v1's greys are not in the palette). Checked on the host harness; on the device the normal
   boot and the speed test only, as no low-battery boot was available. M5 done.
+
+## Milestone 6 design (draft, 2026-12-08, for review)
+
+After M1-M5 every screen is drawn by UI 2: on the device (pT4Hc94yv3, after boot and Home) the launcher maps only
+`libminpocket-ui.so.2`, and `/run/minpocket-scene-runtime-calls` (the M1 log of calls into so.1) is never created.
+What remains of UI 1 in the OS is of three kinds:
+
+- **v1 drawing still feeding UI 2.** The tray's battery icon is painted by the v1 indicator (`indicators/battery.c`
+  through `status-bar.c` and `status-tray.c`) into an ARGB picture that UI 2 shows. `status-bar.c` also owns the tray
+  items: it registers and ticks the indicators (battery, Wi-Fi, clock, activity, inspector).
+- **Data and policies that live in v1 files but do not draw.** The theme catalogue and selection (`sdk/theme.c`,
+  `theme-default.c`: ids, names, the palette the Settings host passes as roles), the controls policy (confirm/back swap,
+  glyph names: `sdk/ui/controls.c`), the appearance policy (animation durations) and the font and icon style choice
+  (`style.c`).
+- **Fallbacks and dead code.** The flags `/run/minpocket-ui1-home`, `-tray` and `-pages` and everything behind them:
+  v1 Home (`home-view.c` v1 drawing, `home.c`, `home-preview.c`, the v1 work in `prepare_cache`), the v1 Settings
+  workspace (`sdk/ui/workspace.c`), the v1 Apps scene (`session/apps-theme.inc`), the session keyboard
+  (`sdk/keyboard/*.c`, `keyboard-input.c`), the overlay fallbacks (`power-backdrop.c`, `action-dialog.c`,
+  `task-switcher.c`, the v1 toasts in `notifications.c`), the v1 branches of the launcher's `draw()`, the snapshot
+  tool's v1 path, `scene-runtime.c`, `scene.c`, `ui.c`, `paint.c`, `collection.c`, `form.c`, `component-input.c`,
+  the v1 font renderer once nothing calls it, the v1-only theme scenes, and the unbuilt `status-scale-preview.c`.
+
+Proposal, in two parts, each shown on the device:
+
+1. **6a: nothing UI 2 shows comes from v1.**
+   - The tray model moves into an OS module (`status-tray.c` grows into it). It owns the items, reads battery, Wi-Fi,
+     clock and activity state directly (the indicators keep their sampling code and lose their painters) and hands UI
+     2 plain values. `status-bar.c` and the indicator painters go.
+   - The battery is drawn by UI 2: an SDK addition (2.0.0-pre.30): a tray item gains a battery value (level 0-100,
+     charging, alert) that the TrayItem draws as a pixel battery in the item's tone, the same 26-pixel glyph and
+     fill steps as v1. With public API, docs, example, a check, a golden and a release bump, per `rules/sdk-ui.md`.
+   - The non-drawing data and policies move into OS modules named for what they do (`theme-catalog.c`,
+     `controls-policy.c`, `appearance.c`), with no v1 headers. Behaviour unchanged.
+   - Exit: the tray matches its 4c capture (battery levels, charging, low alert, Wi-Fi, clock); speed test; tray CPU
+     per clock tick no higher than now.
+2. **6b: the v1 code leaves the OS.**
+   - The three flags and every v1 path behind them are deleted, with the files listed above. The launcher and
+     `minpocket-library` no longer compile `native/sdk/ui/*.c`, `ui.c`, `scene.c`, `style.c` or `status-bar.c`.
+   - **When a UI 2 host cannot load** (no fallback left): the launcher fills that layer with the theme's surface
+     colour, logs one line to the kernel log and `/run/minpocket-ui2-failures`, and keeps running so the session,
+     games and SSH still work. Home also tries the load again at the next page change. (Question 1.)
+   - `libminpocket-ui.so.1` stays in the image until M7, unused by the OS.
+   - Exit, on the device: the launcher, Home, Settings, Apps, every overlay and dialog, a game launch and exit, with
+     so.1 hidden (a bind mount of an empty file over it for the test, nothing written to the system image); every
+     screen as its M2-M5 capture; speed test; launcher binary size, image size and launcher memory reported before
+     and after; idle power and Home scrolling not worse than pT4Hc94yv3.
+
+What stays: the SDK core `libminpocket.so.1`; the v1 SDK sources in `native/sdk/` that M7 removes with so.1 (M6 only
+stops the OS from compiling them); the theme files and their formats.
+
+Questions for review:
+
+1. **Failure behaviour.** With no v1 fallback, a UI 2 host that cannot load shows a plain screen and logs (above).
+   Alternative: also keep one emergency line of text drawn without any UI library ("Home could not start - see
+   log"), which needs a small text painter in the OS. Proposed: the plain screen, as the SDK and UI 2 ship in the same
+   image and the load is checked at every build.
+2. **Battery in UI 2.** A battery value on the tray item (proposed), or a general `Battery` icon component other
+   screens could use too (the charging screen draws its own large one)?
+3. **Split.** 6a then 6b as above, each confirmed on the device.
+
+Owner answer (2026-12-08): "Approve, start 6a": the design as proposed, with the proposed answers (plain screen and a
+log line on a failed load; a battery value on the tray item; 6a then 6b).

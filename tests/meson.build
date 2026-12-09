@@ -27,7 +27,7 @@ test('markup-compiler', py, args: [files('test-markup-compiler.py'), meson.curre
   suite: 'unit')
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')

@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.30 (2026-12-08)
+
+Phase 7, milestone 6a: the tray's battery and Wi-Fi drawn by UI 2.
+
+- StatusBar: meters (`MP_UI_FEATURE_STATUS_METERS`): `mp_ui_status_item.meter` draws the battery (0-3 bars, critical
+  in danger, blank for a blink) or Wi-Fi (0-3 arcs, joining with a fade step, offline) Pixelarticons art from plain
+  values, in the theme's icon palette (`meter_palette`, 13 colours; NULL = Storm), at the MinPocket tray's sizes.
+  The host keeps the timing. Fields appended; older callers keep their behaviour. A meter is painted at render from
+  the item array and palette, which stay valid until the next declaration.
+- Tests: `status-bar` (meter widths, older callers), `golden-status-meters`, `api` (feature list).
+
 ## 2.0.0-pre.29 (2026-12-08)
 
 Phase 7, milestone 4c: the keyboard shortcut page of Settings (button glyphs as values).

@@ -209,7 +209,23 @@ MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, const mp_ui_
  * row stays within max_width; the rest wait hidden until space frees. An item that appears or goes slides in or out
  * by its own width (out-cubic over transition_ms), clipped. Text is MD in fg; ALERT draws it in danger, SELECTED in
  * accent. The host draws the icons (an image each, shown at its own size) and owns blink and glyph choice. The row
- * has no background: declare it on a transparent output or over the page. */
+ * has no background: declare it on a transparent output or over the page.
+ * 2.0.0-pre.30 (MP_UI_FEATURE_STATUS_METERS): instead of an image, an item can carry a meter, the battery or Wi-Fi
+ * pixel art (Pixelarticons) that UI 2 draws from plain values in the theme's icon palette. The host still owns the
+ * timing: it passes the blink and fade step of each moment. */
+typedef enum mp_ui_status_meter {
+  MP_UI_STATUS_METER_NONE = 0,
+  MP_UI_STATUS_METER_BATTERY, /* glyph_size + 8 wide; level = filled bars 0-3 */
+  MP_UI_STATUS_METER_WIFI     /* glyph_size + 2 wide; level = lit arcs 0-3 */
+} mp_ui_status_meter;
+
+typedef enum mp_ui_status_meter_state {
+  MP_UI_STATUS_METER_NORMAL = 0,
+  MP_UI_STATUS_METER_ALERT,   /* battery: the whole glyph in danger (critical) */
+  MP_UI_STATUS_METER_BLANK,   /* battery: nothing drawn, the item keeps its width (the off half of a blink) */
+  MP_UI_STATUS_METER_JOINING, /* Wi-Fi: arcs up to level lit, the arc at level fading in by stage 0-4 */
+  MP_UI_STATUS_METER_OFFLINE  /* Wi-Fi: unlit arcs crossed by a slash */
+} mp_ui_status_meter_state;
 typedef enum mp_ui_status_tone {
   MP_UI_STATUS_TONE_NORMAL = 0,
   MP_UI_STATUS_TONE_ALERT,
@@ -227,6 +243,15 @@ typedef struct mp_ui_status_item {
   uint8_t visible;          /* 0 = slides out (or stays out) */
   /* ---- 2.0.0-pre.27 (MP_UI_FEATURE_STATUS_GLYPHS) ---- */
   uint16_t glyph;           /* mp_ui_icon_id drawn in the tone colour at props.glyph_size, when icon is NULL; 0 = none */
+  /* ---- 2.0.0-pre.30 (MP_UI_FEATURE_STATUS_METERS) ---- */
+  uint8_t meter;            /* mp_ui_status_meter, drawn when icon is NULL (before glyph); 0 = none */
+  uint8_t meter_level;      /* 0-3 */
+  uint8_t meter_state;      /* mp_ui_status_meter_state */
+  uint8_t meter_stage;      /* MP_UI_STATUS_METER_JOINING: fade step 0-4 of the arc at level */
+  /* The theme's icon palette, 13 colours 0xRRGGBB (index 0 unused: transparent; unlit arcs 3, lit art 5, the
+   * offline slash 6, fade steps 12, 11, 10). NULL = the Storm palette. It and the item array stay valid until the
+   * next declaration, as image pixels do: the meter is painted from them at render. */
+  const uint32_t *meter_palette;
 } mp_ui_status_item;
 
 typedef struct mp_ui_status_bar_props {

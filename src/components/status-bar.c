@@ -4,6 +4,7 @@
  * widest width at the right; extra items go to their left, newest first, while they fit. Items slide in and out by
  * their own width with a timed out-cubic ease, clipped, so the row moves by whole pixels and icons never stretch. */
 #include "components-internal.h"
+#include "status-art.h"
 
 #include <stddef.h>
 #include <string.h>
@@ -46,9 +47,103 @@ static uint16_t item_glyph(const mp_ui_status_item *it) {
   return mp_ui_icon_size(it->glyph, NULL, NULL) ? 0 : it->glyph;
 }
 
+static uint8_t item_meter(const mp_ui_status_item *it) {
+  if (it->icon || (it->size && it->size < offsetof(mp_ui_status_item, meter_palette) + sizeof it->meter_palette))
+    return MP_UI_STATUS_METER_NONE;
+  return it->meter <= MP_UI_STATUS_METER_WIFI ? it->meter : MP_UI_STATUS_METER_NONE;
+}
+
+static int meter_w(uint8_t meter, int glyph) {
+  return meter == MP_UI_STATUS_METER_BATTERY ? glyph + 8 : meter == MP_UI_STATUS_METER_WIFI ? glyph + 2 : 0;
+}
+
+/* The Storm icon palette (MinPocket theme 0). */
+static const uint32_t storm_palette[13] = {0x24283b, 0x1b1e2e, 0x1f2335, 0x414868, 0x7aa2f7, 0x7dcfff, 0xc0caf5,
+                                           0x7badf9, 0x7cb9fb, 0x7cc4fd, 0x6eadd9, 0x5f8cb4, 0x506a8e};
+
+/* One row of art: runs of the same palette index filled at once; index 0 is transparent. */
+static void paint_row(mp_ui_painter *p, int x, int y, const uint8_t *ink, int n, const uint32_t *palette,
+                      uint32_t alert) {
+  for (int i = 0; i < n;) {
+    int run = i;
+    while (run < n && ink[run] == ink[i])
+      ++run;
+    if (ink[i] && ink[i] < 13)
+      mp_ui_paint_fill(p, x + i, y, run - i, 1, alert ? alert : 0xff000000u | palette[ink[i]]);
+    i = run;
+  }
+}
+
+/* The meter's art at the item's glyph size, as the v1 tray drew it: the battery glyph scaled from 48 px (to the full
+ * glyph size at 42, else 6 px less), the Wi-Fi silhouette from 24 px to 6 px less, both nearest-neighbour, 4 px in
+ * from the left of the slot and centred on the row. */
+static void paint_meter(mp_ui_painter *p, int width, int height, void *user) {
+  (void)width;
+  const mp_ui_status_item *it = user;
+  const uint32_t *palette = it->meter_palette ? it->meter_palette : storm_palette;
+  uint8_t row_ink[64];
+  if (it->meter == MP_UI_STATUS_METER_BATTERY) {
+    if (it->meter_state == MP_UI_STATUS_METER_BLANK)
+      return;
+    int size = height == 42 ? height : height - 6;
+    if (size < 1 || size > 64)
+      return;
+    const uint8_t *glyph = mp_ui__battery_art[it->meter_level < MP_UI__BATTERY_GLYPHS ? it->meter_level : 3];
+    uint32_t alert = it->meter_state == MP_UI_STATUS_METER_ALERT ? mp_ui_paint_color(p, MP_UI_C_DANGER) : 0;
+    for (int row = 0; row < size; ++row) {
+      const uint8_t *src = glyph + (row * MP_UI__BATTERY_EDGE / size) * MP_UI__BATTERY_EDGE;
+      for (int col = 0; col < size; ++col)
+        row_ink[col] = src[col * MP_UI__BATTERY_EDGE / size];
+      paint_row(p, 4, (height - size) / 2 + row, row_ink, size, palette, alert);
+    }
+    return;
+  }
+  /* Wi-Fi: the silhouette split into the outer (3), middle (2) and inner (1) arcs. */
+  static const uint8_t fade[] = {3, 12, 11, 10, 5};
+  uint8_t art[MP_UI__WIFI_EDGE * MP_UI__WIFI_EDGE] = {0};
+  unsigned level = it->meter_level > 3 ? 3 : it->meter_level, stage = it->meter_stage > 4 ? 4 : it->meter_stage;
+  for (unsigned y = 0; y < MP_UI__WIFI_EDGE; ++y)
+    for (unsigned x = 0; x < MP_UI__WIFI_EDGE; ++x) {
+      if (!(mp_ui__wifi_art[y] >> x & 1u))
+        continue;
+      unsigned required = y < 9 || x < 3 || x >= 21 ? 3 : y < 14 || (y == 14 && (x <= 5 || x >= 18)) ? 2 : 1;
+      uint8_t ink = 3;
+      if (it->meter_state == MP_UI_STATUS_METER_NORMAL && required <= level)
+        ink = 5;
+      else if (it->meter_state == MP_UI_STATUS_METER_JOINING && required <= level)
+        ink = required == level ? fade[stage] : 5;
+      art[y * MP_UI__WIFI_EDGE + x] = ink;
+    }
+  if (it->meter_state == MP_UI_STATUS_METER_OFFLINE)
+    for (unsigned y = 3; y < 21; ++y) {
+      art[y * MP_UI__WIFI_EDGE + 22 - y] = 6;
+      art[y * MP_UI__WIFI_EDGE + 23 - y] = 6;
+    }
+  int size = height - 6;
+  if (size < 1 || size > 64)
+    return;
+  for (int row = 0; row < size; ++row) {
+    const uint8_t *src = art + (row * MP_UI__WIFI_EDGE / size) * MP_UI__WIFI_EDGE;
+    for (int col = 0; col < size; ++col)
+      row_ink[col] = src[col * MP_UI__WIFI_EDGE / size];
+    paint_row(p, 4, (height - size) / 2 + row, row_ink, size, palette, 0);
+  }
+}
+
+/* Changes whenever the meter's picture would: its values and its palette's colours. */
+static uint32_t meter_revision(const mp_ui_status_item *it, int glyph) {
+  const uint32_t *palette = it->meter_palette ? it->meter_palette : storm_palette;
+  uint32_t h = 2166136261u;
+  uint32_t v[5] = {it->meter, it->meter_level, it->meter_state, it->meter_stage, (uint32_t)glyph};
+  for (unsigned i = 0; i < 18; ++i)
+    h = (h ^ (i < 5 ? v[i] : palette[i - 5])) * 16777619u;
+  return h;
+}
+
 static int item_w(mp_ui *ui, const mp_ui_status_item *it, int gap, bool widest, int glyph) {
   const char *text = widest && it->reserve ? it->reserve : it->text;
-  int t = text_w(ui, text), i = it->icon ? it->icon->width : item_glyph(it) ? glyph : 0;
+  int t = text_w(ui, text);
+  int i = it->icon ? it->icon->width : item_meter(it) ? meter_w(item_meter(it), glyph) : item_glyph(it) ? glyph : 0;
   return t + i + (t && i ? gap : 0);
 }
 
@@ -92,7 +187,7 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
       st[i]->seen_us = ui->now_us;
     if (it->icon && it->icon->height > height)
       height = it->icon->height;
-    if (item_glyph(it) && glyph > height)
+    if ((item_glyph(it) || item_meter(it)) && glyph > height)
       height = glyph;
     if (it->reserved && it->visible) {
       want[i] = true;
@@ -170,6 +265,12 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
         if (it->icon)
           mp_ui_image_element(ui, "icon", it->icon, MP_UI_FIT_STRETCH,
                               ST(.w = MP_UI_PX(it->icon->width), .h = MP_UI_PX(it->icon->height)));
+        else if (item_meter(it))
+          mp_ui_canvas(ui, "meter",
+                       &(mp_ui_canvas_props){.size = sizeof(mp_ui_canvas_props), .paint = paint_meter,
+                                             .user = (void *)it, .revision = meter_revision(it, glyph)},
+                       ST(.w = MP_UI_PX(meter_w(item_meter(it), glyph)), .h = MP_UI_PX(glyph),
+                          .y = (int16_t)((height - glyph) / 2)));
         else if (item_glyph(it))
           /* Centred on the row like the text; whole-pixel edges come from icon_fit's coverage alpha. */
           mp_ui_icon(ui, "glyph", item_glyph(it),

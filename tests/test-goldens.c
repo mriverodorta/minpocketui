@@ -268,6 +268,34 @@ static void scene_status_glyphs(mp_ui *ui, void *user) {
   }
 }
 
+/* Status meters (2.0.0-pre.30) at the MinPocket tray's 42 px: batteries 0-3 bars, a critical and a blank one; Wi-Fi
+ * 0-3 arcs, joining (arc 2 at fade step 2) and offline. Static: meters are painted from the items at render. */
+static void scene_status_meters(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_status_item items[] = {
+      {.key = "b0", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 0},
+      {.key = "b1", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 1},
+      {.key = "b2", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 2},
+      {.key = "b3", .text = "100%", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY,
+       .meter_level = 3},
+      {.key = "alert", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 0,
+       .meter_state = MP_UI_STATUS_METER_ALERT},
+      {.key = "blank", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY,
+       .meter_state = MP_UI_STATUS_METER_BLANK},
+      {.key = "w0", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI, .meter_level = 0},
+      {.key = "w1", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI, .meter_level = 1},
+      {.key = "w3", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI, .meter_level = 3},
+      {.key = "join", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI, .meter_level = 2,
+       .meter_state = MP_UI_STATUS_METER_JOINING, .meter_stage = 2},
+      {.key = "off", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI,
+       .meter_state = MP_UI_STATUS_METER_OFFLINE},
+  };
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    mp_ui_status_bar(ui, "tray", items, 11,
+                     &(mp_ui_status_bar_props){.reduced_motion = 1, .glyph_size = 42, .gap = 12, .max_width = 940});
+  }
+}
+
 /* Setting rows (2.0.0-pre.28): each kind as a markup host draws it, the second one focused. */
 static void scene_setting_rows(mp_ui *ui, void *user) {
   (void)user;
@@ -711,6 +739,7 @@ static const struct {
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
               {"status-bar", scene_status_bar, 960, 60}, {"status-glyphs", scene_status_glyphs, 960, 60},
+              {"status-meters", scene_status_meters, 960, 70},
               {"setting-rows", scene_setting_rows, 640, 360},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
               {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},

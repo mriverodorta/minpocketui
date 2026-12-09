@@ -141,6 +141,22 @@ int main(void) {
   CHECK(slot(ui, &m, "audio", &audio) == 0 && audio.w == 18);
   mp_ui_rect job2;
   CHECK(slot(ui, &m, "job", &job2) == 0 && job2.w == job.w - 30 - 18);
+  /* Meters (2.0.0-pre.30): a battery is glyph + 8 wide, Wi-Fi glyph + 2; a meter wins over a glyph; a caller built
+   * before pre.30 has none. */
+  CHECK(mp_ui_has(MP_UI_FEATURE_STATUS_METERS));
+  static mp_ui_status_item meters[2];
+  meters[0] = (mp_ui_status_item){.key = "audio", .meter = MP_UI_STATUS_METER_BATTERY, .glyph = MP_UI_ICON_TASK,
+                                  .visible = 1, .reserved = 1};
+  meters[1] = (mp_ui_status_item){.key = "job", .meter = MP_UI_STATUS_METER_WIFI, .visible = 1, .reserved = 1};
+  memcpy(&m.items[3], meters, sizeof meters);
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(slot(ui, &m, "audio", &audio) == 0 && audio.w == 30 + 8 + 18);
+  CHECK(slot(ui, &m, "job", &job2) == 0 && job2.w == 30 + 2 + 18);
+  m.items[4].size = (uint32_t)offsetof(mp_ui_status_item, meter);
+  mp_ui_invalidate(ui);
+  settle(ui, &m);
+  CHECK(slot(ui, &m, "job", &job2) == 0 && job2.w == 18);
   mp_ui_destroy(ui);
   puts("status-bar: ok");
   return 0;

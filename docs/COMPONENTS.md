@@ -191,6 +191,22 @@ drawn in the item's tone colour in a `glyph_size` square (30 by default), centre
 {.key = "audio", .glyph = MP_UI_ICON_VOLUME_X, .tone = MP_UI_STATUS_TONE_SELECTED, .visible = muted},
 ```
 
+Meters (2.0.0-pre.30, `MP_UI_FEATURE_STATUS_METERS`): an item without an image sets `meter` to
+`MP_UI_STATUS_METER_BATTERY` or `_WIFI` and UI 2 draws that Pixelarticons art at `glyph_size` (a battery glyph + 8
+wide, Wi-Fi glyph + 2) from `meter_level` (0-3 bars or arcs), `meter_state` (`NORMAL`; `ALERT` and `BLANK` for the
+battery; `JOINING` with `meter_stage` 0-4 and `OFFLINE` for Wi-Fi) in `meter_palette`, the theme's 13 icon colours
+(NULL = Storm). The host decides each moment's level, blink and fade step. The meter is painted at render from the
+item and its palette, so keep both valid until the next declaration (a static or host-owned array).
+
+```c
+static mp_ui_status_item tray[2];
+tray[0] = (mp_ui_status_item){.key = "battery", .text = "80%", .reserve = "100%", .reserved = 1, .visible = 1,
+                              .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 3, .meter_palette = palette};
+tray[1] = (mp_ui_status_item){.key = "wifi", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI,
+                              .meter_level = 2, .meter_palette = palette};
+mp_ui_status_bar(ui, "tray", tray, 2, &(mp_ui_status_bar_props){.glyph_size = 42});
+```
+
 ## Setting row (2.0.0-pre.28)
 
 ```c

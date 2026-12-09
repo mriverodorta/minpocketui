@@ -230,7 +230,8 @@ void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_u
   size_t n = props_in->size && props_in->size < sizeof p ? props_in->size : sizeof p;
   memcpy(&p, props_in, n);
   bool lit = p.focused;
-  uint8_t ink = p.disabled ? MP_UI_C_FG_SUBTLE : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
+  /* A disabled label is muted, as v1 settings draw it (FG_SUBTLE is the value colour in the theme roles). */
+  uint8_t ink = p.disabled ? MP_UI_C_FG_MUTED : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_2,
                 .align = MP_UI_ALIGN_CENTER, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BG, .fg = ink, .type = MP_UI_T_SM,

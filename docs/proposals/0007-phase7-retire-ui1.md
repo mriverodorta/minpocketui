@@ -336,3 +336,22 @@ handles the edits, so the item needs a row that only draws a given state. Propos
 look as the row family; public API, docs, golden, test), used by the host for `setting` nodes. The v1 workspace keeps
 the settings state machine (selection per category, modals, the refresh preview) behind the markup until M6 moves that
 state into an OS module without drawing.
+
+Owner answer: build it (pre.28 setting row).
+
+### 4a as built (2026-12-08)
+
+- UI 2 2.0.0-pre.28: `mp_ui_setting_row()` (ceec9fc), sharing the slider and switch drawing of the row family.
+- Launcher `native/settings-ui2.c`: a second UI 2 engine shows the theme's `settings` screen and renders it in software
+  into the launcher frame (an upright canvas repainted where it changed, copied turned). It follows a snapshot of the
+  v1 workspace (`settings-view.c` fills it): category, rail focus, rows as the v1 painter shows them, notes, footer,
+  hints, and the modal.
+- Input stays with the v1 workspace's own key rules (the path v1 used without a scene), so navigation keeps v1's rules
+  by construction; the markup gets no keys and its focus follows the workspace.
+- Modals: info, choice and confirm with the UI 2 dialogs; the slider modal and the refresh preview are confirm dialogs
+  (value or "Reverting in N seconds." as the text, Apply or Keep). Their focus follows the workspace's choice.
+- Still v1 (4b, 4c): Network, Controls' sub-pages, Sound diagnostics. `/run/minpocket-ui1-settings` selects v1 for
+  every page (captures, fallback); without UI 2 or a settings screen the launcher draws v1.
+- Known differences to check against v1 captures: one-line dialog titles (ellipsis), the slider value in the dialog's
+  small text, a choice list shows every choice (v1 scrolls after 8), and the choice preview legend (Y) is in the hint
+  bar under the scrim rather than a footer over it.

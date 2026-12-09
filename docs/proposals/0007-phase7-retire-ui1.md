@@ -379,3 +379,64 @@ Owner answer: build it (pre.28 setting row).
   `mp_ui_choice_dialog_glyphs()` (`MP_UI_FEATURE_SETTING_GLYPHS`).
 - Previews: the theme choice preview and the refresh-rate keep/revert were done in 4a; the status-size preview
   (`status-scale-preview.c`) is not built into the launcher (a development leftover), so nothing to move.
+
+## Milestone 5 design (draft, 2026-12-08, for review)
+
+What is drawn by UI 1 today (survey, captures in the private workspace):
+
+- **Apps page (U4).** `session/session.c` `mp_session_paint_apps()`: the theme's v1 scene "apps" (`apps-theme.inc`,
+  bound to `apps.items`), falling back to a native grid. Installed apps first, then pending-install cards (the review
+  card of each archive). Title "Apps" with the brand mark, the parent page name ("Home") at the top right, a 3-column
+  grid of image tiles with the name under the picture, and Open / Back legends. Also "Waiting for apps" and "No apps
+  installed / Copy .app bundles to the Apps folder to install them.". Keys stay in `mp_session_apps_key()`.
+- **"Starting application" (U4).** `mp_session_paint()` while an app has not sent its first frame: the surface colour
+  and the text in the accent colour at the top left.
+- **Placeholder pages (U5).** Search, Favorites, Collections and Discovery (reachable from the Home rail): the page
+  title and "This feature is not available yet." with a Back legend, drawn in `launcher.c` `draw()`.
+- **Dead pages (U5).** The launcher's NETWORK and DISPLAY pages are never entered (Display opens Settings; Network is
+  part of Settings since 4b), and their drawing and key code are unused.
+- **Charging screen (U7).** `power-hold.c` + `sdk/ui/charging-screen.c` (so.1 Clay layout and the v1 pixel font):
+  a pixel battery with five segments that fill in steps, a title, a status line and diagnostics, shown at boot when
+  the power key must be held; it needs no files.
+
+Proposal:
+
+1. **One launcher page host.** The Settings host (`settings-ui2.c`) becomes the host of every launcher page drawn
+   from the theme's markup: it keeps its engine, canvas, damage tracking and rotation, and shows the screen the page
+   asks for (`settings`, `apps`, `placeholder`). No second UI 2 instance; Settings is unchanged.
+2. **Apps in markup.** Every theme (0-3) already has an `apps` screen, compiled into its `.mpl` like `settings`: a
+   header (brand, "Apps", a Home button bound to `apps.close`), the `apps.empty` text and a 3-column collection bound
+   to `apps.items`. The host binds those (picture and name of each app; a pending install shows its review card's
+   text) and UI 2 draws it; the look follows the v1 capture. Keys stay with `mp_session_apps_key()` (focus follows it,
+   as in Settings), so starting, installing and closing apps do not change. Waiting/empty messages use the existing
+   `apps.empty` text.
+3. **Placeholder pages in markup.** A `placeholder` screen: the page title over an EmptyState ("This feature is not
+   available yet."), Back legend. Used by Search, Favorites, Collections and Discovery until they are built.
+4. **Starting application.** Drawn by the same host as a short `starting` screen (surface colour, the text in the
+   accent colour), so `mp_session_paint()` no longer calls the v1 font.
+5. **Dead pages deleted.** The NETWORK and DISPLAY pages, their key handling and `network_selected` go.
+6. **Charging screen in UI 2, declared in C.** It runs before the theme and the GPU host, and must not need files, so
+   it is not markup: a small UI 2 declaration (battery as boxes, title, status, diagnostics) in software with the
+   built-in Monogram font, same layout and timing as today; the v1 drawing goes. UI 2 is loaded from the system
+   image like the other launcher hosts; if it cannot load, the screen draws nothing and the hold logic is unchanged.
+7. **Fallback.** As in M4: `/run/minpocket-ui1-settings` (renamed `/run/minpocket-ui1-pages`) keeps v1 for these pages
+   until M6 removes v1.
+8. **Exit.** Each page matches its v1 capture or the difference is listed; the Apps flows work on the device (open an
+   app, Back, a pending install card); the speed test within noise. The charging screen is checked on the host
+   harness and, when the owner can, at a real low-battery boot.
+
+Work in two parts, each shown on the device: 5a Apps, Starting application, placeholders, dead pages; 5b the
+charging screen.
+
+Owner answer (2026-12-08): plan approved; start 5a.
+
+### 5a as built (2026-12-08, confirmed)
+
+- The Settings host shows four screens: `settings`, the theme's `apps`, and the OS's `placeholder` and `starting`
+  (added to `theme-system-screens.json`, so every theme has them unless it declares its own).
+- Apps: the markup takes the keys (`mp_settings_ui2_key`); the launcher acts on `apps.close`, `app.open` and
+  `app.install` and keeps the selection. Checked on the device: grid as v1, Right/Up to the Home button, open File
+  Manager and return to Apps, close.
+- Placeholder pages use the Library screen's layout: title in the theme's title colour and a 32 px margin, where v1 had
+  white and 60 px (owner accepted as is).
+- The launcher's dead NETWORK and DISPLAY pages and their helpers are gone; the v1 flag is `/run/minpocket-ui1-pages`.

@@ -1,7 +1,24 @@
 # Changelog
 
-All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
-are allowed during `2.0.0-pre.N`.
+All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
+were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
+
+## 2.0.0 (2026-12-09)
+
+The first stable release. UI 2 is the only MinPocket UI: the MinPocket OS draws Home, Settings, the tray and its
+dialogs with it and every first-party app runs on it; the UI 1 library (`libminpocket-ui.so.1`) left the OS and its
+SDK in this phase (T124 phase 7, milestone 7). The API and ABI are those of 2.0.0-pre.30, now frozen for 2.x: later
+2.x releases add functions, fields at the end of `size`-tagged structs and features, and never change or remove them.
+
+- Examples: `examples/app-template`, a MinPocket app to start from: a Screen with a list, an info and a confirm
+  dialog and the hint bar, run on the device by the MinPocket UI 2 app host (`app.c`, `manifest.json`, `Makefile`
+  with `preview`, `app` and `package` targets) and on a desktop by `preview.c`, which steps it with simulated buttons
+  using only the public API.
+- Docs: `docs/APP-TEMPLATE.md` walks through the template (model and declare, the app host, the preview, building,
+  packaging, installing, the manifest). The README states the 2.0.0 status and points app authors to the template.
+- Tests: `app-template` (suite `examples`): list, Open dialog, Remove dialog and Back on the template's screen.
+- The MinPocket device runtime for this release is `minpocket-ui2` `2.0.0-r1` (it sorts after every `2.0.0-pre.N`,
+  so apps that ask for a pre-release accept it).
 
 ## 2.0.0-pre.30 (2026-12-08)
 

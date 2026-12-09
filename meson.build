@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.0.0-pre.30',
+  version: '2.0.0',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -148,6 +148,7 @@ if get_option('examples')
   subdir('examples/settings')
   subdir('examples/picker')
   subdir('examples/markup')
+  subdir('examples/app-template')
 endif
 if get_option('tests')
   subdir('tests')

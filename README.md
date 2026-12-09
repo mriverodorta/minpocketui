@@ -5,22 +5,29 @@ shadcn/Radix-style layered components (headless behaviours plus styled parts), f
 [Clay](https://github.com/nicbarker/clay) solver, gamepad focus and actions, springs and FLIP animation, and a retained
 engine that repaints only what changed.
 
-**Status: 2.0.0-pre.3, a settings screen.** Tokens and recipes, the retained engine (IDs, state store, layout, render
-list, damage), the primitives, gamepad input and focus, scrolling, springs and presence, modal layers, icons and the
-settings components (page, rail, rows, dialogs, legend bar), with headless golden tests. Overlays, composition
-layers and the remaining components land in the following pre-releases. Breaking changes are allowed until 2.0.0.
-See [docs/DESIGN.md](docs/DESIGN.md) for the architecture and roadmap.
+**Status: 2.0.0.** UI 2 is the only MinPocket UI: the MinPocket OS draws Home, Settings, its tray and dialogs with
+it, and every first-party app (File Manager, Screenshots, Input+, ScreenScraper) is a UI 2 app. The UI 1 library
+(`libminpocket-ui.so.1`) left the OS and its SDK at 2.0.0. From 2.0.0 the API and ABI follow
+[Semantic Versioning](https://semver.org): additions only within 2.x. See [docs/DESIGN.md](docs/DESIGN.md) for the
+architecture, [docs/COMPONENTS.md](docs/COMPONENTS.md) for the components and [docs/MARKUP.md](docs/MARKUP.md) for
+theme markup.
+
+## Writing a MinPocket app
+
+Start from [examples/app-template](examples/app-template): a small app with a Screen, a list, a dialog and the hint
+bar, run on the device by the MinPocket UI 2 app host, with a desktop preview and a package target.
+[docs/APP-TEMPLATE.md](docs/APP-TEMPLATE.md) walks through it.
 
 ## What you get
 
 | | |
 |---|---|
-| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0-pre.3, exports versioned with a symbol map |
+| Library | `libminpocket-ui.so.2` (SONAME), version 2.0.0, exports versioned with a symbol map |
 | Headers | `#include <minpocket/ui/ui.h>`; every public name starts with `mp_ui_` / `MP_UI_` |
 | pkg-config | `minpocket-ui` |
 | Default theme | `themes/default/tokens.json`: colour roles, spacing, radius, type, motion, sizes, breakpoints |
 | Font | Monogram bitmap font (CC0), compiled in |
-| Backends | Device backend (later), SDL2 desktop backend for development, headless renderer for golden tests |
+| Backends | Any 32-bit pixel buffer (the MinPocket app host renders into the session surface), SDL2 desktop backend for development, headless renderer for golden tests |
 
 ## Using the library
 
@@ -156,6 +163,9 @@ examples/hello/         desktop / headless example
 examples/settings/      settings screen built from the components
 examples/bench/         timing of the engine
 examples/home-proto/    default Home on UI 2, timed while scrolling (phase 6 draw paths)
+examples/picker/        file and folder picker
+examples/markup/        a screen from theme markup
+examples/app-template/  a MinPocket app to start from (docs/APP-TEMPLATE.md)
 tests/                  unit, golden, audit tests
 tools/                  token and icon generators, ABI check, audit and git hooks
 cross/                  Meson cross files

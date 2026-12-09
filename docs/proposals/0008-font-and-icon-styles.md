@@ -116,8 +116,8 @@ The dead static row in `settings-catalog.c:93` is removed.
 
 | Milestone | What | Where |
 |---|---|---|
-| 1 | providers API, single text path, coverage blend, generations in hash and Clay, test face (proportional, fake) and test icon source in headless tests; goldens for the default path unchanged; docs (COMPONENTS, DESIGN §11/§12), CHANGELOG 2.1.0 | minpocketui |
-| 2 | `mp_style_glyph` in core, host adapter, icon id table, launcher wiring, `MP_EVENT_STYLE` in the host loop; OS takes UI 2 2.1.0 as `2.1.0-r1` | minpocket |
+| 1 | providers API, single text path, coverage blend, generations in hash and Clay, components sized from the measured line box, test face (proportional, taller line box) and test icon source in headless tests; goldens for the default path unchanged; docs (COMPONENTS, DESIGN §11/§12), CHANGELOG 2.1.0 | minpocketui |
+| 2 | `mp_style_glyph` and face metrics in core, host adapter, icon id table, launcher wiring (tray excluded), `MP_EVENT_STYLE` in the host loop, Home boot cache re-rendered with the selected face, face loaded before the live Home's first frame; OS takes UI 2 2.1.0 as `2.1.0-r1` | minpocket |
 | 3 | device: captures of each font and each family on Home, Settings, Apps, a dialog, tray, an app; live switch; theme pack font (if one is installed); speed test, scroll fps, RSS | MP1 |
 
 Each milestone is built, device-tested and confirmed before the next, like phase 7.

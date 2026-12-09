@@ -1,6 +1,6 @@
 # Proposal 0005: phase 5, apps
 
-Status: **approved 2026-12-06** (owner: "Approve as recommended"; answers below). Scope: roadmap phase 5 in
+Status: **done 2026-12-07** (approved: "Approve as recommended"; answers below; see "Phase 5 closed"). Scope: roadmap phase 5 in
 `docs/DESIGN.md` §12 (file manager, scraper, transfers, input tester, gallery, picker). Like 0001-0004, the API shape
 and the order of work are reviewed before anything is built.
 

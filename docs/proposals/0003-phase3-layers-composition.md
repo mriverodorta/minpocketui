@@ -1,6 +1,6 @@
 # Proposal 0003: phase 3, layers and composition
 
-Status: **approved 2026-12-05** (owner: "yes i approve it"); milestones 1-3 done (results and notes below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
+Status: **done 2026-12-05** (approved: "yes i approve it"; milestones 1-7 and the follow-up, results and notes below). Scope: roadmap phase 3 in `docs/DESIGN.md` §12 (layer cache, 2D-blitter
 blit/rotate path, overlay plane for system HUD and toasts), with the design in §6.3-6.7. Like 0001 and 0002, the API
 shape and the order of work are reviewed before anything is built.
 

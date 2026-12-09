@@ -151,8 +151,8 @@ typedef struct mp_ui_theme mp_ui_theme;
 MP_UI_API const mp_ui_theme *mp_ui_theme_default(void);
 
 /* Loads a compiled token file. Returns NULL and sets *error (if not NULL) to
- * an errno value on failure. 2.0.0-pre.2 has no token compiler yet and
- * always fails with ENOSYS. */
+ * an errno value on failure. There is no compiled token file format yet
+ * (2.1.0), so it always fails with ENOSYS. */
 MP_UI_API mp_ui_theme *mp_ui_theme_load(const char *path, int *error);
 /* Frees a theme from mp_ui_theme_load(). Ignores NULL and the default theme. */
 MP_UI_API void mp_ui_theme_free(mp_ui_theme *theme);

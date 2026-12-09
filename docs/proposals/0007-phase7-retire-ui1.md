@@ -1,6 +1,6 @@
 # Proposal 0007: phase 7, retire UI 1 and tag 2.0.0
 
-Status: **approved 2026-12-08** (owner: "approved the 0007 proposal"; answers below). Nothing is built yet. Scope: roadmap phase 7 in `docs/DESIGN.md` §12
+Status: **done 2026-12-09** (approved: "approved the 0007 proposal"; answers below; 6a-7b as built and confirmed, `v2.0.0` tagged). Scope: roadmap phase 7 in `docs/DESIGN.md` §12
 ("2.0.0: remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`"). Like
 0001-0006, the order of work and the open decisions are reviewed before anything is built. Phase 7 starts after
 phase 6 closes (proposal 0006, milestone 6: the game detail and Library pages).

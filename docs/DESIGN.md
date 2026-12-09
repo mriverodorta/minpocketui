@@ -381,10 +381,13 @@ animation frames are presented (proposal 0002, "Device results").*
 4. **Overlays:** Toast/ToastStack, Hud, power dialog, task switcher, keyboard. *Proposal 0004 (approved 2026-12-05).
    All five are components; the launcher draws toasts, the Hud, the power dialog and the switcher with them, and on
    the MP1 they match their headless goldens to the pixel. Done 2026-12-06: reviewed on the MP1, open items closed (proposal 0004).*
-5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker. *Proposal 0005 (approved 2026-12-06).*
-6. **Home screen in markup:** shelves and carousel with layers and FLIP focus.
+5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker. *Proposal 0005. Done 2026-12-07:
+   every first-party app runs on UI 2.*
+6. **Home screen in markup:** shelves and carousel with layers and FLIP focus. *Proposal 0006. Done 2026-12-08: the
+   OS Home is a markup screen.*
 7. **2.0.0:** remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`.
+   *Proposal 0007. Done 2026-12-09: tagged `v2.0.0`.*
 8. **2.1.0: font and icon styles.** Host text faces and icon sources, so the OS's Typeface and Icons settings and
-   theme fonts reach every UI 2 screen and app (proposal 0008).
+   theme fonts reach every UI 2 screen and app (proposal 0008). *Done 2026-12-09: tagged `v2.1.0`.*
 
 Each phase is tested on hardware (goldens, timing, power A/B) before the next one starts.

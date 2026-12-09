@@ -512,3 +512,14 @@ Questions for review:
 
 Owner answer (2026-12-08): "Approve, start 6a": the design as proposed, with the proposed answers (plain screen and a
 log line on a failed load; a battery value on the tray item; 6a then 6b).
+
+### 6a as built (2026-12-09, confirmed)
+
+- Owner choice: UI 2 draws the tray's battery and Wi-Fi. 2.0.0-pre.30 adds StatusBar meters: the Pixelarticons
+  battery (0-3 bars, critical, blank) and Wi-Fi (0-3 arcs, joining fade, offline) drawn from plain values in the
+  theme's icon palette; the launcher's tray passes those values, not pictures painted by UI 1. On the device both
+  icons are pixel-identical to the 5b capture. The developer inspector item became one line of text.
+- Found while building it: the Wi-Fi icon was also UI 1 art, and both icons follow the icon style setting, which UI 2
+  does not use (it draws Pixelarticons, the style on the device). The Icons setting is decided in 6b.
+- Moved to 6b: `status-bar.c` becomes the tray model (the UI 1 tray fallback still needs it until 6b), and the theme,
+  controls and appearance data move into OS modules.

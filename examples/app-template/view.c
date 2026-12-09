@@ -13,7 +13,7 @@ void template_init(template_model *m)
       {"Components", "Docs", "docs/COMPONENTS.md lists every component with its props and an example."},
       {"Themes and markup", "Docs", "Screens can also come from a theme's markup; see docs/MARKUP.md."},
       {"Packaging", "Make", "make package builds Template.app: the binary, its manifest and the licences."},
-      {"Installing", "Device", "Copy Template.app to Data/Apps on the SD card; the system installs it from there."},
+      {"Installing", "Device", "Copy Template.app to Data/Apps on the SD card, then pick Install Template under Apps."},
   };
   memset(m, 0, sizeof(*m));
   m->count = sizeof(samples) / sizeof(samples[0]);

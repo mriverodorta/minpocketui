@@ -96,8 +96,11 @@ make package CC=aarch64-linux-musl-gcc MINPOCKET_SDK=$HOME/minpocket-sdk UI2_PRE
 
 This builds `build/Template.app`: a ZIP with `manifest.json` and `app` at its root.
 
-To install it, copy the file to `Data/Apps/` on the SD card. The system validates it, installs it and lists it under
-Apps. The device already has the runtimes, so the package carries only your binary.
+To install it, copy the file to `Data/Apps/` on the SD card. Apps then shows an "Install Template" tile; A on it
+asks "Install Template? Version 1.0.0" with the space it needs, and A again installs it and puts the Template tile in
+its place. The device already has the runtimes, so the package carries only your binary. When you copy the archive
+over SSH as root, give it to the data user as other files there are (`chown 2000:2000`, mode `660`), or the
+installer will not read it.
 
 The UI 2 library is linked by its file name (`-l:libminpocket-ui.so.2`), so the binary needs exactly that SONAME.
 

@@ -355,3 +355,17 @@ Owner answer: build it (pre.28 setting row).
 - Known differences to check against v1 captures: one-line dialog titles (ellipsis), the slider value in the dialog's
   small text, a choice list shows every choice (v1 scrolls after 8), and the choice preview legend (Y) is in the hint
   bar under the scrim rather than a footer over it.
+
+### 4b as built (2026-12-08)
+
+- Network pages are drawn by the UI 2 Settings host like every other category (title from the Network page, SSH
+  Running/Error note, Working/error footer).
+- Option (a): every field is its own row and opens the UI 2 Keyboard (`mp_ui_text_dialog`) for that field alone:
+  Add network = Network name, Security, Password (masked, shown as `********` once entered), Connect, Save network;
+  IP and DNS = Address, Subnet prefix (number pad), Gateway, Primary DNS, Secondary DNS, then Apply. Each field is
+  validated on Start; nothing changes until Connect, Save or Apply (Device name and a saved network's new password
+  apply at once, as before). "Edit addresses" and the multi-field keyboard are gone.
+- Picking a secured network from the scan list opens its Password field at once; Start there connects.
+- While the keyboard is open the launcher sends every button to the Settings host (press and release; held
+  directions repeat through the launcher). The password buffer is wiped after use.
+- With `/run/minpocket-ui1-settings` (v1 drawing) the same one-field flow uses the session keyboard, which leaves in M6.

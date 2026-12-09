@@ -1,6 +1,6 @@
 # Proposal 0008: font and icon styles (UI 2 2.1.0)
 
-Status: **draft 2026-12-09, revised with the owner's answers (below), for approval**. Nothing is built yet. OS task T143 (owner, 2026-12-09): UI 2 honours the
+Status: **approved 2026-12-09** (owner: "Approve, start M1"; answers below). Milestone 1 in progress. OS task T143 (owner, 2026-12-09): UI 2 honours the
 Typeface and Icons settings with the fonts and icon families the OS offered under UI 1.
 
 ## Survey (2026-12-09)
@@ -132,3 +132,20 @@ Each milestone is built, device-tested and confirmed before the next, like phase
 4. **Boot.** "The boot to home cache first frame should be recached with the new font, as when powering off or
    restarting." The cached first frame and the live Home both use the selected face; no Monogram frame is shown
    (design 3).
+
+### Milestone 1 as built (2026-12-09, library only, waiting for owner confirmation)
+
+- `glyphs.h` (installed, in `ui.h`): `mp_ui_glyph`, `mp_ui_face_metrics`, `mp_ui_text_face` (metrics, glyph, kern)
+  and `mp_ui_icon_source`; `mp_ui_set_text_face()` and `mp_ui_set_icon_source()` in symbol node `MINPOCKET_UI_2.1`;
+  features 33 and 34. Version `2.1.0-pre.1`.
+- One text path (`src/core/text.c`: `mp_ui__face_cell/line/width/draw`, `mp_ui__fill_coverage` in `canvas.c`):
+  Clay measurement (fontId = face id, so no stale widths), lines limit, line height, descender clip, ellipsis (cut
+  by measured width), markup line math, list title scroll, grid captions and `mp_ui__text_px`. The command hash
+  carries a glyph serial, so a new face or source redraws everything once.
+- The status bar declares its elements with a built-in-glyphs mark: Monogram and Pixelarticons whatever the face.
+- `mp_ui_paint_text()` (Canvas painters, used by Input+) stays Monogram: its width function takes no engine.
+- Tests 75/75: all goldens identical to 2.0.0; new `glyphs` test (fake proportional face with a 2x line box, fake
+  icon source; widths, kerning, fallback, line box, line_rows, ellipsis, redraw, NULL = Monogram pixels, icon
+  replace and keep, tray unchanged).
+- Visual check with real TTFs through a scratch stb_truetype face (not part of the library): the app template in
+  Inter and Roboto lays out, wraps and fits its dialog correctly.

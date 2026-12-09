@@ -192,6 +192,7 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
   n->type = n->style.type ? n->style.type : (p ? p->type : MP_UI_T_MD);
   n->line_rows = n->style.line_rows ? (n->style.line_rows > MP_UI__GLYPH_HEIGHT ? MP_UI__GLYPH_HEIGHT : n->style.line_rows)
                                     : (p ? p->line_rows : MP_UI__GLYPH_HEIGHT);
+  n->builtin_glyphs = ui->builtin_glyphs > 0 || (p && p->builtin_glyphs);
   if (p) {
     mp_ui__node *pm = &ui->nodes[parent];
     if (pm->last >= 0)
@@ -411,4 +412,42 @@ void mp_ui__state_sweep(mp_ui *ui) {
     if (s->id && ui->declares - s->last_seen > 2)
       memset(s, 0, sizeof(*s));
   }
+}
+
+/* 2.1.0: glyph sources (glyphs.h). A struct shorter than ours (an older caller) is copied as far as it goes. */
+
+static void glyphs_changed(mp_ui *ui) {
+  ui->glyph_serial++;
+  ui->invalidated = true;
+  ui->force_full = true;
+}
+
+int mp_ui_set_text_face(mp_ui *ui, const mp_ui_text_face *face) {
+  if (!ui)
+    return -1;
+  mp_ui_text_face copy = {0};
+  if (face) {
+    copy_sized(&copy, sizeof(copy), face, face->size, sizeof(copy));
+    if (!copy.glyph || !copy.metrics)
+      return -1;
+  }
+  ui->face = copy;
+  /* Clay's measure cache is keyed by fontId: a new face never reuses an old width (0 stays built-in Monogram). */
+  ui->font_id = face ? (uint16_t)(ui->glyph_serial % 65535u + 1u) : 0;
+  glyphs_changed(ui);
+  return 0;
+}
+
+int mp_ui_set_icon_source(mp_ui *ui, const mp_ui_icon_source *source) {
+  if (!ui)
+    return -1;
+  mp_ui_icon_source copy = {0};
+  if (source) {
+    copy_sized(&copy, sizeof(copy), source, source->size, sizeof(copy));
+    if (!copy.icon)
+      return -1;
+  }
+  ui->icons = copy;
+  glyphs_changed(ui);
+  return 0;
 }

@@ -3,6 +3,7 @@
 /* Markup interpreter (2.0.0-pre.16): loads the compiled MPSCENE1 form of theme screens and declares the current
  * screen through the public C API. docs/MARKUP.md describes the format; tools/mp-ui-markup.py writes it. */
 #include "../internal.h"
+#include "../core/canvas.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -721,7 +722,8 @@ static void children(ctx *c, unsigned n, const char *source, unsigned index, boo
 
 /* A line of text of the node's font, logical pixels. */
 static int line_px(ctx *c, const uint32_t *p) {
-  return LINE_ROWS * mp_ui__type_scale(c->ui, type_of(p[W_FONT])) / (c->ui->scale > 0 ? c->ui->scale : 1);
+  return mp_ui__face_line(mp_ui__face_of(c->ui), LINE_ROWS, mp_ui__type_scale(c->ui, type_of(p[W_FONT]))) /
+         (c->ui->scale > 0 ? c->ui->scale : 1);
 }
 
 static void text_child(ctx *c, const uint32_t *p, const char *text, paint fg, bool box_fit_width) {

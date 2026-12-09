@@ -29,6 +29,8 @@ bool *mp_ui__flag(mp_ui *ui, mp_ui_id id, const char *what) {
 
 int mp_ui__text_px(const mp_ui *ui, const char *text, uint8_t type) {
   int scale = mp_ui_theme_type_scale(ui->theme, type ? type : MP_UI_T_MD);
+  if (mp_ui__face_of(ui)) /* 2.1.0: a host face's advance (its ink is not known here) */
+    return mp_ui__face_width(mp_ui__face_of(ui), text, -1, scale);
   int count = 0;
   for (const unsigned char *s = (const unsigned char *)text; s && *s; ++s)
     count += (*s & 0xc0) != 0x80;

@@ -3,6 +3,20 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.1.0-pre.1 (2026-12-09)
+
+Proposal 0008, milestone 1: font and icon styles in the library. Adds only (symbol node `MINPOCKET_UI_2.1`).
+
+- `glyphs.h`: `mp_ui_set_text_face()` and `mp_ui_set_icon_source()` (features `MP_UI_FEATURE_TEXT_FACE` = 33,
+  `MP_UI_FEATURE_ICON_SOURCE` = 34). A host supplies 8-bit glyph coverage, face metrics and kerning, and icon coverage;
+  the engine measures, lays out, clips and blends them on every canvas (oriented and layer canvases included).
+- One text path: Clay measurement, line boxes, the ellipsis, the clip of descenders, markup line spacing and the
+  list title scroll all go through the face. A type token of scale `s` asks for capital height `7 * s`; line height
+  follows the face's line box (`style.line_rows` = twelfths of it).
+- The status bar always keeps built-in Monogram and icons.
+- Without a face or source nothing changes: every golden is identical to 2.0.0.
+- Tests: `glyphs` (a fake proportional face with a taller line box and a fake icon source).
+
 ## 2.0.0 (2026-12-09)
 
 The first stable release. UI 2 is the only MinPocket UI: the MinPocket OS draws Home, Settings, the tray and its

@@ -481,3 +481,25 @@ void mp_ui__stroke_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, int w
   mp_ui__fill_rect(canvas, x, y + width, width, h - 2 * width, argb);
   mp_ui__fill_rect(canvas, x + w - width, y + width, width, h - 2 * width, argb);
 }
+
+void mp_ui__fill_coverage(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint8_t *coverage, int stride,
+                          uint32_t argb) {
+  uint32_t alpha = argb >> 24, rgb = argb & 0xffffffu;
+  if (!coverage || alpha == 0 || w <= 0 || h <= 0)
+    return;
+  int x0 = x < canvas->clip_x0 ? canvas->clip_x0 : x;
+  int y0 = y < canvas->clip_y0 ? canvas->clip_y0 : y;
+  int x1 = x + w > canvas->clip_x1 ? canvas->clip_x1 : x + w;
+  int y1 = y + h > canvas->clip_y1 ? canvas->clip_y1 : y + h;
+  for (int py = y0; py < y1; ++py) {
+    const uint8_t *src = coverage + (size_t)(py - y) * (size_t)stride - x;
+    for (int px = x0; px < x1; ++px) {
+      uint32_t a = src[px];
+      if (!a)
+        continue;
+      a = (a * alpha + 127) / 255;
+      uint32_t *dst = canvas->pixels + at(canvas, px, py);
+      *dst = a == 255 && !canvas->alpha ? (0xff000000u | rgb) : paint_px(canvas, *dst, (a << 24) | rgb);
+    }
+  }
+}

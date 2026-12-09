@@ -98,6 +98,7 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
   HASH_FIELD(h, cmd->image.generation);
   HASH_FIELD(h, cmd->image.opaque);
   HASH_FIELD(h, cmd->icon);
+  HASH_FIELD(h, cmd->glyph_serial);
   if (cmd->type == MP_UI__CMD_IMAGE && cmd->picture.on)
     HASH_FIELD(h, cmd->picture);
   if (cmd->type == MP_UI__CMD_CANVAS) {
@@ -330,6 +331,20 @@ uint32_t mp_ui_paint_color(const mp_ui_painter *p, mp_ui_color role) {
   return p && p->theme ? mp_ui_theme_color(p->theme, role) | 0xff000000u : 0;
 }
 
+/* 2.1.0: an icon from the host's source (glyphs.h), fitted in the icon's box and centred. Returns 0 when the source
+ * has no glyph for it (the built-in one is drawn). */
+static int draw_icon_source(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
+  const mp_ui_rect b = cmd->box;
+  int edge = b.w < b.h ? b.w : b.h;
+  mp_ui_glyph g = {0};
+  if (edge < 1 || !cmd->icons->icon(cmd->icons->user, (mp_ui_icon_id)cmd->icon, edge, &g) || !g.coverage ||
+      g.width < 1 || g.height < 1)
+    return 0;
+  mp_ui__fill_coverage(canvas, b.x + (b.w - g.width) / 2, b.y + (b.h - g.height) / 2, g.width, g.height, g.coverage,
+                       g.stride > 0 ? g.stride : g.width, cmd->color);
+  return 1;
+}
+
 static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   const mp_ui_rect b = cmd->box;
   switch (cmd->type) {
@@ -346,9 +361,11 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   }
   case MP_UI__CMD_TEXT:
     if (cmd->text)
-      mp_ui__draw_text(canvas, b.x, b.y, cmd->text, cmd->scale, cmd->color);
+      mp_ui__face_draw(canvas, cmd->face, b.x, b.y, cmd->text, -1, cmd->scale, cmd->color);
     break;
   case MP_UI__CMD_ICON: {
+    if (cmd->icons && draw_icon_source(canvas, cmd))
+      break;
     int iw = 0, ih = 0, s = cmd->scale > 0 ? cmd->scale : 1;
     const uint32_t *rows = mp_ui__icon_mask(cmd->icon, &iw, &ih);
     if (cmd->fit && rows && iw > 0 && ih > 0) {

@@ -134,3 +134,9 @@ MINPOCKET_UI_2.0 {
   local:
     *;
 };
+
+MINPOCKET_UI_2.1 {
+  global:
+    mp_ui_set_icon_source;
+    mp_ui_set_text_face;
+} MINPOCKET_UI_2.0;

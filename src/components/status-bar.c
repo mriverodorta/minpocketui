@@ -152,8 +152,8 @@ static uint8_t tone_color(uint8_t tone) {
                                                                                                 : MP_UI_C_FG;
 }
 
-void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items, unsigned count,
-                      const mp_ui_status_bar_props *props) {
+static void status_bar_body(mp_ui *ui, const char *key, const mp_ui_status_item *items, unsigned count,
+                            const mp_ui_status_bar_props *props) {
   if (!ui || !ui->declaring)
     return;
   if (count > BAR_ITEMS)
@@ -282,4 +282,15 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
   if (any_moving)
     mp_ui__wake_at(ui, ui->now_us + FRAME_US);
   mp_ui_close(ui);
+}
+
+/* The tray always draws in built-in Monogram and icons, whatever text face or icon source the engine has (2.1.0,
+ * owner rule): its elements are declared with builtin_glyphs set. */
+void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items, unsigned count,
+                      const mp_ui_status_bar_props *props) {
+  if (!ui)
+    return;
+  ui->builtin_glyphs++;
+  status_bar_body(ui, key, items, count, props);
+  ui->builtin_glyphs--;
 }

@@ -55,6 +55,8 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_SETTING_ROW = 30,         /* 2.0.0-pre.28: mp_ui_setting_row */
   MP_UI_FEATURE_SETTING_GLYPHS = 31,      /* 2.0.0-pre.29: setting row value_glyph, mp_ui_choice_dialog_glyphs */
   MP_UI_FEATURE_STATUS_METERS = 32,       /* 2.0.0-pre.30: status item meters (battery, Wi-Fi) */
+  MP_UI_FEATURE_TEXT_FACE = 33,           /* 2.1.0: glyphs.h mp_ui_set_text_face */
+  MP_UI_FEATURE_ICON_SOURCE = 34,         /* 2.1.0: glyphs.h mp_ui_set_icon_source */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

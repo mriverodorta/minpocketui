@@ -46,6 +46,7 @@ typedef struct mp_ui__node {
   mp_ui_style style;
   uint8_t fg, type; /* inherited, resolved tokens */
   uint8_t line_rows; /* inherited line height in font rows (2.0.0-pre.17), 1-12 */
+  uint8_t builtin_glyphs; /* 2.1.0: draw in built-in Monogram and icons (the tray), inherited */
   uint32_t fg_argb; /* inherited literal text colour (2.0.0-pre.16), 0 = use fg */
   const char *text; /* in the frame text pool */
   int32_t text_len;
@@ -95,6 +96,9 @@ typedef struct mp_ui__cmd {
   mp_ui__picture picture;      /* MP_UI__CMD_IMAGE of a picture */
   mp_ui_id node;               /* MP_UI__CMD_IMAGE of a picture: its element */
   const mp_ui_theme *theme;    /* MP_UI__CMD_CANVAS: for mp_ui_paint_color() */
+  const mp_ui_text_face *face;       /* MP_UI__CMD_TEXT: the engine's face, NULL = Monogram (2.1.0) */
+  const mp_ui_icon_source *icons;    /* MP_UI__CMD_ICON: the engine's icon source, NULL = built-in (2.1.0) */
+  uint32_t glyph_serial;             /* MP_UI__CMD_TEXT and _ICON: the engine's glyph_serial, in the hash */
   uint32_t group;      /* id of the nearest element with presence, 0 = none */
   uint32_t base_color; /* colour before presence opacity (for exit fades) */
   /* Layer cache (2.0.0-pre.4): id of the nearest element with style.cache, 0 = none. The colour of a layer's
@@ -184,6 +188,14 @@ typedef struct mp_layout mp_layout;
 struct mp_ui {
   int width, height, scale; /* logical size and scale */
   const mp_ui_theme *theme;
+  /* 2.1.0 glyph sources (glyphs.h): face.glyph == NULL = built-in Monogram, icons.icon == NULL = built-in icons.
+   * glyph_serial counts mp_ui_set_text_face/mp_ui_set_icon_source calls; it is in the hash of every text and icon
+   * command, so a change redraws them. font_id is Clay's fontId for the face (0 = Monogram). */
+  mp_ui_text_face face;
+  mp_ui_icon_source icons;
+  uint32_t glyph_serial;
+  uint16_t font_id;
+  int builtin_glyphs; /* > 0 while a component that keeps built-in glyphs declares its elements */
   int error;
 
   /* declaration */
@@ -336,6 +348,13 @@ int mp_ui__size_px(const mp_ui *ui, uint8_t token);
 int mp_ui__border_px(const mp_ui *ui, uint8_t token);
 int mp_ui__radius_px(const mp_ui *ui, uint8_t token);
 int mp_ui__type_scale(const mp_ui *ui, uint8_t token); /* includes the UI scale */
+/* 2.1.0: the engine's text face, NULL = built-in Monogram, and its icon source, NULL = built-in. */
+static inline const mp_ui_text_face *mp_ui__face_of(const mp_ui *ui) { return ui->face.glyph ? &ui->face : NULL; }
+static inline const mp_ui_icon_source *mp_ui__icons_of(const mp_ui *ui) { return ui->icons.icon ? &ui->icons : NULL; }
+/* The same for one element: NULL for elements that keep built-in glyphs (the tray). */
+static inline const mp_ui_text_face *mp_ui__node_face(const mp_ui *ui, const mp_ui__node *n) {
+  return n && n->builtin_glyphs ? NULL : mp_ui__face_of(ui);
+}
 uint32_t mp_ui__color(const mp_ui *ui, uint8_t token);
 
 /* FNV-1a based ID hashing. */

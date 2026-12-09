@@ -713,3 +713,19 @@ as in a scroll area). Scroll areas are unchanged.
 (24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
 L2, R2, and (2.0.0-pre.7) Left and Right. `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.
+
+## Text faces and icon sources (2.1.0)
+
+Built-in Monogram and Pixelarticons are the defaults. A host can hand the engine its own glyphs (`glyphs.h`,
+`MP_UI_FEATURE_TEXT_FACE`, `MP_UI_FEATURE_ICON_SOURCE`); the library never reads font files or rasterizes outlines:
+
+- `mp_ui_set_text_face(ui, &face)`: `metrics(cap_px)` gives the face's line box and baseline, `glyph(codepoint,
+  cap_px)` 8-bit coverage, bearing and advance, optional `kern()`. A type token of pixel scale `s` asks for a capital
+  height of `7 * s`, Monogram's at that scale. Text height and line spacing come from the face's line box;
+  `style.line_rows` is twelfths of it. Measuring, wrapping, the ellipsis and the markup's line math all use the face;
+  kerning applies inside words only. A code point the face lacks draws in Monogram on the same baseline.
+- `mp_ui_set_icon_source(ui, &source)`: `icon(id, edge_px)` gives coverage for an icon fitted in its box, centred;
+  answering 0 keeps the built-in icon.
+- Each call counts as a new face or source: everything is laid out and redrawn once. NULL restores the built-in ones,
+  pixel for pixel. Structures are copied; coverage is borrowed until the next call to the same source.
+- StatusBar (the tray) always keeps built-in Monogram and icons, whatever the engine's face and source.

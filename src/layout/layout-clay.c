@@ -3,6 +3,7 @@
 /* mp_layout_* on top of Clay 0.14. This is the only file that sees Clay
  * types; everything else talks to mp_layout__run() and the render list. */
 #include "../internal.h"
+#include "../core/canvas.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -50,14 +51,18 @@ static int count_codepoints(const char *s, int32_t len) {
   return n;
 }
 
-/* Monogram is monospaced, so measuring is a code point count. Clay caches
- * the result per word, keyed by a hash of the text contents (strings are
- * never marked static here) and the font size. */
+/* Monogram is monospaced, so measuring it is a code point count; a host face (2.1.0) is measured glyph by glyph.
+ * Clay caches the result per word, keyed by a hash of the text contents (strings are never marked static here), the
+ * font size and fontId, which is the face's id (0 = Monogram), so a new face never reuses an old width. */
 static Clay_Dimensions measure_text(Clay_StringSlice text, Clay_TextElementConfig *config, void *user) {
-  (void)user;
-  float scale = config->fontSize ? config->fontSize : 1;
-  return (Clay_Dimensions){(float)(count_codepoints(text.chars, text.length) * GLYPH_ADVANCE) * scale,
-                           (float)GLYPH_HEIGHT * scale};
+  const mp_ui *ui = user;
+  int scale = config->fontSize ? config->fontSize : 1;
+  const mp_ui_text_face *face = ui && config->fontId ? mp_ui__face_of(ui) : NULL; /* fontId 0: built-in */
+  if (!face)
+    return (Clay_Dimensions){(float)(count_codepoints(text.chars, text.length) * GLYPH_ADVANCE) * (float)scale,
+                             (float)GLYPH_HEIGHT * (float)scale};
+  return (Clay_Dimensions){(float)mp_ui__face_width(face, text.chars, text.length, scale),
+                           (float)mp_ui__face_cell(face, scale, NULL)};
 }
 
 mp_layout *mp_layout__create(mp_ui *ui, int max_elements) {
@@ -194,7 +199,7 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   d.layout.sizing.height = sizing_axis(ui, h, s->min_h, s->max_h);
   if (n->kind == MP_UI__NODE_TEXT && s->lines > 1 && d.layout.sizing.height.type == CLAY__SIZING_TYPE_FIT) {
     /* 2.0.0-pre.9: at most `lines` lines tall; the lines past it are not drawn (the last one ellipsized). */
-    float most = (float)(s->lines * n->line_rows * mp_ui__type_scale(ui, n->type));
+    float most = (float)(s->lines * mp_ui__face_line(mp_ui__node_face(ui, n), n->line_rows, mp_ui__type_scale(ui, n->type)));
     if (d.layout.sizing.height.size.minMax.max <= 0 || d.layout.sizing.height.size.minMax.max > most)
       d.layout.sizing.height.size.minMax.max = most;
   }
@@ -325,8 +330,10 @@ static void emit(mp_ui *ui, int32_t index) {
     Clay_TextElementConfig config = {
         .userData = (void *)(uintptr_t)(index + 1),
         .textColor = clay_color(n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg)),
+        .fontId = n->builtin_glyphs ? 0 : ui->font_id,
         .fontSize = (uint16_t)scale,
-        .lineHeight = (uint16_t)(n->line_rows * scale), /* glyphs drawn from the line top (no centring offset) */
+        /* glyphs drawn from the line top (no centring offset); a face's line is twelfths of its line box (2.1.0) */
+        .lineHeight = (uint16_t)mp_ui__face_line(mp_ui__node_face(ui, n), n->line_rows, scale),
         .wrapMode = n->style.lines == 1 ? CLAY_TEXT_WRAP_NONE : CLAY_TEXT_WRAP_WORDS,
         .textAlignment = ta[n->style.text_align > 2 ? 0 : n->style.text_align],
     };
@@ -347,6 +354,33 @@ static mp_ui_rect to_rect(Clay_BoundingBox b) {
 static uint32_t sub_key(mp_ui_id id, uint32_t sub) { return mp_ui__hash_bytes(id, &sub, sizeof(sub)); }
 
 /* The last allowed line of a wrapped text that goes on: cut so that it and "..." fit width (trailing spaces go). */
+/* 2.1.0, a host face: the longest code point prefix whose width plus the dots' fits; dots shrink to what fits. */
+static int32_t face_cut(const mp_ui_text_face *face, int scale, const char *text, int32_t len, int width, bool trim,
+                        char *out, int32_t out_cap) {
+  int dots_w = mp_ui__face_width(face, "...", 3, scale), dots = 3;
+  while (dots > 0 && dots_w > width)
+    dots_w = mp_ui__face_width(face, "...", --dots, scale);
+  int32_t i = 0;
+  if (dots == 3) {
+    int32_t best = 0;
+    for (int32_t j = 1; j <= len; ++j) {
+      if (j < len && ((unsigned char)text[j] & 0xc0) == 0x80)
+        continue;
+      if (mp_ui__face_width(face, text, j, scale) + dots_w > width)
+        break;
+      best = j;
+    }
+    i = best;
+  }
+  while (trim && i > 0 && text[i - 1] == ' ')
+    --i;
+  if (i + dots > out_cap)
+    return 0;
+  memcpy(out, text, (size_t)i);
+  memcpy(out + i, "...", (size_t)dots);
+  return i + dots;
+}
+
 static int32_t ellipsize_more(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
   int fit = glyph_px > 0 ? width / glyph_px : 0;
   int keep = fit - 3;
@@ -413,7 +447,7 @@ static int32_t sentence_end(const char *text, int32_t len) {
   return result;
 }
 
-/* Fits single-line text into width by cutting code points and adding "...". */
+/* Fits single-line text into width by cutting code points and adding "..." (Monogram: glyph_px per code point). */
 static int32_t ellipsize(const char *text, int32_t len, int glyph_px, int width, char *out, int32_t out_cap) {
   int fit = glyph_px > 0 ? width / glyph_px : 0;
   if (count_codepoints(text, len) <= fit) {
@@ -547,7 +581,10 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
             area.y = clip.y;
             area.h = clip.h;
           } else {
-            area.h += (GLYPH_HEIGHT - sn->line_rows) * mp_ui__type_scale(ui, sn->type);
+            int sc = mp_ui__type_scale(ui, sn->type);
+            const mp_ui_text_face *face = mp_ui__node_face(ui, sn);
+            int below = mp_ui__face_cell(face, sc, NULL) - mp_ui__face_line(face, sn->line_rows, sc);
+            area.h += below > 0 ? below : 0;
           }
         }
         clip_stack[clip_depth] = unclipped ? clip : mp_ui__rect_intersect(clip, area);
@@ -600,6 +637,7 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       if (n->style.lines > 1 && text_line >= n->style.lines)
         break;
       Clay_TextRenderData *td = &rc->renderData.text;
+      const mp_ui_text_face *face = mp_ui__node_face(ui, n);
       char buffer[1024];
       const char *text = td->stringContents.chars;
       int32_t len = td->stringContents.length;
@@ -613,12 +651,13 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
         int32_t sentence = after < end && n->style.overflow == MP_UI_OVERFLOW_SENTENCE ? sentence_end(text, len) : 0;
         if (sentence > 0) {
           len = sentence; /* 2.0.0-pre.18: the line ends at its last sentence end, without "..." */
-          box.w = len * GLYPH_ADVANCE * td->fontSize;
+          box.w = face ? mp_ui__face_width(face, text, len, td->fontSize) : len * GLYPH_ADVANCE * td->fontSize;
         } else if (after < end && mp_layout__element_box(layout, n->id, &own) == 0) {
           int avail = own.x + own.w - box.x;
-          len = ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
+          len = face ? face_cut(face, td->fontSize, text, len, avail, true, buffer, (int32_t)sizeof(buffer))
+                     : ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
           text = buffer;
-          box.w = len * GLYPH_ADVANCE * td->fontSize;
+          box.w = face ? mp_ui__face_width(face, text, len, td->fontSize) : len * GLYPH_ADVANCE * td->fontSize;
         }
       }
       if (n->style.lines == 1 && n->style.overflow != MP_UI_OVERFLOW_CLIP && n->parent >= 0) {
@@ -636,13 +675,14 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
           if (have_own && own.x + own.w - box.x < avail)
             avail = own.x + own.w - box.x;
           if (box.w > avail && len < (int32_t)sizeof(buffer)) {
-            len = ellipsize(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
+            len = face ? face_cut(face, td->fontSize, text, len, avail, false, buffer, (int32_t)sizeof(buffer))
+                       : ellipsize(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
             text = buffer;
             box.w = avail > 0 ? avail : 0;
           }
         }
       }
-      box.h = GLYPH_HEIGHT * td->fontSize; /* the whole cell: with line_rows < 12 descenders reach below the line */
+      box.h = mp_ui__face_cell(face, td->fontSize, NULL); /* the whole cell: with line_rows < 12 descenders reach below the line */
       cmd = mp_ui__list_push(ui, list);
       if (!cmd)
         break;
@@ -650,6 +690,8 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->key = sub_key(n->id, 2 + text_line);
       cmd->color = argb_from(td->textColor);
       cmd->scale = td->fontSize;
+      cmd->face = face;
+      cmd->glyph_serial = ui->glyph_serial;
       cmd->text = mp_ui__list_text(ui, list, text, len);
       cmd->text_len = cmd->text ? len : 0;
       break;
@@ -675,6 +717,8 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->type = MP_UI__CMD_ICON;
       cmd->key = sub_key(n->id, 0x1c0u);
       cmd->icon = n->icon;
+      cmd->icons = n->builtin_glyphs ? NULL : mp_ui__icons_of(ui);
+      cmd->glyph_serial = ui->glyph_serial;
       cmd->scale = ui->scale;
       cmd->fit = n->style.icon_fit ? 1 : 0;
       cmd->color = n->fg_argb ? n->fg_argb : mp_ui__color(ui, n->fg) | 0xff000000u;

@@ -222,6 +222,8 @@ void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props_in) {
     for (const char *c = title; *c; ++c)
       chars += ((unsigned char)*c & 0xc0) != 0x80;
     int advance = MP_UI__GLYPH_ADVANCE * mp_ui__type_scale(ui, MP_UI_T_SM);
+    if (mp_ui__face_of(ui) && chars) /* 2.1.0: a proportional face: its mean advance over the title */
+      advance = mp_ui__face_width(mp_ui__face_of(ui), title, -1, mp_ui__type_scale(ui, MP_UI_T_SM)) / (int)chars;
     unsigned fits = chars;
     if (mp_ui_element_box(ui, mp_ui_id_of(ui, "title", 0), &name) == 0 &&
         mp_ui_element_box(ui, mp_ui_id_of(ui, "space", 0), &room) == 0 && advance > 0)
@@ -550,7 +552,7 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   } else if (boxed) {
     cell_w = (box.w / scale - gap_px * (int)(columns - 1)) / (int)columns;
     cell_h = (box.h / scale - gap_px * (int)(rows - 1)) / (int)rows;
-    int caption = MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_SM) / scale;
+    int caption = mp_ui__face_cell(mp_ui__face_of(ui), mp_ui__type_scale(ui, MP_UI_T_SM), NULL) / scale;
     int room_w = cell_w - 2 * TILE_GROW - TILE_SHADOW, room_h = cell_h - caption - CAPTION_GAP - 2 * TILE_GROW - TILE_SHADOW;
     if (room_w > 0 && room_h > 0) {
       image_w = room_w;

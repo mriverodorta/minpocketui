@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 test('api', executable('test-api', 'test-api.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('text', executable('test-text', 'test-text.c', dependencies: core_dep), suite: 'unit')
+test('glyphs', executable('test-glyphs', 'test-glyphs.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('engine', executable('test-engine', 'test-engine.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('state', executable('test-state', 'test-state.c', dependencies: core_dep), suite: 'unit')
 test('canvas', executable('test-canvas', 'test-canvas.c', dependencies: core_dep), suite: 'unit')

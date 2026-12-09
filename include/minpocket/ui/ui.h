@@ -8,6 +8,7 @@
 #include <minpocket/ui/engine.h>
 #include <minpocket/ui/components.h>
 #include <minpocket/ui/features.h>
+#include <minpocket/ui/glyphs.h>
 #include <minpocket/ui/icons.h>
 #include <minpocket/ui/input.h>
 #include <minpocket/ui/markup.h>

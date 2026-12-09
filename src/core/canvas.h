@@ -9,6 +9,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <minpocket/ui/glyphs.h>
+
 typedef struct mp_ui__canvas {
   uint32_t *pixels; /* 0xAARRGGBB, row-major */
   int width;
@@ -47,14 +49,32 @@ void mp_ui__canvas_composite(mp_ui__canvas *canvas, const mp_ui__canvas *layer, 
 /* Rectangle outline of the given width, drawn inside the box. */
 void mp_ui__stroke_rect(mp_ui__canvas *canvas, int x, int y, int w, int h, int width, uint32_t argb);
 
-/* Monogram glyph metrics in font pixels (multiply by scale). */
-enum { MP_UI__GLYPH_ADVANCE = 6, MP_UI__GLYPH_HEIGHT = 12 };
+/* Monogram glyph metrics in font pixels (multiply by scale): advance, cell height, baseline row from the cell top,
+ * capital height. */
+enum { MP_UI__GLYPH_ADVANCE = 6, MP_UI__GLYPH_HEIGHT = 12, MP_UI__GLYPH_BASELINE = 10, MP_UI__CAP_ROWS = 7 };
 
-/* Draws UTF-8 text with its 12-row cell top at y. Unknown code points draw
+/* Draws UTF-8 text in built-in Monogram with its 12-row cell top at y. Unknown code points draw
  * as '?'. Returns the advance width in canvas pixels. scale must be >= 1. */
 int mp_ui__draw_text(mp_ui__canvas *canvas, int x, int y, const char *utf8, int scale, uint32_t argb);
-/* Width the text would advance, in canvas pixels. */
+/* Width the text would advance in Monogram, in canvas pixels. */
 int mp_ui__text_width(const char *utf8, int scale);
+
+/* 2.1.0: text in a face (glyphs.h). face NULL, or without a glyph callback, is built-in Monogram, and every function
+ * below then gives exactly the Monogram results above. scale is the Monogram pixel scale; a face is asked for a
+ * capital height of 7 * scale. len < 0 means up to the terminator. */
+static inline int mp_ui__has_face(const mp_ui_text_face *face) { return face && face->glyph && face->metrics; }
+/* The face's line box (Monogram: the 12-row cell) at this scale; *baseline (may be NULL) gets the baseline's
+ * distance from its top. */
+int mp_ui__face_cell(const mp_ui_text_face *face, int scale, int *baseline);
+/* The line advance for style.line_rows (twelfths of the face's line box; Monogram: line_rows * scale). */
+int mp_ui__face_line(const mp_ui_text_face *face, int line_rows, int scale);
+int mp_ui__face_width(const mp_ui_text_face *face, const char *utf8, int32_t len, int scale);
+/* Draws with the line box's top at y. Returns the advance width. */
+int mp_ui__face_draw(mp_ui__canvas *canvas, const mp_ui_text_face *face, int x, int y, const char *utf8, int32_t len,
+                     int scale, uint32_t argb);
+/* Blends argb (its alpha times each coverage byte) over w x h pixels at (x, y), clipped. stride in bytes. */
+void mp_ui__fill_coverage(mp_ui__canvas *canvas, int x, int y, int w, int h, const uint8_t *coverage, int stride,
+                          uint32_t argb);
 
 /* Draws an ARGB image into box with nearest sampling. fit: 0 stretch,
  * 1 contain (letterboxed, centred), 2 cover (cropped, centred). opacity

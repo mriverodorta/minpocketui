@@ -315,7 +315,8 @@ desktop, the SDL2 backend presents frames; the headless backend writes images fo
 
 ## 9. Text, assets and i18n
 
-- UTF-8 with a font chain: Monogram, then a CJK bitmap fallback.
+- UTF-8 with a font chain: the host's text face if one is set (2.1.0, `glyphs.h`), then Monogram; a CJK bitmap
+  fallback is still to come. The tray keeps Monogram.
 - Measurements are cached. Wrap, ellipsis and marquee are text props.
 - Strings in system screens go through a string table; nothing is hard-coded in components.
 - Images decode asynchronously into a size-capped cache, with a skeleton or placeholder until ready.
@@ -383,5 +384,7 @@ animation frames are presented (proposal 0002, "Device results").*
 5. **Apps:** file manager, scraper, transfers, input tester (Canvas), gallery, picker. *Proposal 0005 (approved 2026-12-06).*
 6. **Home screen in markup:** shelves and carousel with layers and FLIP focus.
 7. **2.0.0:** remove the previous UI library from the system, finish docs and the app template, tag `2.0.0`.
+8. **2.1.0: font and icon styles.** Host text faces and icon sources, so the OS's Typeface and Icons settings and
+   theme fonts reach every UI 2 screen and app (proposal 0008).
 
 Each phase is tested on hardware (goldens, timing, power A/B) before the next one starts.

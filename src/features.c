@@ -36,6 +36,8 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_SETTING_ROW:
   case MP_UI_FEATURE_SETTING_GLYPHS:
   case MP_UI_FEATURE_STATUS_METERS:
+  case MP_UI_FEATURE_TEXT_FACE:
+  case MP_UI_FEATURE_ICON_SOURCE:
     return true;
   default:
     return false;

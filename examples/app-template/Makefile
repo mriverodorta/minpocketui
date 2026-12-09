@@ -33,9 +33,8 @@ $(OUT)/app: app.c view.c view.h | $(OUT)
 	$(CC) $(CFLAGS) $(WARN) -I$(MINPOCKET_SDK)/include -I$(UI2_PREFIX)/include app.c view.c \
 		-L$(MINPOCKET_SDK)/lib -L$(UI2_PREFIX)/lib -lminpocket-ui2-host -lminpocket -l:libminpocket-ui.so.2 -o $@
 $(OUT)/Template.app: $(OUT)/app manifest.json
-	$(PYTHON) -c 'import sys,zipfile;z=zipfile.ZipFile(sys.argv[1],"w",zipfile.ZIP_DEFLATED);\
-	[z.writestr(zipfile.ZipInfo(n),open(p,"rb").read()) for n,p in (("manifest.json",sys.argv[2]),)];\
-	i=zipfile.ZipInfo("app");i.external_attr=0o100755<<16;i.compress_type=zipfile.ZIP_DEFLATED;\
-	z.writestr(i,open(sys.argv[3],"rb").read());z.close()' $@ manifest.json $(OUT)/app
+	$(PYTHON) -c 'import sys, zipfile; z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED); \
+	[z.write(path, name) for path, name in ((sys.argv[2], "manifest.json"), (sys.argv[3], "app"))]; z.close()' \
+		$@ manifest.json $(OUT)/app
 clean:
 	rm -rf $(OUT)

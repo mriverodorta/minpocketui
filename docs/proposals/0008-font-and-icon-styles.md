@@ -1,6 +1,6 @@
 # Proposal 0008: font and icon styles (UI 2 2.1.0)
 
-Status: **draft 2026-12-09, for owner review**. Nothing is built yet. OS task T143 (owner, 2026-12-09): UI 2 honours the
+Status: **draft 2026-12-09, revised with the owner's answers (below), for approval**. Nothing is built yet. OS task T143 (owner, 2026-12-09): UI 2 honours the
 Typeface and Icons settings with the fonts and icon families the OS offered under UI 1.
 
 ## Survey (2026-12-09)
@@ -72,8 +72,11 @@ Inside the library:
   widths.
 - size mapping: type token scale `s` asks the face for cap height `7*s` (UI 1's `mp_font_draw(scale)` rule), so sizes
   match what UI 1 showed for the same setting.
-- **line boxes do not change**: line height stays `line_rows x scale` whatever the face (see question 2), so only
-  text widths vary; vertical layout, row heights and the tray stay as approved.
+- **line boxes follow the face** (owner answer 2): the line height comes from the face's own metrics at the asked
+  cap height (`line_px`: ascent + descent + line gap, rounded to whole pixels), and every component that sizes from
+  text (rows, list items, legends, dialogs, headers, wrapped text) takes its height from the measured line box
+  instead of fixed Monogram rows. Monogram keeps `line_rows x scale`, so the default stays pixel-identical. Spacing
+  tokens (gaps, padding, gutters) stay as they are.
 - coverage is blended by UI 2's own canvas code, so clipping, oriented canvases and layer buffers keep working. A
   glyph the face lacks falls back to built-in Monogram for that glyph.
 - the render command hash includes both generations, so a style change redraws everything once and only once.
@@ -86,12 +89,27 @@ cached glyph's coverage, metrics and kerning from the selected face (`mp_style_g
 existing stb_truetype cache, fallbacks and theme packs. The UI 2 host adapter:
 - builds the text face from `mp_style_glyph` and the icon source from `mp_style_icon` with a fixed table from
   `mp_ui_icon_id` to the 46 semantic ids (`native/icons/semantics.json`);
-- applies the saved style after the second refresh (boot rule unchanged), and again on every `MP_EVENT_STYLE`, for the
-  launcher contexts (Home, Settings, status tray, overlays, charging) and for every app that uses `mp_ui2_host_run`,
-  so apps follow the system style with no code of their own;
+- applies the saved style on every `MP_EVENT_STYLE`, for the launcher contexts (Home, Settings, overlays, charging)
+  and for every app that uses `mp_ui2_host_run`, so apps follow the system style with no code of their own;
+- **the status tray is excluded** (owner answer 3): its text and icons always use built-in Monogram and Pixelarticons
+  and its drawn battery and Wi-Fi meters stay as they are, whatever the selection. The tray context never gets
+  providers;
+- **theme fonts and icons** (owner answer 1): a theme pack's own fonts and icon families (`resources/catalog.mpr`)
+  are ordinary selections in the core SDK (IDs `6 + theme*2 + slot`, `5 + theme*2 + slot`), so they reach UI 2
+  through the same providers with no extra path. Apply theme defaults selects the theme's recommended font and
+  icons, as today. A theme pack font is part of the device test (milestone 3, with a test pack built from an
+  OFL font and removed afterwards);
 - selection Monogram + Pixelarticons sets no providers at all (the 2.0.0 path, zero cost).
 
-**3. No new Settings work.** The Typeface, Icons and Apply theme defaults rows already exist and save the right keys.
+**3. Boot shows the selected font from the first frame (owner answer 4).** The Home first frame comes from the boot
+cache, whose fingerprint already includes the theme, typeface and icon settings (`home-cache-policy.h`). The cache is
+re-rendered with the selected face and icons when the style changes and on power-off and restart, as for any other
+change, so the first frame is already in the right font. The live Home loads the face before its first live frame
+(after the second refresh, the existing boot rule), so there is no switch from Monogram to the selected font. If the
+cache is missing or stale (for example after a crash), the live Home renders directly with the selected face; that
+boot costs the face load, which milestone 3 measures. Boot timing for the default selection does not change.
+
+**4. No new Settings work.** The Typeface, Icons and Apply theme defaults rows already exist and save the right keys.
 The dead static row in `settings-catalog.c:93` is removed.
 
 ## Order of work
@@ -104,16 +122,13 @@ The dead static row in `settings-catalog.c:93` is removed.
 
 Each milestone is built, device-tested and confirmed before the next, like phase 7.
 
-## Questions for review
+## Owner answers (2026-12-09)
 
-1. **Where the rasterizer lives.** Recommended: UI 2 takes glyph providers and the OS feeds them from the core SDK's
-   existing TTF code and packs (one rasterizer, theme packs work, UI 2 stays OS-independent). Alternative: copy
-   stb_truetype and the `.mpi` reader into minpocketui so any host gets TTF fonts (bigger library, two copies).
-2. **Line boxes.** Recommended: keep UI 2's Monogram line boxes for every face (only widths change, layouts stay as
-   approved). Alternative: per-face line height (closer to each font's design, but row heights and lists would shift).
-3. **Status tray meters and button badges.** UI 1 icon families also reshaped the battery levels, Wi-Fi states and
-   the controller badges, keeping their meanings. Recommended: badges follow the family (as UI 1), but UI 2's drawn
-   battery and Wi-Fi meters stay as they are (they show exact levels, and the critical red state is protection).
-   Alternative: meters also follow the family's battery and Wi-Fi glyphs.
-4. **Boot.** Recommended: the first two refreshes keep Monogram, the saved style applies right after (the UI 1 rule;
-   Home may visibly switch face once at boot). Alternative: none without breaking the < 750 ms first-frame rule.
+1. **Theme fonts.** "Themes should be able to bring their own font." Covered by the core SDK theme packs feeding the
+   providers (design 2); tested on the device with a theme pack font.
+2. **Line height.** "It should be recalculated for the font in use." Line boxes follow the face's metrics (design 1).
+3. **Tray.** "Tray bar font and icon should stay the same no matter what font is used." The tray always uses the
+   built-in font, icons and meters (design 2). Button badges elsewhere follow the icon family, as under UI 1.
+4. **Boot.** "The boot to home cache first frame should be recached with the new font, as when powering off or
+   restarting." The cached first frame and the live Home both use the selected face; no Monogram frame is shown
+   (design 3).

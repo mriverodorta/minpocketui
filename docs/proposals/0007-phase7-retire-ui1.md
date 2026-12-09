@@ -624,7 +624,7 @@ Owner answer (2026-12-09): "Approved": the M7 design with the proposed answers (
 OS; the template in minpocketui `examples/app-template`; the deferred power run at the 7a device check if the MP1 is
 on battery then).
 
-### 7a as built (2026-12-09, waiting for owner confirmation)
+### 7a as built (2026-12-09, confirmed by the owner)
 
 - The OS, the SDK and the system image no longer contain `libminpocket-ui.so.1`, its headers, `.pc`, ABI file,
   examples or tests. The scene interpreter (`scene.c`), `ui.c`, `style.c`, the PocketKeys and SDK keyboard sources and
@@ -639,7 +639,7 @@ on battery then).
   Screenshots and Input+ start and close. Speed test medians: Home 673 ms (baseline 666.5), boot-to-game 2135 ms
   (2372); all 6 runs good. The power run stays deferred (charger online).
 
-### 7b as built (2026-12-09, waiting for owner confirmation)
+### 7b as built (2026-12-09, confirmed by the owner)
 
 - minpocketui 2.0.0: `examples/app-template` (Screen, list, info and confirm dialogs, hint bar; `app.c` on the UI 2
   host, `preview.c` on a desktop, `manifest.json`, Makefile `preview`/`app`/`package`), test `app-template`,

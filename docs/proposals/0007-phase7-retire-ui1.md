@@ -638,3 +638,14 @@ on battery then).
   Library, Settings, Apps captures match 6b except the clock; switcher dialog unchanged; File Manager, ScreenScraper,
   Screenshots and Input+ start and close. Speed test medians: Home 673 ms (baseline 666.5), boot-to-game 2135 ms
   (2372); all 6 runs good. The power run stays deferred (charger online).
+
+### 7b as built (2026-12-09, waiting for owner confirmation)
+
+- minpocketui 2.0.0: `examples/app-template` (Screen, list, info and confirm dialogs, hint bar; `app.c` on the UI 2
+  host, `preview.c` on a desktop, `manifest.json`, Makefile `preview`/`app`/`package`), test `app-template`,
+  `docs/APP-TEMPLATE.md`, README status, CHANGELOG 2.0.0 (API/ABI of pre.30, frozen for 2.x). 74/74 tests.
+- The OS ships it as runtime `minpocket-ui2` `2.0.0-r1` (sorts after every `2.0.0-pre.N`).
+- Device (build j1CtAebT): no so.1; renderer ends in `ui2`, no failures; RSS 32.7 MB; screens = 7a apart from the
+  clock; the four first-party apps start and close. The template, cross-built with the OS toolchain, installs from
+  `Data/Apps` through the Apps page's install prompt, runs (list, Open and Remove dialogs, Back to Home) with an empty
+  log. Speed: Home 673.5 ms (baseline 666.5), boot-to-game 2236 ms (2372); all 6 runs good. Power run still deferred.

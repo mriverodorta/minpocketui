@@ -559,3 +559,63 @@ Built in four steps, each on the device: 6b-1 tray, 6b-2 pages and overlays, 6b-
     unchanged in size, since the linker already dropped the unused v1 code.
   - Speed test: Home 673.5 ms (baseline 666.5), boot-to-game 2132 ms (2372).
 - **Not measured (owner, 2026-12-09: deferred):** idle and video power. They need the device on battery.
+
+## Milestone 7 design (draft, 2026-12-09, for review)
+
+Survey (2026-12-09, after 6b):
+- **Who builds or ships so.1:**
+  - `native/sdk/Makefile` builds it from `native/sdk/ui/*.c`, `keyboard/*.c`, `native/ui.c` and `native/scene.c`,
+    with its examples and tests.
+  - `minpocket-app-platform.mk` installs it.
+  - `pack-system-image.py` packs it (the `minpocket-ui` 1.31.0 runtime entry, the on-demand list and the required
+    list).
+  - `package-sdk.py` puts it in the SDK package, with `minpocket-ui.pc` and `abi/libminpocket-ui.so.1.abi`.
+- **Who links or loads it:** nothing. First-party apps (File Manager, Gallery, Input Plus, Scraper), the Lua, Python
+  and Rust bindings and UI 2 do not use it. UI 2 has its own controls and appearance policy reading.
+- **What the OS still takes from its headers:**
+  - path and struct definitions from `minpocket-controls.h`, `minpocket-appearance.h` and
+    `minpocket-keyboard-settings.h` (implemented in `ui-policy.c` and `sdk/keyboard/settings.c`);
+  - `minpocket-document.h` (the document API Home and the session use);
+  - the `mp_ui_scene_value` type in `home-theme.inc`/`runtime-home.c`;
+  - the task-switcher types in `minpocket-ui.h`.
+- **Unchanged:** the SDK core `libminpocket.so.1` (client, theme, font, media, storage) and the UI 2 app host
+  `libminpocket-ui2-host.so.1`.
+- **minpocketui:** 19 local commits since the phase 6 push (pre.25 to pre.30 and the 0007 notes). There is no app
+  template yet; the docs are DESIGN, COMPONENTS and MARKUP.
+
+Work, in two parts, each shown to the owner:
+
+1. **7a, so.1 leaves the OS and the SDK (minpocket).**
+   - Delete:
+     - `native/sdk/ui/`, `keyboard/keyboard.c`, `keyboard/session.c`, `native/ui.c`, `scene.c`, `style.c`;
+     - the v1 UI headers;
+     - `minpocket-ui.pc.in`, `exports.map` for so.1, its ABI file, its examples and tests, and the native tests
+       that still link them.
+   - What the OS still needs moves into OS-private headers next to `ui-policy.c`: the controls, appearance and
+     keyboard-settings definitions, the document API it calls, and its own scene-value and task-switcher types.
+     `sdk/keyboard/settings.c` becomes OS code.
+   - The Makefile, app-platform, `pack-system-image.py` (the `minpocket-ui` entry goes; a guard fails the image if
+     `libminpocket-ui.so.1` reappears) and `package-sdk.py` drop it.
+   - `native/sdk/README.md` and `UI.md` point app developers to UI 2 and the app host.
+   - Exit, on the device:
+     - an image with no so.1 file;
+     - the launcher, Home, Settings, Apps, the overlays and dialogs, the switcher, and a game launch and exit;
+     - the four first-party apps start;
+     - every screen as its 6b capture;
+     - speed test, image size and launcher memory.
+2. **7b, UI 2 `2.0.0` (minpocketui).**
+   - Add an app template (`examples/app-template`: a small app on the MinPocket UI 2 host with a Page, a list,
+     a dialog and the hint bar, building with the SDK package, plus a docs page that walks through it).
+   - The README says UI 2 is the only MinPocket UI.
+   - The version becomes `2.0.0`, with a CHANGELOG entry; the OS image takes `minpocket-ui2` 2.0.0.
+   - Tag `v2.0.0` and push the phase 7 commits only after the owner's yes.
+
+Questions for review:
+
+1. **The policy headers.** The OS keeps the controls, appearance and keyboard-settings definitions private (proposed),
+   since UI 2 apps read the same `/run` files through UI 2. Alternative: keep them as SDK core API in
+   `libminpocket.so.1` for apps that do not use UI 2.
+2. **Template place.** In minpocketui `examples/app-template` (proposed, with the library it shows), or in the
+   MinPocket SDK package next to the app host?
+3. **Power.** The idle and video power run deferred from 6b runs at the 7a device check if the MP1 is on battery then,
+   or stays deferred?

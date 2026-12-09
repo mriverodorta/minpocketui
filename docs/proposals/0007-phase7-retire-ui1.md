@@ -244,3 +244,95 @@ Order of work inside milestone 2:
 2. **2b, new items.** Background task progress (from the launcher's task and install state), audio output (from the
    audio service), then the SDK call for app items (public API in the SDK core client, a limit per app, docs, example,
    check, release bump). Each is shown to the owner on the device.
+
+## Milestone 3 design (draft, 2026-12-08, for review)
+
+What still uses v1 here (survey):
+
+- **Session keyboard (PocketKeys v1, `mp_keyboard_*` in so.1).** The session opens it for one caller only: the Network
+  editor in Settings (`settings-network-controller.inc`): network name, join (name and password), device name, and the
+  manual IPv4 form (address, prefix, gateway, DNS: up to five fields in one keyboard). The launcher paints it into its
+  frame (`mp_session_paint_text`). No app asks the session for text: UI 2 apps use their own TextField.
+- **Install review dialog** (`install-flow.inc`, T046): a confirm or info modal (`mp_ui_dialog_*`, v1 workspace modal)
+  with the package verdict; painted the same way.
+- **Automation dialog** (`automation.inc`): a confirm modal (Turn on / Turn off) for a background service, using the
+  same v1 dialog.
+
+Proposal:
+
+1. **Dialogs as system modals.** The install and automation dialogs become a third system modal next to the power
+   dialog and the switcher (`system-overlay.c`, `MP_SYSTEM_MODAL_DIALOG`): UI 2 `mp_ui_confirm_dialog` or
+   `mp_ui_info_dialog` over the Backdrop, the same look and motion as the power dialog. The session keeps the flow and
+   decisions; the overlay draws and reports accept or cancel. The v1 `mp_ui_dialog_*` stays only as the fallback when
+   the overlay cannot load (removed in M6).
+2. **The keyboard.** UI 2's keyboard edits one field (`mp_ui_text_dialog`). Two ways:
+   - (a) *Recommended:* move the Network editor's text entry with Settings in M4: on UI 2 each field is a TextField row
+     on the Network page (name, password, device name, address, prefix, gateway, DNS) and Save applies the form, so the
+     multi-field keyboard is not needed. M3 then covers only the dialogs, and the session keyboard goes in M6.
+   - (b) Now, as a fourth system modal: one keyboard per field in turn (join asks the name, then the password; the IPv4
+     form asks five times), drawn over the v1 Settings page until M4 replaces it.
+3. **Exit.** Dialog goldens against v1 captures (install confirm, install info, automation), a device check of each
+   (an install review from a side-loaded package, the automation toggle of a service), the speed test within noise,
+   and the owner's confirmation.
+
+Owner answer (2026-12-08): the keyboard moves with Settings in M4 (option a). M3 covers the install and automation
+dialogs as a system modal.
+
+## Milestone 4 design (draft, 2026-12-08, for review)
+
+What Settings is today (survey):
+
+- **Data, already separate from drawing.** `settings-catalog.c`, `settings-sound.c`, `settings-network.c` and
+  `settings-appearance.c` turn a snapshot of the system (`struct mp_sv_snapshot`) into rows for each of the 12
+  categories (Display, Sound, Power, Network, Controls, Appearance, Library, Games, Apps, Storage, Language, System)
+  and their sub-pages (8 Network pages, Sound diagnostics, controllers and key bindings, Advanced). A row has a kind
+  (read, slider, switch, choice, open, advanced), a label, a value and an action; a key returns an action event
+  (`mp_sv_event`) that the launcher carries out.
+- **Drawing and input in v1.** The v1 workspace (`sdk/ui/workspace.c`, used through `settings-view.c`) draws the
+  category rail, at most 9 visible rows, the info line, and five modals: info, choice (with a live preview while
+  browsing, e.g. the theme), slider, confirm, and the refresh-rate preview (keep or revert with a countdown); the
+  status-size preview (`status-scale-preview.c`) draws over it. The theme scene "settings" positions it.
+- **Text entry** (moved here from M3): the Network editor's multi-field keyboard (name, password, device name, IPv4
+  address, prefix, gateway, DNS).
+
+Proposal (owner answer 3: Settings in markup a theme can replace; only the default built now):
+
+1. **Default Settings markup.** A `settings` markup document in the default theme: the category rail and a row
+   collection per screen (one screen per category and sub-page, opened with `screen:` and left with Back, so the
+   markup's history gives the v1 back behaviour). The look is v1's (rail, row sizes, fonts, colours, info line), checked
+   against v1 captures of every category.
+2. **Rows stay data.** The catalog functions keep producing the rows; the host binds them to the collection and
+   declares each row's UI 2 component in its `setting` node: slider row, switch row, select row (choice), nav row
+   (open, advanced), value row (read), and TextField rows for the Network editor's fields (one row per field, Save
+   applies the form; no multi-field keyboard). The actions and their handling in the launcher stay as they are.
+3. **Modals with UI 2 dialogs.** Info, choice and confirm with the UI 2 dialogs; the slider modal goes away where the
+   slider row edits in place (as v1 rows do now) or stays as a dialog where v1 has one; the refresh-rate preview
+   becomes a confirm dialog with the countdown in its message; the live choice preview and the status-size preview
+   keep their behaviour (the preview is applied while browsing and reverted on Back).
+4. **Rendering.** A UI 2 instance draws Settings into the launcher's frame (rotated target, software, damage-aware:
+   a moved focus repaints the two rows), like the system modals. The v1 workspace stays only as the fallback when UI 2
+   cannot load (removed in M6).
+5. **Work in three parts**, each shown on the device: 4a the shell (rail, screens, Back) with the simple categories
+   (Display, Sound, Power, Appearance, Library, Games, Apps, Storage, Language, System) and their modals; 4b Network
+   (8 pages and the TextField editor); 4c Controls (controllers, key bindings), Sound diagnostics and the previews.
+6. **Exit.** Every screen matches its v1 capture or the difference is listed and approved; navigation keeps v1's
+   rules (wrap, Back, the info key); the speed test within noise; Settings open-to-first-frame no slower than v1.
+
+Owner answer (2026-12-08): plan approved; start 4a.
+
+### 4a finding: rows in markup (2026-12-08)
+
+The default theme already declares Settings in markup (`screens.settings` in `native/themes/N.json`, compiled into the
+`.mpl` Home loads): a category collection, a row collection whose items are `setting` nodes, the section title, footer
+and hints. v1 interprets it with `workspace-scene.c`, which binds those names to the v1 workspace (state, input, modals)
+and draws each `setting` node with the v1 row painter. UI 2's markup interpreter already supports the same document and
+hands each `setting` node to the host with its focused state; collection moves, Accept, Back and Left/Right edits come
+back as actions.
+
+The gap: the UI 2 rows (`mp_ui_slider_row`, `_switch_row`, `_select_row`, `_nav_row`, `_value_row`) are focusable
+components that read input themselves; inside a markup collection item the collection holds focus and the host
+handles the edits, so the item needs a row that only draws a given state. Proposed: a presentational
+`mp_ui_setting_row()` in UI 2 (pre.28: label, value text or track or switch, focused and disabled states, the same
+look as the row family; public API, docs, golden, test), used by the host for `setting` nodes. The v1 workspace keeps
+the settings state machine (selection per category, modals, the refresh preview) behind the markup until M6 moves that
+state into an OS module without drawing.

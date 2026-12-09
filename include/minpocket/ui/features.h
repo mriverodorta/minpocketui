@@ -52,6 +52,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_MARKUP_SCREENS = 27,      /* 2.0.0-pre.25: mp_ui_markup_open, mp_ui_markup_back */
   MP_UI_FEATURE_STATUS_BAR = 28,          /* 2.0.0-pre.26: mp_ui_status_bar */
   MP_UI_FEATURE_STATUS_GLYPHS = 29,       /* 2.0.0-pre.27: StatusBar glyph items, tray icons in mp_ui_icon_id */
+  MP_UI_FEATURE_SETTING_ROW = 30,         /* 2.0.0-pre.28: mp_ui_setting_row */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

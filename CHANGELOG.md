@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.28 (2026-12-08)
+
+Phase 7, milestone 4a: Settings drawn by UI 2 from the theme's markup.
+
+- Setting row: `mp_ui_setting_row()` (`MP_UI_FEATURE_SETTING_ROW`) draws a row of the settings family (value, nav,
+  switch, slider, select) from a given state, not focusable and reading no input, for markup `setting` nodes whose
+  collection holds focus. The slider and switch rows share its track drawing.
+- Tests: `setting-row` (fills its box, not focusable, focused look), `golden-setting-rows`, `api` (feature list).
+
 ## 2.0.0-pre.27 (2026-12-08)
 
 Phase 7, milestone 2b: new tray items (owner choices: headphones and muted audio items, task and app items in theme

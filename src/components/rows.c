@@ -4,6 +4,7 @@
 #include "components-internal.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -13,6 +14,9 @@ static int stepped(int value, int step, int direction, int lo, int hi) {
 }
 
 /* ---- Slider ---- */
+
+static void slider_track(mp_ui *ui, int value, int minimum, int maximum, const char *value_text, bool lit,
+                         bool disabled);
 
 typedef struct slider_edit {
   int value, minimum, maximum, step;
@@ -57,20 +61,37 @@ bool mp_ui_slider_row(mp_ui *ui, const char *key, const char *label, int *value,
   bool *info = mp_ui__row_info(ui, &props);
   mp_ui__row_label(ui, label);
 
+  slider_track(ui, *value, minimum, maximum, props.value_text, lit, props.disabled);
+  if (*editing && edit) {
+    char body[32];
+    snprintf(body, sizeof(body), "%d%%", percent(edit->value, edit->minimum, edit->maximum));
+    int result = mp_ui__edit_dialog(ui, "edit", label, body, true, "Apply", slider_adjust, edit);
+    if (result != 0)
+      *editing = false;
+    if (result > 0)
+      *value = edit->value;
+  }
+  mp_ui__row_end(ui, label, &props, info);
+  return *value != before;
+}
+
+/* The track, knob and value text of a slider row (also drawn by mp_ui_setting_row). */
+static void slider_track(mp_ui *ui, int value, int minimum, int maximum, const char *value_text, bool lit,
+                         bool disabled) {
   char text[32];
-  const char *shown = props.value_text;
+  const char *shown = value_text;
   if (!shown) {
-    snprintf(text, sizeof(text), "%d%%", percent(*value, minimum, maximum));
+    snprintf(text, sizeof(text), "%d%%", percent(value, minimum, maximum));
     shown = text;
   }
   int track = mp_ui_theme_size(ui->theme, MP_UI_SZ_TRACK);
   int lead = mp_ui_theme_space(ui->theme, MP_UI_SP_4);
   int text_px = mp_ui__text_px(ui, shown, MP_UI_T_SM);
   int width = clamp(lead + track + lead + text_px, lead + track + 86, 380); /* the v1 settings geometry */
-  int filled = maximum > minimum ? (int)((long long)(*value - minimum) * track / (maximum - minimum)) : 0;
+  int filled = maximum > minimum ? (int)((long long)(value - minimum) * track / (maximum - minimum)) : 0;
   int knob = 6, half = knob / 2;
   filled = clamp(filled, half, track);
-  uint8_t ink = props.disabled ? MP_UI_C_BORDER_STRONG : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_ACCENT);
+  uint8_t ink = disabled ? MP_UI_C_BORDER_STRONG : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_ACCENT);
   MP_UI_ROW(ui, "slider", .w = MP_UI_PX(width), .align = MP_UI_ALIGN_CENTER) {
     mp_ui_open(ui, "lead", 0, ST(.w = MP_UI_PX(lead), .h = MP_UI_PX(1)));
     mp_ui_close(ui);
@@ -85,17 +106,6 @@ bool mp_ui_slider_row(mp_ui *ui, const char *key, const char *label, int *value,
     mp_ui_spacer(ui, "space");
     mp_ui_text(ui, "value", shown, ST(.lines = 1));
   }
-  if (*editing && edit) {
-    char body[32];
-    snprintf(body, sizeof(body), "%d%%", percent(edit->value, edit->minimum, edit->maximum));
-    int result = mp_ui__edit_dialog(ui, "edit", label, body, true, "Apply", slider_adjust, edit);
-    if (result != 0)
-      *editing = false;
-    if (result > 0)
-      *value = edit->value;
-  }
-  mp_ui__row_end(ui, label, &props, info);
-  return *value != before;
 }
 
 /* ---- Select ---- */
@@ -139,6 +149,8 @@ bool mp_ui_select_row(mp_ui *ui, const char *key, const char *label, int *value,
 
 /* ---- Switch ---- */
 
+static void switch_track(mp_ui *ui, bool on, bool lit, bool disabled);
+
 bool mp_ui_switch_row(mp_ui *ui, const char *key, const char *label, bool *on, const mp_ui_row_props *props_in) {
   if (!ui || !on)
     return false;
@@ -158,15 +170,19 @@ bool mp_ui_switch_row(mp_ui *ui, const char *key, const char *label, bool *on, c
   }
   bool *info = mp_ui__row_info(ui, &props);
   mp_ui__row_label(ui, label);
-  uint8_t knob = props.disabled ? MP_UI_C_BORDER_STRONG : (*on ? MP_UI_C_ACCENT : MP_UI_C_FG_SUBTLE);
+  switch_track(ui, *on, lit, props.disabled);
+  mp_ui__row_end(ui, label, &props, info);
+  return *on != before;
+}
+
+static void switch_track(mp_ui *ui, bool on, bool lit, bool disabled) {
+  uint8_t knob = disabled ? MP_UI_C_BORDER_STRONG : (on ? MP_UI_C_ACCENT : MP_UI_C_FG_SUBTLE);
   MP_UI_ROW(ui, "switch", .w = MP_UI_FIXED(MP_UI_SZ_SWITCH_W), .h = MP_UI_FIXED(MP_UI_SZ_SWITCH_H), .px = MP_UI_SP_1,
-            .align = MP_UI_ALIGN_CENTER, .justify = *on ? MP_UI_ALIGN_END : MP_UI_ALIGN_START,
+            .align = MP_UI_ALIGN_CENTER, .justify = on ? MP_UI_ALIGN_END : MP_UI_ALIGN_START,
             .bg = lit ? MP_UI_C_BORDER : MP_UI_C_SURFACE, .transition = MP_UI__FOCUS_SPRING) {
     mp_ui_open(ui, "knob", 0, ST(.w = MP_UI_PX(24), .h = MP_UI_PX(20), .bg = knob));
     mp_ui_close(ui);
   }
-  mp_ui__row_end(ui, label, &props, info);
-  return *on != before;
 }
 
 /* ---- Navigation and value rows ---- */
@@ -203,4 +219,49 @@ void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *
   mp_ui__row_label(ui, label);
   mp_ui_text(ui, "value", value ? value : "", ST(.lines = 1, .fg = mp_ui__row_value_color(lit, &props)));
   mp_ui__row_end(ui, label, &props, info);
+}
+
+/* ---- Setting row (2.0.0-pre.28): the same rows, drawn from a given state, for hosts that handle the input ---- */
+
+void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_ui_setting_row_props *props_in) {
+  if (!ui || !props_in)
+    return;
+  mp_ui_setting_row_props p = {0};
+  size_t n = props_in->size && props_in->size < sizeof p ? props_in->size : sizeof p;
+  memcpy(&p, props_in, n);
+  bool lit = p.focused;
+  uint8_t ink = p.disabled ? MP_UI_C_FG_SUBTLE : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_2,
+                .align = MP_UI_ALIGN_CENTER, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BG, .fg = ink, .type = MP_UI_T_SM,
+                .transition = MP_UI__FOCUS_SPRING));
+  mp_ui__row_label(ui, label ? label : "");
+  mp_ui_row_props rp = {.size = sizeof rp, .disabled = p.disabled};
+  uint8_t value_ink = mp_ui__row_value_color(lit, &rp);
+  if (p.note && *p.note) {
+    uint32_t argb = 0xff000000u | (lit && p.note_focused_rgb ? p.note_focused_rgb : p.note_rgb);
+    MP_UI_ROW(ui, "note", .pr = MP_UI_SP_6) {
+      mp_ui_text(ui, "text", p.note, ST(.lines = 1, .fg_argb = p.note_rgb ? argb : 0, .fg = value_ink));
+    }
+  }
+  switch (p.kind) {
+  case MP_UI_SETTING_ROW_SWITCH:
+    switch_track(ui, p.on, lit, p.disabled);
+    break;
+  case MP_UI_SETTING_ROW_SLIDER:
+    slider_track(ui, p.value, p.minimum, p.maximum, p.value_text, lit, p.disabled);
+    break;
+  case MP_UI_SETTING_ROW_NAV:
+    MP_UI_ROW(ui, "trail", .gap = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER, .fg = value_ink) {
+      if (p.value_text && *p.value_text)
+        mp_ui_text(ui, "value", p.value_text, ST(.lines = 1));
+      mp_ui_text(ui, "chevron", ">", NULL);
+    }
+    break;
+  default: /* value and select */
+    if (p.value_text && *p.value_text)
+      mp_ui_text(ui, "value", p.value_text, ST(.lines = 1, .fg = value_ink));
+    break;
+  }
+  mp_ui_close(ui);
 }

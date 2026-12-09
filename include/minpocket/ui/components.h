@@ -75,6 +75,31 @@ MP_UI_API bool mp_ui_nav_row(mp_ui *ui, const char *key, const char *label, cons
 MP_UI_API void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *value,
                                const mp_ui_row_props *props);
 
+/* ---- Setting row (2.0.0-pre.28, MP_UI_FEATURE_SETTING_ROW): a row of the family above drawn from a given state,
+ * not focusable and reading no input, for hosts that handle the input themselves (a markup `setting` node inside a
+ * collection, whose collection holds focus). It fills its box. ---- */
+typedef enum mp_ui_setting_row_kind {
+  MP_UI_SETTING_ROW_VALUE = 0, /* value_text, read-only look */
+  MP_UI_SETTING_ROW_NAV,       /* value_text and a chevron */
+  MP_UI_SETTING_ROW_SWITCH,    /* on */
+  MP_UI_SETTING_ROW_SLIDER,    /* value in minimum..maximum; value_text after the track (NULL = a percentage) */
+  MP_UI_SETTING_ROW_SELECT,    /* value_text (the chosen label) */
+} mp_ui_setting_row_kind;
+
+typedef struct mp_ui_setting_row_props {
+  uint32_t size;      /* sizeof(mp_ui_setting_row_props); 0 is accepted for literals */
+  uint8_t kind;       /* mp_ui_setting_row_kind */
+  bool focused;       /* drawn as the focused row */
+  bool disabled;
+  bool on;            /* switch */
+  int value, minimum, maximum; /* slider */
+  const char *value_text;
+  const char *note;   /* optional text before the value, e.g. "Running" */
+  uint32_t note_rgb, note_focused_rgb; /* 0xRRGGBB; 0 = the value colour */
+} mp_ui_setting_row_props;
+
+MP_UI_API void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_ui_setting_row_props *props);
+
 /* ---- Dialogs: modal layers over a scrim. *open is the screen's state; the
  * dialog clears it when it closes. ---- */
 

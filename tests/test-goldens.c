@@ -268,6 +268,25 @@ static void scene_status_glyphs(mp_ui *ui, void *user) {
   }
 }
 
+/* Setting rows (2.0.0-pre.28): each kind as a markup host draws it, the second one focused. */
+static void scene_setting_rows(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_setting_row_props props[6] = {
+      {.kind = MP_UI_SETTING_ROW_SLIDER, .value = 50, .minimum = 0, .maximum = 100},
+      {.kind = MP_UI_SETTING_ROW_SELECT, .value_text = "60 Hz", .focused = true},
+      {.kind = MP_UI_SETTING_ROW_SWITCH, .on = true},
+      {.kind = MP_UI_SETTING_ROW_NAV, .value_text = "Never"},
+      {.kind = MP_UI_SETTING_ROW_VALUE, .value_text = "5.10.226", .disabled = true},
+      {.kind = MP_UI_SETTING_ROW_SWITCH, .on = false, .note = "Running", .note_rgb = 0x9ece6a},
+  };
+  static const char *labels[6] = {"Brightness", "Refresh rate", "Dim before off", "Screen off", "Kernel", "SSH"};
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .gap = MP_UI_SP_1) {
+    for (int i = 0; i < 6; ++i)
+      MP_UI_BOX(ui, labels[i], .w = MP_UI_GROW(1), .h = MP_UI_PX(54))
+        mp_ui_setting_row(ui, "row", labels[i], &props[i]);
+  }
+}
+
 /* A synthetic screen for the overlay backdrops: a gradient with a grid, so the blur shows. */
 static uint32_t screen[800 * 400];
 static const mp_ui_image *backdrop_source(void) {
@@ -692,6 +711,7 @@ static const struct {
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
               {"toasts", scene_toasts, 800, 300}, {"level-hud", scene_level_hud, 560, 120},
               {"status-bar", scene_status_bar, 960, 60}, {"status-glyphs", scene_status_glyphs, 960, 60},
+              {"setting-rows", scene_setting_rows, 640, 360},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
               {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
               {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},

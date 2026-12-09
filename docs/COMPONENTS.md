@@ -191,6 +191,20 @@ drawn in the item's tone colour in a `glyph_size` square (30 by default), centre
 {.key = "audio", .glyph = MP_UI_ICON_VOLUME_X, .tone = MP_UI_STATUS_TONE_SELECTED, .visible = muted},
 ```
 
+## Setting row (2.0.0-pre.28)
+
+```c
+mp_ui_setting_row(ui, "row", "Brightness",
+                  &(mp_ui_setting_row_props){.kind = MP_UI_SETTING_ROW_SLIDER, .value = 50, .maximum = 100,
+                                             .focused = selected});
+```
+
+A settings row drawn from a state the host gives: value, nav (value and chevron), switch, slider or select. It is not
+focusable and reads no input; it fills its box. Use it where something else holds focus and handles the keys, such as a
+markup `setting` node inside a row collection (the host's `component` callback passes the item's focused state). An
+optional `note` (with its own colour) sits before the value. Screens with their own focus use the slider, select,
+switch, nav and value rows instead.
+
 ## Legend bar
 
 ```c

@@ -14,6 +14,7 @@ MINPOCKET_UI_2.0 {
     mp_ui_backdrop_art;
     mp_ui_canvas;
     mp_ui_choice_dialog;
+    mp_ui_choice_dialog_glyphs;
     mp_ui_close;
     mp_ui_confirm_dialog;
     mp_ui_create;

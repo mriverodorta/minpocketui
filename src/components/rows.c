@@ -260,7 +260,9 @@ void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_u
     }
     break;
   default: /* value and select */
-    if (p.value_text && *p.value_text)
+    if (p.value_glyph)
+      mp_ui_icon(ui, "glyph", p.value_glyph, ST(.fg = value_ink));
+    else if (p.value_text && *p.value_text)
       mp_ui_text(ui, "value", p.value_text, ST(.lines = 1, .fg = value_ink));
     break;
   }

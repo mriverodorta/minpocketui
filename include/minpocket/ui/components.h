@@ -96,6 +96,9 @@ typedef struct mp_ui_setting_row_props {
   const char *value_text;
   const char *note;   /* optional text before the value, e.g. "Running" */
   uint32_t note_rgb, note_focused_rgb; /* 0xRRGGBB; 0 = the value colour */
+  /* 2.0.0-pre.29 (MP_UI_FEATURE_SETTING_GLYPHS): an mp_ui_icon_id (a button glyph such as MP_UI_GLYPH_L2) shown as
+   * the value of a VALUE or SELECT row in place of value_text; 0 = none. */
+  uint16_t value_glyph;
 } mp_ui_setting_row_props;
 
 MP_UI_API void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_ui_setting_row_props *props);
@@ -113,6 +116,10 @@ MP_UI_API bool mp_ui_confirm_dialog(mp_ui *ui, const char *key, bool *open, cons
  * *value and closes; returns true when that changed *value. */
 MP_UI_API bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
                                    const mp_ui_choice *choices, unsigned count);
+/* 2.0.0-pre.29 (MP_UI_FEATURE_SETTING_GLYPHS): the choice dialog with an mp_ui_icon_id before each label (a button
+ * glyph for a button assignment); glyphs holds count ids, 0 = none for that choice; NULL is the plain dialog. */
+MP_UI_API bool mp_ui_choice_dialog_glyphs(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                                          const mp_ui_choice *choices, const uint16_t *glyphs, unsigned count);
 /* Menu dialog (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS): the same list for commands (Places, Actions): it opens on the
  * choice whose value is *value (the first one when none matches), and Accept returns true for every pick, also of
  * the choice it opened on, with the picked value in *value. */

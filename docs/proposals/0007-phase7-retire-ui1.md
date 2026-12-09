@@ -369,3 +369,13 @@ Owner answer: build it (pre.28 setting row).
 - While the keyboard is open the launcher sends every button to the Settings host (press and release; held
   directions repeat through the launcher). The password buffer is wiped after use.
 - With `/run/minpocket-ui1-settings` (v1 drawing) the same one-field flow uses the session keyboard, which leaves in M6.
+
+### 4c as built (2026-12-08)
+
+- Every Settings page is now drawn by UI 2: the Controls pages (controllers with their player choice, keyboard
+  shortcuts) and Audio diagnostics joined; v1 draws only with `/run/minpocket-ui1-settings` or when UI 2 cannot load.
+- Keyboard shortcuts show each assignment as its button glyph, and the button choice puts the glyph before each
+  button, as v1. For that UI 2 2.0.0-pre.29 adds `mp_ui_setting_row_props.value_glyph` and
+  `mp_ui_choice_dialog_glyphs()` (`MP_UI_FEATURE_SETTING_GLYPHS`).
+- Previews: the theme choice preview and the refresh-rate keep/revert were done in 4a; the status-size preview
+  (`status-scale-preview.c`) is not built into the launcher (a development leftover), so nothing to move.

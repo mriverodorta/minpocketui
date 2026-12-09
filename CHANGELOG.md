@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org); breaking changes
 are allowed during `2.0.0-pre.N`.
 
+## 2.0.0-pre.29 (2026-12-08)
+
+Phase 7, milestone 4c: the keyboard shortcut page of Settings (button glyphs as values).
+
+- Setting row: `value_glyph` (`MP_UI_FEATURE_SETTING_GLYPHS`) shows an icon id, such as a button glyph, as the value
+  of a value or select row in place of its text.
+- Choice dialog: `mp_ui_choice_dialog_glyphs()` draws an icon id before each choice's label.
+- Tests: `setting-row` (a glyph value draws; the glyph dialog picks and closes), `api` (feature list).
+
 ## 2.0.0-pre.28 (2026-12-08)
 
 Phase 7, milestone 4a: Settings drawn by UI 2 from the theme's markup.

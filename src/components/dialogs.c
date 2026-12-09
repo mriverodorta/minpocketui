@@ -54,7 +54,7 @@ void mp_ui_info_dialog(mp_ui *ui, const char *key, bool *open, const char *title
 
 /* menu: every pick counts (a command); otherwise only a pick that changes *value (a setting). */
 static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
-                           const mp_ui_choice *choices, unsigned count, bool menu) {
+                           const mp_ui_choice *choices, const uint16_t *glyphs, unsigned count, bool menu) {
   if (!ui || !open || !*open || !value || !choices || !count)
     return false;
   bool chosen = false;
@@ -86,6 +86,10 @@ static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *t
       }
       if (first && choices[i].value == *value)
         mp_ui_focus(ui, id);
+      if (glyphs && glyphs[i])
+        MP_UI_ROW(ui, "glyph", .w = MP_UI_PX(48), .align = MP_UI_ALIGN_CENTER) {
+          mp_ui_icon(ui, "icon", glyphs[i], NULL);
+        }
       mp_ui_text(ui, "label", choices[i].label ? choices[i].label : "", ST(.lines = 1));
       mp_ui_close(ui);
     }
@@ -96,12 +100,17 @@ static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *t
 
 bool mp_ui_choice_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
                          const mp_ui_choice *choices, unsigned count) {
-  return choices_dialog(ui, key, open, title, value, choices, count, false);
+  return choices_dialog(ui, key, open, title, value, choices, NULL, count, false);
+}
+
+bool mp_ui_choice_dialog_glyphs(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
+                                const mp_ui_choice *choices, const uint16_t *glyphs, unsigned count) {
+  return choices_dialog(ui, key, open, title, value, choices, glyphs, count, false);
 }
 
 bool mp_ui_menu_dialog(mp_ui *ui, const char *key, bool *open, const char *title, int *value,
                        const mp_ui_choice *choices, unsigned count) {
-  return choices_dialog(ui, key, open, title, value, choices, count, true);
+  return choices_dialog(ui, key, open, title, value, choices, NULL, count, true);
 }
 
 static void toggle_focus(mp_ui *ui, mp_ui_id a, mp_ui_id b) { mp_ui_focus(ui, mp_ui_has_focus(ui, a, false) ? b : a); }

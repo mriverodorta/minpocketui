@@ -205,6 +205,16 @@ markup `setting` node inside a row collection (the host's `component` callback p
 optional `note` (with its own colour) sits before the value. Screens with their own focus use the slider, select,
 switch, nav and value rows instead.
 
+Since 2.0.0-pre.29 (`MP_UI_FEATURE_SETTING_GLYPHS`) a value or select row can show an icon id as its value
+(`.value_glyph = MP_UI_GLYPH_L2`), for button assignments, and `mp_ui_choice_dialog_glyphs()` puts an icon id before
+each choice:
+
+```c
+static const uint16_t glyphs[] = {MP_UI_GLYPH_X, MP_UI_GLYPH_Y, MP_UI_GLYPH_L2};
+if (mp_ui_choice_dialog_glyphs(ui, "button", &open, "Delete", &value, buttons, glyphs, 3))
+  apply(value);
+```
+
 ## Legend bar
 
 ```c

@@ -619,3 +619,7 @@ Questions for review:
    MinPocket SDK package next to the app host?
 3. **Power.** The idle and video power run deferred from 6b runs at the 7a device check if the MP1 is on battery then,
    or stays deferred?
+
+Owner answer (2026-12-09): "Approved": the M7 design with the proposed answers (policy definitions private to the
+OS; the template in minpocketui `examples/app-template`; the deferred power run at the 7a device check if the MP1 is
+on battery then).

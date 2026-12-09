@@ -523,3 +523,39 @@ log line on a failed load; a battery value on the tray item; 6a then 6b).
   does not use (it draws Pixelarticons, the style on the device). The Icons setting is decided in 6b.
 - Moved to 6b: `status-bar.c` becomes the tray model (the UI 1 tray fallback still needs it until 6b), and the theme,
   controls and appearance data move into OS modules.
+
+### 6b as built (2026-12-09)
+
+Built in four steps, each on the device: 6b-1 tray, 6b-2 pages and overlays, 6b-3 Home, 6b-4 sources.
+
+- **Gone from the OS:**
+  - the v1 tray, the power dialog and its blurred backdrop, the volume panel, the v1 switcher, text entry and
+    notification painters, and the root keyboard;
+  - the v1 Home (painters, layout, captions, scene draw and keys, font tuner, developer inspector), `home.c`, and the
+    `/run/minpocket-ui1-home` flag;
+  - `scene-runtime.c` (the so.1 bridge);
+  - 15 v1 Home tests.
+- **What the launcher and `minpocket-library` compile now:** no `native/sdk/ui/*.c`, `ui.c`, `scene.c`, `style.c` or
+  `status-bar.c`.
+  - The controls policy (A/B swap, repeat timing), the appearance policy (animations, reduced motion, button hints)
+    and the task switcher's key model are in one OS module, `native/ui-policy.c`, not the two files proposed.
+  - The keyboard settings codec (`sdk/keyboard/settings.c`) stays, because the Settings rows still use it.
+  - Theme colours stay on the SDK core's `mp_theme_color`.
+  - Owner decision: the Typeface and Icons rows, values and packs stay; UI 2 font and icon styles come later.
+- **Failure path:** a UI 2 host that cannot load leaves a plain theme background and writes one line to the kernel
+  log and `/run/minpocket-ui2-failures` (`ui2-failure.c`). Unlike the proposal, Home does not retry at the next page
+  change; it retries only when the launcher restarts.
+- **Install and automation dialogs:** now UI 2 action dialogs. A accepts and B cancels; the v1 dialog started on
+  Cancel.
+- **Device results, build 0WyQDJjhv3:**
+  - Home boots snapshot → UI 2 in software → UI 2 on the GPU, with no UI 2 failures, and so.1 is never mapped.
+  - Every screen matches its earlier capture apart from the clock.
+  - With so.1 hidden (an empty file bind-mounted over it, launcher restarted), Home, Settings and the switcher work.
+    A game launch and exit was tested in the normal speed test, not with so.1 hidden; so.1 is not mapped in either
+    case.
+  - Home scrolling: 30 fps, 95 % of frames within 36 ms, launcher 14.0 % of a core (M1: 30 fps, 95 %, 20.7 %).
+  - Launcher RSS on Home: 32.7 MB (6b-3: 35.3 MB; M1: 39.0 MB).
+  - boot_a: 5,520,896 bytes (6a: 5,611,520). system_a: 10,215,424 bytes (6a: 10,248,192). The launcher binary is
+    unchanged in size, since the linker already dropped the unused v1 code.
+  - Speed test: Home 673.5 ms (baseline 666.5), boot-to-game 2132 ms (2372).
+- **Not measured (owner, 2026-12-09: deferred):** idle and video power. They need the device on battery.

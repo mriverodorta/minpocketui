@@ -623,3 +623,18 @@ Questions for review:
 Owner answer (2026-12-09): "Approved": the M7 design with the proposed answers (policy definitions private to the
 OS; the template in minpocketui `examples/app-template`; the deferred power run at the 7a device check if the MP1 is
 on battery then).
+
+### 7a as built (2026-12-09, waiting for owner confirmation)
+
+- The OS, the SDK and the system image no longer contain `libminpocket-ui.so.1`, its headers, `.pc`, ABI file,
+  examples or tests. The scene interpreter (`scene.c`), `ui.c`, `style.c`, the PocketKeys and SDK keyboard sources and
+  the vendored `clay.h` are gone. The never-linked UI 1-era screen framework (`native/screen`, `framework/screens`)
+  went too, because it was built only from those sources.
+- What the launcher still uses moved into OS-private headers: `ui-policy.h` (controls and appearance policy),
+  `task-switcher-model.h` (`mp_switcher_*` key model), `keyboard-settings.h/.c`, `home-model.h` (Home binding values).
+- The system-image packer fails the build if `libminpocket-ui.so.1` reappears. System image 9,986,048 bytes (6b:
+  10,215,424).
+- Device (build h4HHQ114): no so.1 file; renderer ends in `ui2`, no UI 2 failures; launcher RSS 32.6 MB; Home, rail,
+  Library, Settings, Apps captures match 6b except the clock; switcher dialog unchanged; File Manager, ScreenScraper,
+  Screenshots and Input+ start and close. Speed test medians: Home 673 ms (baseline 666.5), boot-to-game 2135 ms
+  (2372); all 6 runs good. The power run stays deferred (charger online).

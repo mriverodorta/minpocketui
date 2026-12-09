@@ -524,7 +524,7 @@ log line on a failed load; a battery value on the tray item; 6a then 6b).
 - Moved to 6b: `status-bar.c` becomes the tray model (the UI 1 tray fallback still needs it until 6b), and the theme,
   controls and appearance data move into OS modules.
 
-### 6b as built (2026-12-09)
+### 6b as built (2026-12-09, confirmed)
 
 Built in four steps, each on the device: 6b-1 tray, 6b-2 pages and overlays, 6b-3 Home, 6b-4 sources.
 

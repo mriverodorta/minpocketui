@@ -40,7 +40,8 @@ int mp_ui__text_px(const mp_ui *ui, const char *text, uint8_t type) {
 bool mp_ui__row_begin(mp_ui *ui, const char *key, const mp_ui_row_props *props) {
   mp_ui_id id = mp_ui_id_of(ui, key, 0);
   bool lit = mp_ui_has_focus(ui, id, true);
-  uint8_t ink = props->disabled ? MP_UI_C_FG_SUBTLE : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
+  /* Muted, as mp_ui_setting_row(): FG_SUBTLE is the value colour in the theme roles. */
+  uint8_t ink = props->disabled ? MP_UI_C_FG_MUTED : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SETTING), .px = MP_UI_SP_2,
                 .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BG,

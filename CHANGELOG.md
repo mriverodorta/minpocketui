@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.4.0 (unreleased)
+## 2.4.0 (2026-12-10)
 
 Adds only (`MP_UI_FEATURE_DATETIME`, symbol node `MINPOCKET_UI_2.4`), for manual date and time in MinPocket's
 Settings (proposal 0010).
@@ -16,7 +16,7 @@ Settings (proposal 0010).
 - Glyphs `MP_UI_GLYPH_UP` and `MP_UI_GLYPH_DOWN` (D-pad up and down) for legends.
 - Fix: `tests/test-input.c` declared a box with no style arguments, which `-Wpedantic -Werror` refuses.
 
-## 2.3.0 (unreleased)
+## 2.3.0 (not tagged; released with 2.4.0)
 
 Adds only (`MP_UI_FEATURE_RAIL_LIST`), for the MinPocket recovery screens.
 

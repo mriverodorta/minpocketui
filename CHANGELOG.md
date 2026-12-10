@@ -3,6 +3,11 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.2.0 (2026-12-09)
+
+Static linking for programs that cannot load the system library (the planned MinPocket recovery), and a smaller
+library. Adds only: no API or ABI change, every golden identical to 2.1.0. The same code as 2.2.0-pre.1.
+
 ## 2.2.0-pre.1 (2026-12-09)
 
 - Build option `static_library` (off by default): also builds and installs `libminpocket-ui.a`, the same objects as

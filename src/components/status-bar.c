@@ -50,11 +50,11 @@ static uint16_t item_glyph(const mp_ui_status_item *it) {
 static uint8_t item_meter(const mp_ui_status_item *it) {
   if (it->icon || (it->size && it->size < offsetof(mp_ui_status_item, meter_palette) + sizeof it->meter_palette))
     return MP_UI_STATUS_METER_NONE;
-  return it->meter <= MP_UI_STATUS_METER_WIFI ? it->meter : MP_UI_STATUS_METER_NONE;
+  return it->meter <= MP_UI_STATUS_METER_USB ? it->meter : MP_UI_STATUS_METER_NONE;
 }
 
 static int meter_w(uint8_t meter, int glyph) {
-  return meter == MP_UI_STATUS_METER_BATTERY ? glyph + 8 : meter == MP_UI_STATUS_METER_WIFI ? glyph + 2 : 0;
+  return meter == MP_UI_STATUS_METER_BATTERY ? glyph + 8 : meter == MP_UI_STATUS_METER_WIFI || meter == MP_UI_STATUS_METER_USB ? glyph + 2 : 0;
 }
 
 /* The Storm icon palette (MinPocket theme 0). */
@@ -73,6 +73,13 @@ static void paint_row(mp_ui_painter *p, int x, int y, const uint8_t *ink, int n,
     i = run;
   }
 }
+
+/* The USB trident on the Wi-Fi art's 24-pixel grid: the same rows (4-20) and two-pixel strokes. Bit x is column x. */
+static const uint32_t usb_art[24] = {
+    [4] = 0x001800,  [5] = 0x001800,  [6] = 0x007e00,  [7] = 0x007e00,  [8] = 0x001800,  [9] = 0x001800,
+    [10] = 0x0018f0, [11] = 0x0f18f0, [12] = 0x0f1860, [13] = 0x061860, [14] = 0x061fe0, [15] = 0x061fc0,
+    [16] = 0x07f800, [17] = 0x03f800, [18] = 0x001800, [19] = 0x003c00, [20] = 0x003c00,
+};
 
 /* The meter's art at the item's glyph size, as the v1 tray drew it: the battery glyph scaled from 48 px (to the full
  * glyph size at 42, else 6 px less), the Wi-Fi silhouette from 24 px to 6 px less, both nearest-neighbour, 4 px in
@@ -95,6 +102,18 @@ static void paint_meter(mp_ui_painter *p, int width, int height, void *user) {
       for (int col = 0; col < size; ++col)
         row_ink[col] = src[col * MP_UI__BATTERY_EDGE / size];
       paint_row(p, 4, (height - size) / 2 + row, row_ink, size, palette, alert);
+    }
+    return;
+  }
+  if (it->meter == MP_UI_STATUS_METER_USB) {
+    int size = height - 6;
+    if (size < 1 || size > 64)
+      return;
+    for (int row = 0; row < size; ++row) {
+      uint32_t bits = usb_art[row * 24 / size];
+      for (int col = 0; col < size; ++col)
+        row_ink[col] = bits >> (col * 24 / size) & 1u ? 5 : 0;
+      paint_row(p, 4, (height - size) / 2 + row, row_ink, size, palette, 0);
     }
     return;
   }

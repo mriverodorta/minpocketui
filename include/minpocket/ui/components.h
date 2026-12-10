@@ -227,7 +227,8 @@ MP_UI_API void mp_ui_hud(mp_ui *ui, const char *key, bool *visible, const mp_ui_
 typedef enum mp_ui_status_meter {
   MP_UI_STATUS_METER_NONE = 0,
   MP_UI_STATUS_METER_BATTERY, /* glyph_size + 8 wide; level = filled bars 0-3 */
-  MP_UI_STATUS_METER_WIFI     /* glyph_size + 2 wide; level = lit arcs 0-3 */
+  MP_UI_STATUS_METER_WIFI,    /* glyph_size + 2 wide; level = lit arcs 0-3 */
+  MP_UI_STATUS_METER_USB      /* 2.3.0 (MP_UI_FEATURE_RAIL_LIST): a cable connection, glyph_size + 2 wide */
 } mp_ui_status_meter;
 
 typedef enum mp_ui_status_meter_state {

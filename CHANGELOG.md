@@ -9,7 +9,7 @@ Adds only (`MP_UI_FEATURE_RAIL_LIST`), for the MinPocket recovery screens.
 
 - `mp_ui_rail_with()` with `mp_ui_rail_props.list`: the rail's items as a plain list from the top instead of sharing
   its height. `mp_ui_rail()` is unchanged.
-- Icon `MP_UI_ICON_USB` (MinPocket's own, `icons/usb.svg`).
+- Status meter `MP_UI_STATUS_METER_USB`: a cable connection, in the Wi-Fi meter's pixel art and palette.
 
 ## 2.2.1 (2026-12-09)
 

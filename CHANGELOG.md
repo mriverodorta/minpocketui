@@ -3,6 +3,14 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.2.0-pre.1 (2026-12-09)
+
+- Build option `static_library` (off by default): also builds and installs `libminpocket-ui.a`, the same objects as
+  the shared library with each function and data object in its own section, so a static program linked with
+  `--gc-sections` keeps only what it uses. `pkg-config --static` adds `-lm`. New tests `static` (a screen linked
+  from the archive renders and repaints a focus move) and `static-gc` (smaller than the whole archive). Checked on
+  glibc and musl (aarch64). The shared library, its ABI and the default build are unchanged.
+
 ## 2.1.0 (2026-12-09)
 
 Font and icon styles (proposal 0008, done): hosts give the engine a text face and an icon source, and every

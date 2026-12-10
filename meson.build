@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.1.0',
+  version: '2.2.0-pre.1',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -26,6 +26,12 @@ add_project_arguments(cc.get_supported_arguments(
   language: 'c')
 if host_system == 'linux'
   add_project_arguments('-D_POSIX_C_SOURCE=200809L', language: 'c')
+endif
+# 2.2.0: a static archive for programs that cannot load the system library (MinPocket recovery). Every function and
+# object gets its own section, so a static link with --gc-sections keeps only what the program reaches.
+build_static = get_option('static_library')
+if build_static
+  add_project_arguments(cc.get_supported_arguments('-ffunction-sections', '-fdata-sections'), language: 'c')
 endif
 
 subdir('include/minpocket/ui')
@@ -110,6 +116,18 @@ libminpocket_ui = shared_library('minpocket-ui',
   darwin_versions: [soversion, version_parts[0]],
   install: true)
 
+# The same objects as a static archive (option static_library). Static programs link it with
+# `pkg-config --static --libs minpocket-ui` and -static; the public API and its behaviour are the shared library's.
+if build_static
+  libminpocket_ui_static = static_library('minpocket-ui',
+    'src/version.c', 'src/features.c', version_h,
+    include_directories: public_inc,
+    link_whole: [core_lib, clay_lib],
+    dependencies: m_dep,
+    pic: false,
+    install: true)
+endif
+
 minpocket_ui_dep = declare_dependency(link_with: libminpocket_ui,
   include_directories: public_inc, sources: version_h)
 meson.override_dependency('minpocket-ui', minpocket_ui_dep)
@@ -118,6 +136,7 @@ import('pkgconfig').generate(libminpocket_ui,
   name: 'minpocket-ui',
   description: 'MinPocket UI: native C UI framework (tokens, components, layout, motion)',
   url: 'https://github.com/mriverodorta/minpocketui',
+  libraries_private: m_dep.found() ? ['-lm'] : [],
   version: full_version)
 
 # The theme markup compiler (docs/MARKUP.md)

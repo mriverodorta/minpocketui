@@ -2,3 +2,5 @@
 option('sdl', type: 'feature', value: 'auto', description: 'SDL2 desktop backend (development, Viewer)')
 option('examples', type: 'boolean', value: true, description: 'Build the examples')
 option('tests', type: 'boolean', value: true, description: 'Build and register the tests')
+option('static_library', type: 'boolean', value: false,
+  description: 'Also build and install libminpocket-ui.a for statically linked programs (each function in its own section, so the linker can drop what a program does not use)')

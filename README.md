@@ -117,7 +117,26 @@ To use another toolchain prefix, add a second cross file that overrides `[binari
 aarch64 host, also set `exe_wrapper` to the toolchain's `ld-musl-aarch64.so.1` and `needs_exe_wrapper = true` under
 `[properties]`.
 
-Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `tests`.
+Options (`meson configure build`): `sdl` (auto/enabled/disabled), `examples`, `tests`, `static_library`.
+
+### Static linking
+
+Programs that cannot load the system library, such as a recovery system, link the same release statically. Build
+with `-Dstatic_library=true`: `libminpocket-ui.a` is installed next to the shared library, with every function and
+data object in its own section. Link with `-static` and `--gc-sections`, and the program keeps only the components
+it uses and what they need:
+
+```sh
+meson setup build-static -Dsdl=disabled -Dstatic_library=true
+cc -Os -static -ffunction-sections -fdata-sections app.c $(pkg-config --static --cflags --libs minpocket-ui) \
+  -Wl,--gc-sections -o app
+```
+
+A small settings screen linked this way adds about 64 KB on aarch64 (musl), against about 260 KB for the whole
+library. The static archive is checked on glibc and musl (`static` and `static-gc` tests). Two things always stay in:
+the built-in tokens and icon masks, and, once a program calls `mp_ui_markup_declare()`, every node type the markup
+interpreter can create. The API, behaviour and LGPL terms are the shared library's; a program linked statically must
+let users relink it with a changed library (LGPL-2.1 section 6), for example by shipping its object files.
 
 ## Tests
 

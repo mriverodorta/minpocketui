@@ -27,6 +27,20 @@ test('markup', executable('test-markup', 'test-markup.c', dependencies: minpocke
 test('markup-compiler', py, args: [files('test-markup-compiler.py'), meson.current_build_dir() / 'markup-check.json'],
   suite: 'unit')
 
+# 2.2.0 static archive: a small screen linked statically with unused code dropped renders, and is smaller than the
+# same screen linked with the whole archive (GNU ld --gc-sections; Linux only).
+if build_static and host_system == 'linux'
+  static_dep = declare_dependency(link_with: libminpocket_ui_static, include_directories: public_inc,
+    sources: version_h, dependencies: m_dep)
+  static_shaken = executable('test-static', 'test-static.c', dependencies: static_dep,
+    link_args: ['-Wl,--gc-sections'])
+  static_whole = executable('test-static-whole', 'test-static.c', dependencies: m_dep,
+    include_directories: public_inc, link_whole: libminpocket_ui_static)
+  test('static', static_shaken, suite: 'unit')
+  test('static-gc', py, args: ['-c', 'import os,sys; a,b=os.path.getsize(sys.argv[1]),os.path.getsize(sys.argv[2]); print(a,b); sys.exit(0 if a < b*0.8 else 1)',
+    static_shaken, static_whole], suite: 'unit')
+endif
+
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
 foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts']
   test('golden-' + scene, test_goldens,

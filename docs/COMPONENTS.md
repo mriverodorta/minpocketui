@@ -282,6 +282,41 @@ The keyboard behaves as PocketKeys does today:
 
 One keyboard is open at a time. Its text is erased from memory when it closes and when the engine is destroyed.
 
+## Date and time picker (2.4.0)
+
+```c
+static mp_ui_datetime now = {2026, 12, 10, 14, 5}; /* the app's value; UI 2 never reads a clock */
+mp_ui_datetime_props when = {.size = sizeof(when), .min = {2026, 12, 1}, .max = {2099, 12, 31, 23, 59}};
+when.mode = MP_UI_DATETIME_DATE;
+if (mp_ui_datetime_field(ui, "date", "Date", &now, &when))
+  set_clock(&now); /* committed */
+when.mode = MP_UI_DATETIME_TIME;
+when.hour12 = !clock_24h;
+if (mp_ui_datetime_field(ui, "time", "Time", &now, &when))
+  set_clock(&now);
+```
+
+`MP_UI_FEATURE_DATETIME`. A date or a time entered field by field, in two separate pickers: a date picker (year,
+month, day) and a time picker (hour and minute, plus AM/PM with `hour12`). Each edits only its part of the
+`mp_ui_datetime` and keeps the rest; there is no combined picker. The value is a plain struct (proleptic Gregorian,
+24-hour, no seconds and no time zone): the app converts it and sets its clock.
+
+- `mp_ui_datetime_field`: a settings row whose value is `mp_ui_datetime_format`'s text ("2026-12-10", "14:05" or
+  "2:05 PM"). Accept opens the picker; it returns true once, when committed. `disabled` shows the row without opening.
+- `mp_ui_datetime_dialog`: the picker without a row, while `*open`; commit and cancel clear `*open`. A host that sets
+  `*open` itself calls `mp_ui_invalidate()` so the next frame shows it.
+- The picker is a modal panel (700 px) with the title, the fields, a message line and the legends. Each field shows
+  its value in a box at type `lg`, the selected one in the accent colours, with the values one step up and down at
+  type `sm` above and below it. Boxes size to the text face.
+- Left/Right move between fields and stop at the ends. Up selects the value shown above (one less), Down the one
+  below (one more), repeating while held; values wrap inside their field without carrying (59 minutes -> 00; December
+  -> January of the same year). The day follows the month's length, leap years included.
+- `min`/`max` (all zero = 1970-01-01 00:00 .. 9999-12-31 23:59): the year wraps between them and the value is clamped
+  into them on open and on every step, so the picker never shows a value it would refuse. A time is bounded only on
+  the range's first and last day. At the range's edge a field that cannot move shows no neighbour.
+- A or Start commits after `validate`, whose message (one line, 39 bytes) keeps the picker open; a step clears it.
+  B cancels and leaves the value untouched. Focus returns to the row.
+
 ## Collections (2.0.0-pre.6)
 
 `MP_UI_FEATURE_COLLECTIONS`: List, ListItem, EmptyState, Progress and Spinner, for long collections and work in
@@ -714,7 +749,7 @@ as in a scroll area). Scroll areas are unchanged.
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons
 (24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
-L2, R2, and (2.0.0-pre.7) Left and Right. `mp_ui_action_glyph()` gives
+L2, R2, (2.0.0-pre.7) Left and Right, and (2.4.0) Up and Down. `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.
 
 ## Text faces and icon sources (2.1.0)

@@ -25,7 +25,7 @@ ICONS = [
 ]
 # "@name": MinPocket's own icon, icons/name.svg next to glyphs.txt (LGPL-2.1-only).
 # mp_ui_icon_id order from MP_UI_GLYPH_A (append only).
-GLYPHS = ["A", "B", "X", "Y", "L", "R", "START", "SELECT", "L2", "R2", "LEFT", "RIGHT"]
+GLYPHS = ["A", "B", "X", "Y", "L", "R", "START", "SELECT", "L2", "R2", "LEFT", "RIGHT", "UP", "DOWN"]
 GLYPH_GRID, GLYPH_SCALE = 14, 2
 
 

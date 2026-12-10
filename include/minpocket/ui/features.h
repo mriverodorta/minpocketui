@@ -58,6 +58,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_TEXT_FACE = 33,           /* 2.1.0: glyphs.h mp_ui_set_text_face */
   MP_UI_FEATURE_ICON_SOURCE = 34,         /* 2.1.0: glyphs.h mp_ui_set_icon_source */
   MP_UI_FEATURE_RAIL_LIST = 35,           /* 2.3.0: mp_ui_rail_with() list layout; MP_UI_STATUS_METER_USB */
+  MP_UI_FEATURE_DATETIME = 36,            /* 2.4.0: date and time picker (mp_ui_datetime_*); MP_UI_GLYPH_UP/DOWN */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

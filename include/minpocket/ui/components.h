@@ -390,6 +390,57 @@ typedef struct mp_ui_text_field_props {
 MP_UI_API bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text, size_t capacity,
                                 const mp_ui_text_field_props *props);
 
+/* ---- Date and time picker (2.4.0, MP_UI_FEATURE_DATETIME) ----
+ * A date or a time entered field by field: Left/Right move between the fields, Up/Down step the focused field (with
+ * the engine's hold-to-repeat) and wrap inside it, A or Start sets, B cancels. The picker only ever shows a valid
+ * value inside min..max. UI 2 holds the value only: no time zone, clock or seconds. */
+
+/* A date and a time of day, proleptic Gregorian. A plain value: it has no size field and never grows. */
+typedef struct mp_ui_datetime {
+  int16_t year;   /* 1970..9999 */
+  uint8_t month;  /* 1..12 */
+  uint8_t day;    /* 1..the month's length */
+  uint8_t hour;   /* 0..23; 12-hour is display only */
+  uint8_t minute; /* 0..59 */
+} mp_ui_datetime;
+
+typedef enum mp_ui_datetime_mode {
+  MP_UI_DATETIME_DATE = 0, /* year, month, day; hour and minute are kept as they are */
+  MP_UI_DATETIME_TIME,     /* hour, minute (and AM/PM with hour12); the date is kept as it is */
+} mp_ui_datetime_mode;
+
+typedef struct mp_ui_datetime_props {
+  uint32_t size;       /* sizeof(mp_ui_datetime_props); 0 is accepted for literals */
+  uint8_t mode;        /* mp_ui_datetime_mode */
+  bool hour12;         /* 12-hour display with an AM/PM field; the value stays 24-hour */
+  bool disabled;       /* the row is shown and focusable but does not open */
+  const char *title;   /* the picker's title; NULL = "Date" or "Time" by mode */
+  const char *confirm; /* the A legend; NULL = "Set" */
+  const char *info;    /* text of the row's Info dialog (Y); NULL = no Info */
+  mp_ui_datetime min;  /* earliest value; all zero = 1970-01-01 00:00 */
+  mp_ui_datetime max;  /* latest value; all zero = 9999-12-31 23:59 */
+  /* Called on commit with the value: NULL commits it; a message keeps the picker open and shows it (one line, the
+   * first 39 bytes). */
+  const char *(*validate)(void *user, const mp_ui_datetime *value);
+  void *user;
+} mp_ui_datetime_props;
+
+/* A settings row with the formatted value (mp_ui_datetime_format). Accept opens the picker as a modal layer; A or
+ * Start commits (after the range and validate), B cancels, and focus returns to the row. *value is written only when
+ * committed, and only the mode's part of it. Returns true once, when it was committed. */
+MP_UI_API bool mp_ui_datetime_field(mp_ui *ui, const char *key, const char *label, mp_ui_datetime *value,
+                                    const mp_ui_datetime_props *props);
+
+/* The picker without a row: while *open it shows the picker; commit returns true once; commit and cancel clear *open
+ * and give focus back. *value is read when it opens and written only when committed. props may be NULL (a date). */
+MP_UI_API bool mp_ui_datetime_dialog(mp_ui *ui, const char *key, bool *open, mp_ui_datetime *value,
+                                     const mp_ui_datetime_props *props);
+
+/* The text a row shows: "2026-12-10" in date mode, "14:05" or "2:05 PM" in time mode. props may be NULL (a date).
+ * Writes at most capacity bytes with a terminating zero and returns the full length, as snprintf does. */
+MP_UI_API int mp_ui_datetime_format(const mp_ui_datetime *value, const mp_ui_datetime_props *props, char *out,
+                                    size_t capacity);
+
 /* ---- Collections (2.0.0-pre.6, MP_UI_FEATURE_COLLECTIONS) ---- */
 
 /* EmptyState: an icon, a title and a hint, centred in the space it is given (an empty folder, no screenshots yet). */

@@ -26,7 +26,8 @@ static const mp_ui_choice screen_off[] = {{"30 seconds", 30}, {"1 minute", 60}, 
 
 void settings_init(settings_model *m) {
   *m = (settings_model){.brightness = 100, .refresh_hz = 60, .screen_off_s = 0, .dim_first = true,
-                        .display_name = "Built-in screen"};
+                        .display_name = "Built-in screen",
+                        .clock_24h = true, .now = {2026, 12, 10, 14, 5}};
 }
 
 static void display_page(mp_ui *ui, settings_model *m) {
@@ -56,6 +57,21 @@ static void display_page(mp_ui *ui, settings_model *m) {
   }
 }
 
+/* Date and time (2.4.0): two independent rows, each opening its own picker. The app owns the value and the clock;
+ * the pickers only edit their part of it. */
+static void system_page(mp_ui *ui, settings_model *m) {
+  mp_ui_switch_row(ui, "auto-time", "Set time automatically", &m->auto_time,
+                   &(mp_ui_row_props){.info = "Takes the time from the network when connected."});
+  mp_ui_datetime_props when = {.size = sizeof(when), .disabled = m->auto_time, .min = {2026, 12, 1, 0, 0},
+                               .max = {2099, 12, 31, 23, 59}};
+  when.mode = MP_UI_DATETIME_DATE;
+  mp_ui_datetime_field(ui, "date", "Date", &m->now, &when);
+  when.mode = MP_UI_DATETIME_TIME;
+  when.hour12 = !m->clock_24h;
+  mp_ui_datetime_field(ui, "time", "Time", &m->now, &when);
+  mp_ui_switch_row(ui, "clock-24h", "24-hour clock", &m->clock_24h, NULL);
+}
+
 void settings_declare(mp_ui *ui, void *user) {
   settings_model *m = user;
   if (m->category >= CATEGORY_COUNT)
@@ -81,8 +97,10 @@ void settings_declare(mp_ui *ui, void *user) {
         MP_UI_PAGE(ui, "page", rail, .title = c->label, .icon = c->icon) {
           if (m->category == 0)
             display_page(ui, m);
+          else if (m->category == CATEGORY_COUNT - 1)
+            system_page(ui, m);
           else
-            mp_ui_value_row(ui, "empty", "This example only fills Display", NULL, NULL);
+            mp_ui_value_row(ui, "empty", "This example only fills Display and System", NULL, NULL);
         }
       }
     }

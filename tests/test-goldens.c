@@ -191,6 +191,23 @@ static void scene_dialog(mp_ui *ui, void *user) {
 }
 
 
+/* 2.4.0: the date and time pickers (proposal 0010) over a page; 720x360 keeps the goldens under the 1 MiB limit. */
+static void datetime_scene(mp_ui *ui, uint8_t mode, bool hour12) {
+  static mp_ui_datetime value = {2026, 12, 10, 14, 5};
+  static bool open = true;
+  open = true;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    mp_ui_text(ui, "behind", "Date & Time", NULL);
+    mp_ui_datetime_dialog(ui, "picker", &open, &value,
+                          &(mp_ui_datetime_props){.size = sizeof(mp_ui_datetime_props), .mode = mode, .hour12 = hour12,
+                                                  .min = {2026, 12, 1, 0, 0}, .max = {2099, 12, 31, 23, 59}});
+  }
+}
+static void scene_datetime_date(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_DATE, false); }
+static void scene_datetime_time(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, false); }
+static void scene_datetime_time12(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, true); }
+
+
 /* Toasts over a page: three shown (glyph, icon, long wrapped text) below a 46 px status area, a fourth queued. */
 static void scene_toasts(mp_ui *ui, void *user) {
   (void)user;
@@ -750,7 +767,9 @@ static const struct {
               {"picker", scene_picker, 640, 480}, {"screen-tone", scene_screen_tone, 640, 480},
               {"home", scene_home, 640, 480}, {"home-drawer", scene_home_drawer, 640, 480},
               {"home-shortcuts", scene_home_shortcuts, 640, 480}, {"markup-home", scene_markup, 640, 480},
-              {"markup-menu", scene_markup, 640, 480}};
+              {"markup-menu", scene_markup, 640, 480},
+              {"datetime-date", scene_datetime_date, 720, 360}, {"datetime-time", scene_datetime_time, 720, 360},
+              {"datetime-time12", scene_datetime_time12, 720, 360}};
 
 int main(int argc, char **argv) {
   if (argc != 4 && !(argc == 5 && !strncmp(argv[1], "markup-", 7))) {

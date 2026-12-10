@@ -35,9 +35,8 @@ by 400).
 
 ```c
 typedef enum mp_ui_datetime_mode {
-  MP_UI_DATETIME_DATE_TIME = 0, /* both: year, month, day, then hour, minute */
-  MP_UI_DATETIME_DATE,          /* year, month, day */
-  MP_UI_DATETIME_TIME,          /* hour, minute */
+  MP_UI_DATETIME_DATE = 0, /* year, month, day; hour and minute are kept as they are */
+  MP_UI_DATETIME_TIME,     /* hour, minute (and AM/PM); the date is kept as it is */
 } mp_ui_datetime_mode;
 
 typedef struct mp_ui_datetime_props {
@@ -45,7 +44,7 @@ typedef struct mp_ui_datetime_props {
   uint8_t mode;           /* mp_ui_datetime_mode */
   bool hour12;            /* 12-hour display with an AM/PM field; the value stays 24-hour */
   bool disabled;          /* the row is shown and focusable but does not open */
-  const char *title;      /* over the fields; NULL = "Date", "Time" or "Date and time" by mode */
+  const char *title;      /* over the fields; NULL = "Date" or "Time" by mode */
   const char *confirm;    /* Start's legend; NULL = "Set" */
   const char *info;       /* text of the row's Info dialog (Y); NULL = no Info */
   mp_ui_datetime min;     /* earliest value; all zero = 1970-01-01 00:00 */
@@ -70,8 +69,8 @@ MP_UI_API bool mp_ui_datetime_field(mp_ui *ui, const char *key, const char *labe
 MP_UI_API bool mp_ui_datetime_dialog(mp_ui *ui, const char *key, bool *open, mp_ui_datetime *value,
                                      const mp_ui_datetime_props *props);
 
-/* The text the row shows, for a host that shows the value elsewhere: "2026-12-10", "14:05" or "2:05 PM", or both
- * separated by a space by mode. Returns the length written (snprintf rules). */
+/* The text the row shows, for a host that shows the value elsewhere: "2026-12-10" (date mode), "14:05" or "2:05 PM"
+ * (time mode). Returns the length written (snprintf rules). */
 MP_UI_API int mp_ui_datetime_format(const mp_ui_datetime *value, const mp_ui_datetime_props *props, char *out,
                                     size_t capacity);
 ```
@@ -105,7 +104,7 @@ Field order: year, month, day (ISO order, as the row shows it), then hour, minut
 - `tests/test-datetime.c` (headless): wrap per field, leap years (2028-02-29, 2100-02-28, 2000-02-29), day clamp on
   month and year change, min/max clamp on open and on steps, 12-hour AM/PM mapping (00:xx = 12 AM, 12:xx = 12 PM),
   hold-to-repeat, validate message, cancel leaves the value untouched, the row returns true once, `mp_ui_datetime_format`.
-- Goldens: the picker in date mode and in time mode, 24- and 12-hour, at 960x720.
+- Goldens: the date picker, and the time picker at 24 and 12 hours, at 960x720.
 - An example in `examples/` and the ABI check with the new node.
 
 ## Order of work
@@ -139,3 +138,21 @@ Drawn with UI 2's own tokens, Monogram and dialog layer (a scratch program, not 
 the owner's review notes: the Settings rows, the date, 24-hour time, 12-hour time, and date and time with
 a message. The panel is 700 pixels wide (860 with date and time) so the four legends fit; values sit in 68-pixel
 boxes at type `lg`, neighbours at `sm`.
+
+### Owner decision on the mockups (2026-12-10)
+
+Date and time are two separate dialogs, opened from two independent Settings rows; there is no combined date-and-time
+dialog. The mode is DATE or TIME only, and each edits its own part of the value and keeps the rest. Otherwise the
+design is as the mockups show.
+
+### Milestone 1 as built (2026-12-10, library only)
+
+- `src/components/datetime.c`, API in `components.h`, `MP_UI_FEATURE_DATETIME` (36), node `MINPOCKET_UI_2.4`, glyphs
+  `MP_UI_GLYPH_UP`/`DOWN` (Left/Right mirrored on the diagonal). Version 2.4.0, not released.
+- Differences from the design above: no slide animation on a step (the value changes in place); Up selects the
+  value drawn above (one less) and Down the one below (one more), so the picture and the buttons agree; at the
+  range's edge a field that cannot move shows no neighbour; the validate message is one line of at most 39 bytes
+  (the picker's state lives in one 48-byte engine state entry). The panel is 700 px for both pickers.
+- Checks: test `datetime` (fields, wrap, leap years, range, 12-hour, repeat, cancel, validate, dialog, format),
+  goldens `datetime-date`, `datetime-time`, `datetime-time12` (720x360, the 1 MiB golden limit), smoke
+  `settings-headless-datetime`, ABI check. 80/80 with -Werror; static builds 82/82 on glibc and musl.

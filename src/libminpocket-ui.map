@@ -145,3 +145,10 @@ MINPOCKET_UI_2.3 {
   global:
     mp_ui_rail_with;
 } MINPOCKET_UI_2.1;
+
+MINPOCKET_UI_2.4 {
+  global:
+    mp_ui_datetime_dialog;
+    mp_ui_datetime_field;
+    mp_ui_datetime_format;
+} MINPOCKET_UI_2.3;

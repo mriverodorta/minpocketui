@@ -3,6 +3,19 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.4.0 (unreleased)
+
+Adds only (`MP_UI_FEATURE_DATETIME`, symbol node `MINPOCKET_UI_2.4`), for manual date and time in MinPocket's
+Settings (proposal 0010).
+
+- Date and time picker: `mp_ui_datetime_field()` (a settings row) and `mp_ui_datetime_dialog()` (without a row) open
+  a date picker (year, month, day) or a time picker (hour, minute, AM/PM with `hour12`) as a modal panel; Left/Right
+  choose the field, Up/Down step it with hold-to-repeat, values wrap, the day follows the month and leap years, and
+  `min`/`max` bound the value. `mp_ui_datetime_format()` gives the row's text. Test `datetime`, goldens
+  `datetime-date`, `datetime-time` and `datetime-time12`, the System page of the settings example.
+- Glyphs `MP_UI_GLYPH_UP` and `MP_UI_GLYPH_DOWN` (D-pad up and down) for legends.
+- Fix: `tests/test-input.c` declared a box with no style arguments, which `-Wpedantic -Werror` refuses.
+
 ## 2.3.0 (unreleased)
 
 Adds only (`MP_UI_FEATURE_RAIL_LIST`), for the MinPocket recovery screens.

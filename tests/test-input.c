@@ -150,7 +150,7 @@ typedef struct group_model {
 
 static void declare_group(mp_ui *ui, void *user) {
   group_model *m = user;
-  MP_UI_COL(ui, "root") {
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
     MP_UI_COL(ui, "group", .focus = MP_UI_FOCUS_GROUP) {
       m->group = mp_ui_last_id(ui);
       for (unsigned i = 0; i < 2; ++i) {

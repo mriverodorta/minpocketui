@@ -59,6 +59,8 @@ typedef enum mp_ui_icon_id {
   MP_UI_GLYPH_R2, /* 2.0.0-pre.5 */
   MP_UI_GLYPH_LEFT,  /* 2.0.0-pre.7: D-pad left and right */
   MP_UI_GLYPH_RIGHT, /* 2.0.0-pre.7 */
+  MP_UI_GLYPH_UP,    /* 2.4.0 (MP_UI_FEATURE_DATETIME): D-pad up and down */
+  MP_UI_GLYPH_DOWN,  /* 2.4.0 */
 } mp_ui_icon_id;
 
 /* An icon element. A FIT size is the icon's own size times the UI scale;

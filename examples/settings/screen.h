@@ -16,6 +16,9 @@ typedef struct settings_model {
   int screen_off_s; /* 0 = never */
   bool dim_first;
   char display_name[32]; /* edited with a TextField */
+  bool auto_time;        /* System: set the time automatically */
+  bool clock_24h;
+  mp_ui_datetime now;    /* System: edited with the date and time pickers (2.4.0) */
   bool confirm_reset;
   bool quit; /* BACK on the rail */
 } settings_model;

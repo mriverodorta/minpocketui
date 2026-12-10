@@ -19,11 +19,15 @@ typedef struct settings_model {
   bool auto_time;        /* System: set the time automatically */
   bool clock_24h;
   mp_ui_datetime now;    /* System: edited with the date and time pickers (2.4.0) */
+  bool updating;         /* System: the progress view of a pretend update (2.5.0) */
+  int update_percent;
   bool confirm_reset;
   bool quit; /* BACK on the rail */
 } settings_model;
 
 void settings_init(settings_model *model);
 void settings_declare(mp_ui *ui, void *model);
+/* Moves the pretend update on by one percent while it runs (call it about 30 times a second). */
+void settings_tick(mp_ui *ui, settings_model *model);
 
 #endif

@@ -82,6 +82,10 @@ MP_UI_API bool mp_ui_switch_row(mp_ui *ui, const char *key, const char *label, b
 /* A row that opens something: returns true when Accept was pressed. value may be NULL. */
 MP_UI_API bool mp_ui_nav_row(mp_ui *ui, const char *key, const char *label, const char *value,
                              const mp_ui_row_props *props);
+/* A button (2.5.0, MP_UI_FEATURE_BUTTON): its label in a box of its own width, for an action that is not a list
+ * entry. Focusable; Accept's legend is the label; returns true once when Accept was pressed. props: size and
+ * disabled only (a disabled button is muted and ignores Accept); NULL is enabled. */
+MP_UI_API bool mp_ui_button(mp_ui *ui, const char *key, const char *label, const mp_ui_row_props *props);
 /* A read-only row with a value. */
 MP_UI_API void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *value,
                                const mp_ui_row_props *props);
@@ -514,6 +518,33 @@ MP_UI_API void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props);
  * style may set the width (default: grow); the height is the slider track's. While busy, the engine declares again
  * about 30 times a second; with reduced motion the segment stays still in the middle. */
 MP_UI_API void mp_ui_progress(mp_ui *ui, const char *key, int percent, const mp_ui_style *style);
+
+/* ---- Progress view (2.5.0, MP_UI_FEATURE_PROGRESS_VIEW): the middle of a screen for a long task (a restore, an
+ * update), centred in the space it is given: a picture, the title (the step, or the result), a muted subtitle, then
+ * while running the bar, the percentage and a hint, and when done or failed a message and a button. The screen keeps
+ * its own tray, legend bar and Back. ---- */
+typedef enum mp_ui_progress_state {
+  MP_UI_PROGRESS_RUNNING = 0, /* the bar, the percentage and the hint */
+  MP_UI_PROGRESS_DONE,        /* the message and the button */
+  MP_UI_PROGRESS_FAILED,      /* the message in the danger colour and the button */
+} mp_ui_progress_state;
+
+typedef struct mp_ui_progress_view_props {
+  uint32_t size;            /* sizeof(mp_ui_progress_view_props); 0 is accepted for literals */
+  uint8_t state;            /* mp_ui_progress_state */
+  const mp_ui_image *image; /* above the title at its own size times the UI scale; NULL = none */
+  const char *title;        /* "Writing system", "Restored" */
+  const char *subtitle;     /* muted, under the title ("Version 0.1.0"); NULL = none */
+  int percent;              /* RUNNING: 0-100 shows the bar and the percentage; < 0 a busy bar and no percentage */
+  const char *hint;         /* RUNNING: muted, under the percentage ("Keep the device on."); NULL = none */
+  const char *message;      /* DONE and FAILED: what happened and what to do now; wraps; NULL = none */
+  const char *action;       /* DONE and FAILED: the button's label; NULL = no button */
+} mp_ui_progress_view_props;
+
+/* Returns true once when the button was pressed. While running the view holds focus and takes no buttons (Back and
+ * the rest go to the screen); when the state changes to done or failed, focus moves to the button. props may be NULL
+ * (an empty running view). */
+MP_UI_API bool mp_ui_progress_view(mp_ui *ui, const char *key, const mp_ui_progress_view_props *props);
 
 /* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
  * lit cell's colour). */

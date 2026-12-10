@@ -70,12 +70,57 @@ static void system_page(mp_ui *ui, settings_model *m) {
   when.hour12 = !m->clock_24h;
   mp_ui_datetime_field(ui, "time", "Time", &m->now, &when);
   mp_ui_switch_row(ui, "clock-24h", "24-hour clock", &m->clock_24h, NULL);
+  if (mp_ui_nav_row(ui, "update", "Install update", NULL, NULL)) {
+    m->updating = true;
+    m->update_percent = 0;
+  }
+}
+
+/* The pretend update's work, run by the host loop: an app reports its job's progress the same way, then tells the
+ * engine to declare again. */
+void settings_tick(mp_ui *ui, settings_model *m) {
+  if (m->updating && m->update_percent < 100) {
+    m->update_percent++;
+    mp_ui_invalidate(ui);
+  }
+}
+
+/* A long task on a screen of its own (2.5.0): the progress view in the middle, the legends at the bottom. */
+static void update_screen(mp_ui *ui, settings_model *m) {
+  bool done = m->update_percent >= 100;
+  MP_UI_COL(ui, "update", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    mp_ui_open(ui, "tray", 0, &(mp_ui_style){.h = MP_UI_PX(52)}); /* the system status bar on the device */
+    mp_ui_close(ui);
+    MP_UI_COL(ui, "body", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      if (done) {
+        mp_ui_handles(ui, MP_UI_ACT_BACK, "Done");
+        if (mp_ui_took(ui, MP_UI_ACT_BACK))
+          m->updating = false;
+      }
+      if (mp_ui_progress_view(ui, "progress",
+                              &(mp_ui_progress_view_props){
+                                  .size = sizeof(mp_ui_progress_view_props),
+                                  .state = done ? MP_UI_PROGRESS_DONE : MP_UI_PROGRESS_RUNNING,
+                                  .title = done ? "Updated" : "Installing update", .subtitle = "Version 2.5.0",
+                                  .percent = m->update_percent, .hint = "Keep the device on.",
+                                  .message = "Restart to use it.", .action = "Restart now"}))
+        m->updating = false;
+    }
+    mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(14)});
+    mp_ui_close(ui);
+  }
 }
 
 void settings_declare(mp_ui *ui, void *user) {
   settings_model *m = user;
   if (m->category >= CATEGORY_COUNT)
     m->category = 0;
+  if (m->updating) {
+    update_screen(ui, m);
+    return;
+  }
   MP_UI_COL(ui, "app", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
             .type = MP_UI_T_SM) {
     mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");

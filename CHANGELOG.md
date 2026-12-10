@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.5.0 (2026-12-10)
+
+Adds only (`MP_UI_FEATURE_BUTTON`, `MP_UI_FEATURE_PROGRESS_VIEW`, symbol node `MINPOCKET_UI_2.5`), for the MinPocket
+recovery's restore screen and any long task (proposal 0011).
+
+- Button: `mp_ui_button()`, one focusable action as wide as its label, for an action that is not a list entry. Test
+  `button`.
+- Progress view: `mp_ui_progress_view()`, the middle of a long-task screen, centred: a picture, the title, a subtitle,
+  then the bar, a large percentage and a hint while running, or a message and a button when done or failed (the
+  message in the danger colour). Test `progress-view`, goldens `progress-running`, `progress-done` and
+  `progress-failed`, the "Install update" row of the settings example and its smoke test.
+
 ## 2.4.0 (2026-12-10)
 
 Adds only (`MP_UI_FEATURE_DATETIME`, symbol node `MINPOCKET_UI_2.4`), for manual date and time in MinPocket's

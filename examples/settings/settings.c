@@ -52,6 +52,8 @@ static int run_headless(mp_ui *ui, settings_model *m, const char *actions, const
     mp_ui_step(ui, settings_declare, m, now);
     p += len + (p[len] == ',');
   }
+  for (int i = 0; i < 62; ++i) /* a pretend update, when one was started, stands at 62 % in the picture */
+    settings_tick(ui, m);
   now += 1000000;
   mp_ui_step(ui, settings_declare, m, now);
   /* The PPM shows the buffer as stored: rotated when an orientation is given. */
@@ -122,6 +124,9 @@ static int run_window(mp_ui *ui, settings_model *m, int scale, int max_frames) {
     }
     target.age = 1;
     int timeout = wait == MP_UI_IDLE ? -1 : (int)((wait + 999) / 1000);
+    if (m->updating && m->update_percent < 100 && (timeout < 0 || timeout > 33))
+      timeout = 33;
+    settings_tick(ui, m);
     if (max_frames > 0)
       timeout = 10;
     SDL_Event event;

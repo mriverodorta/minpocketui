@@ -40,6 +40,8 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_ICON_SOURCE:
   case MP_UI_FEATURE_RAIL_LIST:
   case MP_UI_FEATURE_DATETIME:
+  case MP_UI_FEATURE_BUTTON:
+  case MP_UI_FEATURE_PROGRESS_VIEW:
     return true;
   default:
     return false;

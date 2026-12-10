@@ -152,3 +152,9 @@ MINPOCKET_UI_2.4 {
     mp_ui_datetime_field;
     mp_ui_datetime_format;
 } MINPOCKET_UI_2.3;
+
+MINPOCKET_UI_2.5 {
+  global:
+    mp_ui_button;
+    mp_ui_progress_view;
+} MINPOCKET_UI_2.4;

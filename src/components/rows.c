@@ -209,6 +209,28 @@ bool mp_ui_nav_row(mp_ui *ui, const char *key, const char *label, const char *va
   return opened;
 }
 
+/* ---- Button (2.5.0) ---- */
+
+bool mp_ui_button(mp_ui *ui, const char *key, const char *label, const mp_ui_row_props *props_in) {
+  if (!ui || !key)
+    return false;
+  mp_ui_row_props props = mp_ui__row_props(props_in);
+  bool lit = mp_ui_has_focus(ui, mp_ui_id_of(ui, key, 0), true);
+  uint8_t ink = props.disabled ? MP_UI_C_FG_MUTED : lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG;
+  bool pressed = false;
+  MP_UI_ROW(ui, key, .h = MP_UI_FIXED(MP_UI_SZ_ROW_SETTING), .px = MP_UI_SP_8, .align = MP_UI_ALIGN_CENTER,
+            .justify = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE,
+            .border = MP_UI_B_1, .border_color = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BORDER, .fg = ink,
+            .type = MP_UI_T_SM, .transition = MP_UI__FOCUS_SPRING) {
+    if (!props.disabled) {
+      mp_ui_handles(ui, MP_UI_ACT_ACCEPT, label);
+      pressed = mp_ui_took(ui, MP_UI_ACT_ACCEPT);
+    }
+    mp_ui_text(ui, "label", label ? label : "", ST(.lines = 1));
+  }
+  return pressed;
+}
+
 void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *value,
                      const mp_ui_row_props *props_in) {
   if (!ui)

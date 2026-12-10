@@ -15,6 +15,8 @@ test('status-bar', executable('test-status-bar', 'test-status-bar.c', dependenci
 test('setting-row', executable('test-setting-row', 'test-setting-row.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('overlay-dialogs', executable('test-overlay-dialogs', 'test-overlay-dialogs.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('keyboard', executable('test-keyboard', 'test-keyboard.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('button', executable('test-button', 'test-button.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('progress-view', executable('test-progress-view', 'test-progress-view.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpocket_ui_dep), suite: 'unit')
@@ -43,7 +45,7 @@ if build_static and host_system == 'linux'
 endif
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12', 'progress-running', 'progress-done', 'progress-failed']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')
@@ -85,6 +87,9 @@ if get_option('examples')
   test('settings-headless-datetime', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-datetime.ppm',
            '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,accept,down,right,down'], suite: 'smoke')
+  test('settings-headless-progress', settings_example,
+    args: ['--headless', meson.current_build_dir() / 'settings-progress.ppm',
+           '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,down,down,down,accept'], suite: 'smoke')
   test('hello-headless', hello,
     args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke')
 endif

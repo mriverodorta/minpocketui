@@ -68,6 +68,38 @@ or its dialog has focus. `mp_ui_row_props`:
 | `mp_ui_nav_row(ui, key, label, value, props)` | optional value and `>` | Accept "Open"; returns `true` once when opened |
 | `mp_ui_value_row(ui, key, label, value, props)` | read-only value | Info only |
 
+## Button (2.5.0)
+
+```c
+if (mp_ui_button(ui, "restart", "Restart now", NULL))
+  restart();
+```
+
+One action that stands on its own, not an entry of a list (use `mp_ui_nav_row()` there). The box is a setting row high
+and as wide as its label; focused it takes a row's focus colours, otherwise the surface colour with a 1-pixel border.
+Accept's legend is the label. `props.disabled` mutes it and ignores Accept; the other row props are not used.
+
+## Progress view (2.5.0)
+
+```c
+bool done = job.finished, failed = job.error != NULL;
+if (mp_ui_progress_view(ui, "restore", &(mp_ui_progress_view_props){
+        .state = !done ? MP_UI_PROGRESS_RUNNING : failed ? MP_UI_PROGRESS_FAILED : MP_UI_PROGRESS_DONE,
+        .image = &brand, .title = done ? (failed ? "Not restored" : "Restored") : job.step,
+        .subtitle = "Version 0.1.0", .percent = job.percent, .hint = "Keep the device on.",
+        .message = failed ? job.error : "Restart to use it.", .action = "Restart now"}))
+  restart();
+```
+
+The middle of a screen for a long task, centred in the space it is given (proposal 0011): the picture at its own
+size, the title at type `lg`, the subtitle muted; then, while running, the Progress bar in a 560-pixel column, the
+percentage at `2xl` (none for a busy bar, `percent < 0`) and the hint; when done or failed, the message (in the danger
+colour when failed) and a Button. While running the view holds focus and takes no buttons, so Back and the rest go to
+the screen (a task that cannot be stopped declares nothing for them). When the state changes, focus moves once: to the
+button when there is one, otherwise to the view, so a dialog opened over it keeps its focus. The screen keeps its
+tray, its legend bar and its own Back ("Done"). The host changes `state` and `percent` outside a declaration, so it
+calls `mp_ui_invalidate()` after each change. The settings example's System page has a pretend update.
+
 ## Dialogs
 
 Dialogs are modal layers: a scrim dims everything below, the dialog fades in and out, focus stays inside until it

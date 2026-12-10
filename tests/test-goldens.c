@@ -203,6 +203,38 @@ static void datetime_scene(mp_ui *ui, uint8_t mode, bool hour12) {
                                                   .min = {2026, 12, 1, 0, 0}, .max = {2099, 12, 31, 23, 59}});
   }
 }
+/* 2.5.0: the progress view (proposal 0011) running, done and failed, with a 32x32 picture; 640x400. */
+static uint32_t mark_pixels[32 * 32];
+static void progress_scene(uint8_t state, mp_ui *ui) {
+  static mp_ui_image mark;
+  if (!mark.pixels) {
+    for (int y = 0; y < 32; ++y)
+      for (int x = 0; x < 32; ++x)
+        mark_pixels[y * 32 + x] = (x < 4 || x > 27 || y < 4 || y > 27) ? 0 : ((x / 4 + y / 4) % 2 ? 0xff7c6cf0u : 0xff22e5eeu);
+    mark = (mp_ui_image){.size = sizeof(mark), .pixels = mark_pixels, .width = 32, .height = 32, .stride = 32,
+                         .generation = 1};
+  }
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    mp_ui_progress_view(ui, "progress",
+                        &(mp_ui_progress_view_props){
+                            .size = sizeof(mp_ui_progress_view_props), .state = state, .image = &mark,
+                            .title = state == MP_UI_PROGRESS_RUNNING ? "Writing system"
+                                     : state == MP_UI_PROGRESS_DONE  ? "Restored"
+                                                                     : "Not restored",
+                            .subtitle = "Version 0.1.0", .percent = 62, .hint = "Keep the device on.",
+                            .message = state == MP_UI_PROGRESS_DONE ? "Restart to use it."
+                                                                    : "Could not write the system. Nothing was changed.",
+                            .action = state == MP_UI_PROGRESS_DONE ? "Restart now" : "Back to recovery"});
+    mp_ui_legend_bar(ui, "legend", NULL);
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(16)});
+    mp_ui_close(ui);
+  }
+}
+static void scene_progress_running(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_RUNNING, ui); }
+static void scene_progress_done(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_DONE, ui); }
+static void scene_progress_failed(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_FAILED, ui); }
+
 static void scene_datetime_date(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_DATE, false); }
 static void scene_datetime_time(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, false); }
 static void scene_datetime_time12(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, true); }
@@ -769,7 +801,10 @@ static const struct {
               {"home-shortcuts", scene_home_shortcuts, 640, 480}, {"markup-home", scene_markup, 640, 480},
               {"markup-menu", scene_markup, 640, 480},
               {"datetime-date", scene_datetime_date, 720, 360}, {"datetime-time", scene_datetime_time, 720, 360},
-              {"datetime-time12", scene_datetime_time12, 720, 360}};
+              {"datetime-time12", scene_datetime_time12, 720, 360},
+              {"progress-running", scene_progress_running, 640, 400},
+              {"progress-done", scene_progress_done, 640, 400},
+              {"progress-failed", scene_progress_failed, 640, 400}};
 
 int main(int argc, char **argv) {
   if (argc != 4 && !(argc == 5 && !strncmp(argv[1], "markup-", 7))) {

@@ -575,7 +575,7 @@ static void key_face(mp_ui *ui, const char *key, unsigned index, int w, const ch
   mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_PX(w), .h = MP_UI_PX(KEY_H)));
   mp_ui_open(ui, "face", 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_PX(KEY_H - 2), .justify = MP_UI_ALIGN_CENTER,
-                .align = MP_UI_ALIGN_CENTER, .type = MP_UI_T_LG,
+                .align = MP_UI_ALIGN_CENTER, .type = MP_UI_T_SM,
                 .bg = active ? MP_UI_C_ACCENT : dimmed ? MP_UI_C_BG : MP_UI_C_INPUT,
                 .fg = active ? MP_UI_C_ACCENT_FG : dimmed ? MP_UI_C_BORDER_STRONG : MP_UI_C_FG));
   mp_ui_text(ui, "label", label, ST(.lines = 1));

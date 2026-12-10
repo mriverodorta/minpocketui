@@ -3,6 +3,11 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.2.1 (2026-12-09)
+
+- Keyboard: key letters at type `sm` (scale 3, the UI 1 keyboard's size) instead of `lg`. At `lg` the 60-pixel text
+  cell was taller than the 49-pixel key, so descenders (g, j, p, q, y) ran past or into the key's bottom edge.
+
 ## 2.2.0 (2026-12-09)
 
 Static linking for programs that cannot load the system library (the planned MinPocket recovery), and a smaller

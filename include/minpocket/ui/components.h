@@ -58,6 +58,17 @@ typedef struct mp_ui_rail_item {
 MP_UI_API bool mp_ui_rail(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_rail_item *items,
                           unsigned count, mp_ui_id content);
 
+/* 2.3.0 (MP_UI_FEATURE_RAIL_LIST): the rail with options. By default the items share the rail's height; with list
+ * set they are a plain list from the top, one item's height each, for rails with few categories. */
+typedef struct mp_ui_rail_props {
+  uint32_t size; /* sizeof(mp_ui_rail_props); 0 is accepted for literals */
+  bool list;
+} mp_ui_rail_props;
+
+/* props may be NULL: the same as mp_ui_rail(). */
+MP_UI_API bool mp_ui_rail_with(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_rail_item *items,
+                               unsigned count, mp_ui_id content, const mp_ui_rail_props *props);
+
 /* ---- Rows ---- */
 
 /* Left/Right step the value; Accept opens an editor dialog. */

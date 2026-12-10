@@ -19,6 +19,7 @@ typedef struct model {
   int brightness, rate;
   bool dim, confirm, reset_done;
   int opened;
+  bool list;
   mp_ui_id rail, page, rows[4];
 } model;
 
@@ -33,7 +34,7 @@ static void declare(mp_ui *ui, void *user) {
     MP_UI_ROW(ui, "main", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
       m->page = mp_ui_id_of(ui, "page", 0);
       m->rail = mp_ui_id_of(ui, "rail", 0);
-      mp_ui_rail(ui, "rail", &m->category, items, 2, m->page);
+      mp_ui_rail_with(ui, "rail", &m->category, items, 2, m->page, &(mp_ui_rail_props){.list = m->list});
       MP_UI_PAGE(ui, "page", m->rail, .title = "Display") {
         mp_ui_slider_row(ui, "brightness", "Brightness", &m->brightness, 0, 100, 10, NULL);
         m->rows[0] = mp_ui_id_of(ui, "brightness", 0);
@@ -71,6 +72,10 @@ int main(void) {
   CHECK(mp_ui_last_error(ui) == 0);
   CHECK(mp_ui_has_focus(ui, m.rail, true)); /* starts on the selected category */
 
+  CHECK(mp_ui_has(MP_UI_FEATURE_RAIL_LIST));
+  m.list = true; /* the list layout keeps the same focus and selection behaviour */
+  mp_ui_invalidate(ui);
+  mp_ui_step(ui, declare, &m, now);
   press(ui, &m, MP_UI_ACT_DOWN); /* selection follows focus */
   CHECK(m.category == 1);
   press(ui, &m, MP_UI_ACT_UP);

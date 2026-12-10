@@ -47,6 +47,7 @@ typedef enum mp_ui_icon_id {
   MP_UI_ICON_DOWNLOAD,
   MP_UI_ICON_TASK, /* Pixelarticons clipboard-note */
   MP_UI_ICON_WARNING, /* Pixelarticons warning-diamond */
+  MP_UI_ICON_USB,     /* 2.3.0 (MP_UI_FEATURE_RAIL_LIST): MinPocket's own, icons/usb.svg */
   MP_UI_GLYPH_A = 0x100,
   MP_UI_GLYPH_B,
   MP_UI_GLYPH_X,

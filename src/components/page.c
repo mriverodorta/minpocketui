@@ -39,8 +39,14 @@ void mp_ui_page_end(mp_ui *ui) {
 
 bool mp_ui_rail(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_rail_item *items, unsigned count,
                 mp_ui_id content) {
+  return mp_ui_rail_with(ui, key, selected, items, count, content, NULL);
+}
+
+bool mp_ui_rail_with(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_rail_item *items, unsigned count,
+                     mp_ui_id content, const mp_ui_rail_props *props) {
   if (!ui || !selected || !items || !count)
     return false;
+  bool list = props && props->list;
   unsigned before = *selected;
   if (*selected >= count)
     *selected = count - 1;
@@ -62,10 +68,10 @@ bool mp_ui_rail(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_rail
   unsigned *info_item = mp_ui__state_get(ui, mp_ui__hash_bytes(rail_id, "info-item", 9), sizeof(unsigned), NULL);
 
   MP_UI_ROW(ui, key, .h = MP_UI_GROW(1), .fg = MP_UI_C_FG) {
-    MP_UI_COL(ui, "items", .w = MP_UI_PX(width), .h = MP_UI_GROW(1), .pt = MP_UI_SP_0, .clip = 1,
+    MP_UI_COL(ui, "items", .w = MP_UI_PX(width), .h = MP_UI_GROW(1), .pt = MP_UI_SP_0, .gap = list ? MP_UI_SP_1_5 : MP_UI_SP_UNSET, .clip = 1,
               .focus = MP_UI_FOCUS_GROUP, .type = MP_UI_T_SM) {
       for (unsigned i = 0; i < count; ++i) {
-        mp_ui_open(ui, "cell", i, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_1_5));
+        mp_ui_open(ui, "cell", i, ST(.w = MP_UI_GROW(1), .h = list ? MP_UI_FIT : MP_UI_GROW(1), .pl = MP_UI_SP_1_5));
         mp_ui_id item_id = mp_ui_id_of(ui, "item", 0);
         bool lit = mp_ui_has_focus(ui, item_id, false);
         int item_w = width - 3 * inset;

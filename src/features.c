@@ -38,6 +38,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_STATUS_METERS:
   case MP_UI_FEATURE_TEXT_FACE:
   case MP_UI_FEATURE_ICON_SOURCE:
+  case MP_UI_FEATURE_RAIL_LIST:
     return true;
   default:
     return false;

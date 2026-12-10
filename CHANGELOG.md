@@ -3,6 +3,14 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.3.0 (unreleased)
+
+Adds only (`MP_UI_FEATURE_RAIL_LIST`), for the MinPocket recovery screens.
+
+- `mp_ui_rail_with()` with `mp_ui_rail_props.list`: the rail's items as a plain list from the top instead of sharing
+  its height. `mp_ui_rail()` is unchanged.
+- Icon `MP_UI_ICON_USB` (MinPocket's own, `icons/usb.svg`).
+
 ## 2.2.1 (2026-12-09)
 
 - Keyboard: key letters at type `sm` (scale 3, the UI 1 keyboard's size) instead of `lg`. At `lg` the 60-pixel text

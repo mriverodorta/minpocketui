@@ -46,6 +46,9 @@ icons when focus leaves; the width animates with the snappy spring. Selection fo
 Info opens the item's description when `info` is set. On the first declaration the selected item takes focus.
 `mp_ui_id_child()` names an element that is declared later in the same callback.
 
+With few categories, `mp_ui_rail_with(ui, "rail", &category, items, count, page, &(mp_ui_rail_props){.list = true})`
+keeps each item one row high, listed from the top (2.3.0, `MP_UI_FEATURE_RAIL_LIST`).
+
 ## Rows
 
 Every row is a focusable line with the setting's label on the left and its control on the right, highlighted while it

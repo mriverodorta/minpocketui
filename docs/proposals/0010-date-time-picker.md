@@ -80,11 +80,11 @@ MP_UI_API int mp_ui_datetime_format(const mp_ui_datetime *value, const mp_ui_dat
 
 A modal panel over the scrim, as the edit dialogs: the title, then the fields in one row, then the message line and
 the legends. Each field is a column: the previous value (muted) above, the current value in an input box, the next
-value (muted) below. The focused field's box uses the focus colours and shows small up and down chevrons. Separators
+value (muted) below. The focused field's box uses the accent colours and its neighbours are brighter. Separators
 between the fields: `-` in the date and `:` in the time; the date and time groups have a wider gap. Text at type `lg`
 for the current values and `sm` for the neighbours, sized to fit like the 2.2.1 keyboard keys. A value step slides
-the column by one line with the motion tokens (none with reduced motion). Legends bottom right: D-pad Up/Down
-"Change", Left/Right "Field", A "Set", B "Cancel" (A and B follow the action swap like the other dialogs).
+the column by one line with the motion tokens (none with reduced motion). Legends bottom right: D-pad Up/Down (new
+glyphs `MP_UI_GLYPH_UP` and `MP_UI_GLYPH_DOWN`) "Change", Left/Right "Field", A "Set", B "Cancel" (A and B follow the action swap like the other dialogs).
 
 Field order: year, month, day (ISO order, as the row shows it), then hour, minute and AM/PM. Months show as numbers
 01..12, as the row does.
@@ -123,3 +123,19 @@ Field order: year, month, day (ISO order, as the row shows it), then hour, minut
 3. Month as numbers 01..12 (proposed) or as short names (Jan..Dec)?
 4. Where this goes in the plan: the request mentioned "milestone 2a"; which milestone is meant, and should this come
    before or after it?
+
+## Owner answers (2026-12-10)
+
+1. A separate release, 2.4.0.
+2. Dates always year-month-day.
+3. Months as numbers 01..12.
+4. No dependency on other plans: build the component and release it; the owner tells the other sessions when it is
+   done.
+5. Mockups of the design before any build.
+
+## Mockups (2026-12-10)
+
+Drawn with UI 2's own tokens, Monogram and dialog layer (a scratch program, not the component), kept with
+the owner's review notes: the Settings rows, the date, 24-hour time, 12-hour time, and date and time with
+a message. The panel is 700 pixels wide (860 with date and time) so the four legends fit; values sit in 68-pixel
+boxes at type `lg`, neighbours at `sm`.

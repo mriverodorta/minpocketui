@@ -142,6 +142,55 @@ static int test_focus(void) {
   return 0;
 }
 
+/* ---- A group remembers its element however long focus is away ---- */
+
+typedef struct group_model {
+  mp_ui_id group, second, outside;
+} group_model;
+
+static void declare_group(mp_ui *ui, void *user) {
+  group_model *m = user;
+  MP_UI_COL(ui, "root") {
+    MP_UI_COL(ui, "group", .focus = MP_UI_FOCUS_GROUP) {
+      m->group = mp_ui_last_id(ui);
+      for (unsigned i = 0; i < 2; ++i) {
+        mp_ui_open(ui, "row", i, ROW_STYLE);
+        if (i == 1)
+          m->second = mp_ui_last_id(ui);
+        mp_ui_close(ui);
+      }
+    }
+    mp_ui_open(ui, "outside", 0, ROW_STYLE);
+    m->outside = mp_ui_last_id(ui);
+    mp_ui_close(ui);
+  }
+}
+
+static int test_group_memory(void) {
+  static uint32_t pixels[200 * 240];
+  mp_ui_target target = {.size = sizeof target, .pixels = pixels, .width = 200, .height = 240};
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 200, .height = 240});
+  CHECK(ui);
+  group_model m = {0};
+  step(ui, declare_group, &m);
+  press(ui, MP_UI_ACT_DOWN);
+  step(ui, declare_group, &m);
+  CHECK(mp_ui_focused(ui) == m.second);
+  mp_ui_focus(ui, m.outside);
+  for (int frame = 0; frame < 8; ++frame) { /* state not touched is swept at render */
+    now += 100000;
+    mp_ui_invalidate(ui);
+    step(ui, declare_group, &m);
+    mp_ui_render(ui, &target, NULL, 0);
+  }
+  CHECK(mp_ui_focused(ui) == m.outside);
+  mp_ui_focus(ui, m.group);
+  step(ui, declare_group, &m);
+  CHECK(mp_ui_focused(ui) == m.second);
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 /* ---- Controls policy ---- */
 
 static int test_controls(void) {
@@ -328,7 +377,7 @@ static int test_icons(void) {
 }
 
 int main(void) {
-  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons() || test_icon_fit() || test_empty_picture())
+  if (test_focus() || test_controls() || test_scroll() || test_motion() || test_icons() || test_icon_fit() || test_empty_picture() || test_group_memory())
     return 1;
   puts("input ok");
   return 0;

@@ -9,6 +9,8 @@ Adds only (`MP_UI_FEATURE_RAIL_LIST`), for the MinPocket recovery screens.
 
 - `mp_ui_rail_with()` with `mp_ui_rail_props.list`: the rail's items as a plain list from the top instead of sharing
   its height. `mp_ui_rail()` is unchanged.
+- Fix: a focus group forgot its last focused element a few frames after focus left it, so Back to a rail landed on
+  the first item.
 - Status meter `MP_UI_STATUS_METER_USB`: a cable connection, in the Wi-Fi meter's pixel art and palette.
 
 ## 2.2.1 (2026-12-09)

@@ -455,6 +455,10 @@ static int32_t resolve(mp_ui *ui, int32_t n) {
 
 bool mp_ui__focus_fixup(mp_ui *ui) {
   mp_ui_id before = ui->focus_id;
+  /* A declared group keeps its memory while focus is elsewhere: state not touched for a few frames is dropped. */
+  for (int32_t i = 0; i < ui->node_count; ++i)
+    if (ui->nodes[i].style.focus & MP_UI_FOCUS_GROUP)
+      (void)group_memory(ui, ui->nodes[i].id);
   if (ui->focus_request) {
     int32_t r = resolve(ui, mp_ui__find_node(ui, ui->focus_request));
     if (r >= 0)

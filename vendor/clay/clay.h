@@ -1,6 +1,6 @@
 // VERSION: 0.14
-// MODIFIED by the MinPocket UI project; this is not the original upstream file.
-// See vendor/clay/README.md and vendor/clay/patches/ for every change.
+// MODIFIED for MinPocket (https://github.com/mriverodorta/minpocket-clay, branch minpocket); this is not the
+// original upstream file. MINPOCKET.md lists every change.
 
 /*
     NOTE: In order to use this library you must define
@@ -899,6 +899,8 @@ CLAY_DLL_EXPORT void Clay_SetQueryScrollOffsetFunction(Clay_Vector2 (*queryScrol
 CLAY_DLL_EXPORT Clay_RenderCommand * Clay_RenderCommandArray_Get(Clay_RenderCommandArray* array, int32_t index);
 // Enables and disables Clay's internal debug tools.
 // This state is retained and does not need to be set each frame.
+// MinPocket: when CLAY_DISABLE_DEBUG_VIEW is defined with CLAY_IMPLEMENTATION, the debug view is not compiled in and
+// debug mode always stays off.
 CLAY_DLL_EXPORT void Clay_SetDebugModeEnabled(bool enabled);
 // Returns true if Clay's internal debug tools are currently enabled.
 CLAY_DLL_EXPORT bool Clay_IsDebugModeEnabled(void);
@@ -3097,6 +3099,7 @@ CLAY_DLL_EXPORT Clay_ElementIdArray Clay_GetPointerOverIds(void) {
     return Clay_GetCurrentContext()->pointerOverIds;
 }
 
+#ifndef CLAY_DISABLE_DEBUG_VIEW // MinPocket: define it to leave the debug view out of the build
 #pragma region DebugTools
 Clay_Color CLAY__DEBUGVIEW_COLOR_1 = {58, 56, 52, 255};
 Clay_Color CLAY__DEBUGVIEW_COLOR_2 = {62, 60, 58, 255};
@@ -3786,6 +3789,7 @@ void Clay__RenderDebugView(void) {
     }
 }
 #pragma endregion
+#endif // CLAY_DISABLE_DEBUG_VIEW
 
 uint32_t Clay__debugViewWidth = 400;
 Clay_Color Clay__debugViewHighlightColor = { 168, 66, 28, 100 };
@@ -4182,11 +4186,13 @@ Clay_RenderCommandArray Clay_EndLayout(void) {
     Clay_Context* context = Clay_GetCurrentContext();
     Clay__CloseElement();
     bool elementsExceededBeforeDebugView = context->booleanWarnings.maxElementsExceeded;
+#ifndef CLAY_DISABLE_DEBUG_VIEW
     if (context->debugModeEnabled && !elementsExceededBeforeDebugView) {
         context->warningsEnabled = false;
         Clay__RenderDebugView();
         context->warningsEnabled = true;
     }
+#endif
     if (context->booleanWarnings.maxElementsExceeded) {
         Clay_String message;
         if (!elementsExceededBeforeDebugView) {
@@ -4296,7 +4302,12 @@ Clay_ElementData Clay_GetElementData(Clay_ElementId id){
 CLAY_WASM_EXPORT("Clay_SetDebugModeEnabled")
 void Clay_SetDebugModeEnabled(bool enabled) {
     Clay_Context* context = Clay_GetCurrentContext();
+#ifdef CLAY_DISABLE_DEBUG_VIEW
+    (void)enabled; // no debug view in this build: debug mode stays off
+    context->debugModeEnabled = false;
+#else
     context->debugModeEnabled = enabled;
+#endif
 }
 
 CLAY_WASM_EXPORT("Clay_IsDebugModeEnabled")

@@ -6,7 +6,7 @@ It includes the following components under their own licences. Their licence fil
 
 | Component | Version | Licence | Where | Use |
 |---|---|---|---|---|
-| [Clay](https://github.com/nicbarker/clay) by Nic Barker | 0.14, modified (see `vendor/clay/README.md`) | zlib (`vendor/clay/LICENSE.md`) | `vendor/clay/` | Private flex layout solver, compiled into the library. Not part of the API or ABI |
+| [Clay](https://github.com/nicbarker/clay) by Nic Barker | 0.14, modified: the MinPocket fork [minpocket-clay](https://github.com/mriverodorta/minpocket-clay) (see `vendor/clay/README.md`) | zlib (`vendor/clay/LICENSE.md`) | `vendor/clay/` | Private flex layout solver, compiled into the library. Not part of the API or ABI |
 | [Monogram](https://datagoblin.itch.io/monogram) by Vinícius Menézio | 1.1.0 | CC0 1.0 Universal (`fonts/monogram/CC0-1.0.txt`) | `fonts/monogram/` | Default bitmap font, compiled into the library |
 | [Pixelarticons](https://github.com/halfmage/pixelarticons) by Gerrit Halfmann | 2.4.2, 16 of the SVGs (see `vendor/pixelarticons/README.md`) | MIT (`vendor/pixelarticons/LICENSE`) | `vendor/pixelarticons/` | Icons, rasterised at build time to 1-bit masks compiled into the library |
 

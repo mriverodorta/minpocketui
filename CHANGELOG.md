@@ -10,6 +10,12 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   `--gc-sections` keeps only what it uses. `pkg-config --static` adds `-lm`. New tests `static` (a screen linked
   from the archive renders and repaints a focus move) and `static-gc` (smaller than the whole archive). Checked on
   glibc and musl (aarch64). The shared library, its ABI and the default build are unchanged.
+- Clay now comes from the MinPocket fork [minpocket-clay](https://github.com/mriverodorta/minpocket-clay) (branch
+  `minpocket`, commit `8c225b5`): Clay 0.14 with the three earlier patches as fork commits, plus
+  `CLAY_DISABLE_DEBUG_VIEW`, which the library now defines. Clay's debug view, never used but always reachable, is
+  no longer compiled in: about 40 KB less code in the shared library (release build) and about 20 KB less in a
+  static program. `vendor/clay/patches/` is gone; the fork's `MINPOCKET.md` lists the changes. Layout and every
+  golden are unchanged.
 
 ## 2.1.0 (2026-12-09)
 

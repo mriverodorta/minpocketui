@@ -61,6 +61,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_DATETIME = 36,            /* 2.4.0: date and time picker (mp_ui_datetime_*); MP_UI_GLYPH_UP/DOWN */
   MP_UI_FEATURE_BUTTON = 37,              /* 2.5.0: mp_ui_button() */
   MP_UI_FEATURE_PROGRESS_VIEW = 38,       /* 2.5.0: mp_ui_progress_view() */
+  MP_UI_FEATURE_FOCUS_WRAP = 39,          /* 2.6.0: MP_UI_FOCUS_WRAP; pages and the rail wrap Up/Down */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

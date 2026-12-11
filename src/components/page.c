@@ -14,7 +14,7 @@ void mp_ui_page_begin(mp_ui *ui, const char *key, const mp_ui_page_props *props,
   }
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_3,
-                .focus = MP_UI_FOCUS_GROUP));
+                .focus = MP_UI_FOCUS_GROUP | MP_UI_FOCUS_WRAP)); /* 2.6.0: Up/Down wrap and stay in the page */
   if (back_to) {
     mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
     if (mp_ui_took(ui, MP_UI_ACT_BACK))
@@ -69,7 +69,7 @@ bool mp_ui_rail_with(mp_ui *ui, const char *key, unsigned *selected, const mp_ui
 
   MP_UI_ROW(ui, key, .h = MP_UI_GROW(1), .fg = MP_UI_C_FG) {
     MP_UI_COL(ui, "items", .w = MP_UI_PX(width), .h = MP_UI_GROW(1), .pt = MP_UI_SP_0, .gap = list ? MP_UI_SP_1_5 : MP_UI_SP_UNSET, .clip = 1,
-              .focus = MP_UI_FOCUS_GROUP, .type = MP_UI_T_SM) {
+              .focus = MP_UI_FOCUS_GROUP | MP_UI_FOCUS_WRAP, .type = MP_UI_T_SM) {
       for (unsigned i = 0; i < count; ++i) {
         mp_ui_open(ui, "cell", i, ST(.w = MP_UI_GROW(1), .h = list ? MP_UI_FIT : MP_UI_GROW(1), .pl = MP_UI_SP_1_5));
         mp_ui_id item_id = mp_ui_id_of(ui, "item", 0);

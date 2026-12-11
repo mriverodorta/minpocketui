@@ -48,6 +48,9 @@ typedef enum mp_ui_text_align { MP_UI_TEXT_START = 0, MP_UI_TEXT_CENTER, MP_UI_T
 enum {
   MP_UI_FOCUSABLE = 1u << 0,  /* the element can hold focus */
   MP_UI_FOCUS_GROUP = 1u << 1, /* remembers its last focused descendant; moving or focusing into the group lands there */
+  /* 2.6.0 (MP_UI_FEATURE_FOCUS_WRAP): Up/Down from a descendant stay inside the element; past the last row Down goes
+   * to the first and past the first Up goes to the last. Left/Right are not affected. */
+  MP_UI_FOCUS_WRAP = 1u << 2,
 };
 /* 2.0.0-pre.3: style.scroll. */
 typedef enum mp_ui_scroll {

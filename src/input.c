@@ -349,20 +349,57 @@ static int64_t direction_score(mp_ui_rect f, mp_ui_rect c, uint8_t action) {
   return overlap ? primary * 4 + cross : 1000000 + primary * 4 + cross * 2;
 }
 
+/* 2.6.0: the nearest MP_UI_FOCUS_WRAP ancestor of f inside its layer, for Up/Down; -1 when none. */
+static int32_t prev_wrap_of(const mp_ui *ui, int32_t f, uint8_t action) {
+  if (action != MP_UI_ACT_UP && action != MP_UI_ACT_DOWN)
+    return -1;
+  for (int32_t g = ui->prev[f].parent; g >= 0; g = ui->prev[g].parent) {
+    if (ui->prev[g].focus & MP_UI_FOCUS_WRAP)
+      return g;
+    if (ui->prev[g].layer == MP_UI_LAYER_MODAL)
+      break; /* a wrap outside a dialog does not hold the dialog's rows */
+  }
+  return -1;
+}
+
+/* 2.6.0: wrapping past an end lands on the far end: Down on the topmost candidate, Up on the bottommost, the one
+ * nearest f's column first. Lower is better. */
+static int64_t wrap_score(mp_ui_rect f, mp_ui_rect c, uint8_t action) {
+  int64_t fcx = f.x * 2 + f.w, ccx = c.x * 2 + c.w;
+  int64_t cross = ccx > fcx ? ccx - fcx : fcx - ccx;
+  int64_t primary = action == MP_UI_ACT_DOWN ? (int64_t)c.y : -(int64_t)(c.y + c.h);
+  return (primary + 0x40000000LL) * 0x100000LL + cross;
+}
+
 static void move_focus(mp_ui *ui, uint8_t action) {
   int32_t f = find_prev(ui, ui->focus_id);
   if (f < 0)
     return;
   int32_t scope = prev_layer_of(ui, f);
+  int32_t wrap = prev_wrap_of(ui, f, action);
   int32_t best = -1;
   int64_t best_score = INT64_MAX;
   for (int32_t i = 0; i < ui->prev_count; ++i) {
     if (i == f || !(ui->prev[i].focus & MP_UI_FOCUSABLE) || prev_layer_of(ui, i) != scope)
       continue;
+    if (wrap >= 0 && !prev_inside(ui, i, wrap))
+      continue;
     int64_t score = direction_score(ui->prev[f].box, ui->prev[i].box, action);
     if (score >= 0 && score < best_score) {
       best_score = score;
       best = i;
+    }
+  }
+  if (best < 0 && wrap >= 0) {
+    for (int32_t i = 0; i < ui->prev_count; ++i) {
+      if (i == f || !(ui->prev[i].focus & MP_UI_FOCUSABLE) || prev_layer_of(ui, i) != scope ||
+          !prev_inside(ui, i, wrap))
+        continue;
+      int64_t score = wrap_score(ui->prev[f].box, ui->prev[i].box, action);
+      if (score < best_score) {
+        best_score = score;
+        best = i;
+      }
     }
   }
   if (best < 0)

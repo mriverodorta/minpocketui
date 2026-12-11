@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.6.0 (2026-12-10)
+
+Adds only (`MP_UI_FEATURE_FOCUS_WRAP`; no new symbols), so screens move like the MinPocket OS Settings (request R6
+from the recovery).
+
+- Focus flag `MP_UI_FOCUS_WRAP`: Up/Down from inside the element stay inside it and wrap from one end to the other;
+  Left/Right are not affected, and a wrap outside a dialog does not hold the dialog's rows.
+- The page and the rail set it: Down on the last rail item goes to the first and Up on the first to the last; inside
+  a page Up/Down wrap between the top and last rows and never leave the page for the rail. Test `focus-wrap`.
+
 ## 2.5.0 (2026-12-10)
 
 Adds only (`MP_UI_FEATURE_BUTTON`, `MP_UI_FEATURE_PROGRESS_VIEW`, symbol node `MINPOCKET_UI_2.5`), for the MinPocket

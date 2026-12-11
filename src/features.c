@@ -42,6 +42,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_DATETIME:
   case MP_UI_FEATURE_BUTTON:
   case MP_UI_FEATURE_PROGRESS_VIEW:
+  case MP_UI_FEATURE_FOCUS_WRAP:
     return true;
   default:
     return false;

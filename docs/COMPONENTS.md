@@ -34,6 +34,10 @@ A column with a header (icon and title) and a vertically scrolling body. The pag
 returns to the row focused last. When `back_to` is not 0, Back on the page focuses `back_to` (usually the rail).
 `mp_ui_page_begin()` / `mp_ui_page_end()` are the same without the macro.
 
+Up/Down stay inside the page and wrap: Down on the last row goes to the top row, Up on the top row to the last one;
+they never leave the page for the rail (2.6.0, `MP_UI_FEATURE_FOCUS_WRAP`). A row that handles Up/Down itself, such as
+a list, keeps them. Any container can do the same with `.focus = MP_UI_FOCUS_WRAP`.
+
 ## Rail
 
 ```c
@@ -44,6 +48,7 @@ mp_ui_rail(ui, "rail", &category, items, count, page);
 A column of categories with icons. It is expanded, with labels, while one of its items has focus, and collapses to
 icons when focus leaves; the width animates with the snappy spring. Selection follows focus. Accept focuses `content`;
 Info opens the item's description when `info` is set. On the first declaration the selected item takes focus.
+Up/Down wrap: Down on the last item goes to the first, Up on the first to the last (2.6.0).
 `mp_ui_id_child()` names an element that is declared later in the same callback.
 
 With few categories, `mp_ui_rail_with(ui, "rail", &category, items, count, page, &(mp_ui_rail_props){.list = true})`

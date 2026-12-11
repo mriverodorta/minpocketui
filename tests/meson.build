@@ -16,6 +16,7 @@ test('setting-row', executable('test-setting-row', 'test-setting-row.c', depende
 test('overlay-dialogs', executable('test-overlay-dialogs', 'test-overlay-dialogs.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('keyboard', executable('test-keyboard', 'test-keyboard.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('button', executable('test-button', 'test-button.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('focus-wrap', executable('test-focus-wrap', 'test-focus-wrap.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('progress-view', executable('test-progress-view', 'test-progress-view.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')

@@ -248,6 +248,8 @@ static void search_row(mp_ui *ui, unsigned index, mp_ui_media_row *r, void *user
                                        "Tea Time Tactics", "The Lost Tower", "Night Market"};
   r->title = titles[index % 5];
   r->detail = "2025 / Example / Puzzle";
+  r->brief = index % 2 ? "GBA / 2025" : NULL;
+  r->heading = index == 1 ? "Tower Defense Club\nThe Long Night of the Seven Moons" : NULL;
   r->tags = &search_tags[index % 2];
   r->tag_count = 1;
   r->thumb = index == 2 ? NULL : &search_thumb;

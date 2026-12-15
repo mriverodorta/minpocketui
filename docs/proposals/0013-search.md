@@ -41,6 +41,12 @@ large thumbnail (no reflow while growing), rows 12 px apart and inset 24 px, a 4
 row, the backdrop over the right two thirds faded over 38 % of the row's width, at 45 % opacity at rest and 85 %
 focused. Grow and scroll ease out over 200 ms; the focused row is kept second from the top.
 
+Owner change after seeing the rows on the MP1 (2026-12-15, through T068): a collapsed row has two lines, the title on
+one line and the brief ("Console / Year") with the location at its right end; the focused row shows the heading in
+two lines split by Home's rule (the screen passes it, so the rule stays in one place), the detail and the location.
+Titles in the foreground colour, brief and detail in Home's metadata blue (FG_SUBTLE). Fields `brief` and `heading`
+were appended to `mp_ui_media_row`; the title no longer keeps one wrap at both sizes.
+
 ## As built
 
 - `src/components/keyboard.c`: the floating mode shares the text field's keys, legends, popups and help; while it

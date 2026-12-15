@@ -13,8 +13,9 @@ request R13 / T068, design E2 approved by the owner on 2026-12-15).
 - Search input: `mp_ui_search_input()`, a full-width box with a magnifier, the text with a caret while typing, and a
   right-aligned result count.
 - Media list: `mp_ui_media_list()`, virtualised banner rows with a thumbnail, a backdrop faded to the left and a
-  title of up to two lines; the focused row grows with a detail line and tags, and growing and scrolling are
-  animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
+  one-line title over a brief line ("GBA / 2002") with the location tags at its right end; the focused row grows
+  with a two-line heading (given by the screen, or the title wrapped), a detail line and the tags, and growing and
+  scrolling are animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
 - Keyboard legends (the text field's too): each glyph is centred by its drawn part, so the rectangular L2, R2, Start
   and Select glyphs line up with the round ones; labels put their capitals on the glyphs' centre line; the legends
   spread evenly between the outer keys of the top row instead of packing in the middle.

@@ -31,6 +31,8 @@ static void row(mp_ui *ui, unsigned index, mp_ui_media_row *r, void *user) {
     highest = index;
   r->title = index % 2 ? "Short" : "A title long enough to need a second line on a banner row of the list";
   r->detail = "Detail";
+  r->brief = "GBA / 2002";
+  r->heading = index % 3 ? NULL : "A heading\nwith a second line far too long to fit beside the large thumbnail of a row";
 }
 
 static void declare(mp_ui *ui, void *user) {

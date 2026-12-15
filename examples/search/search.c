@@ -21,8 +21,8 @@
 enum { WIDTH = 960, HEIGHT = 720, ART = 176, MAX_MATCH = 8 };
 
 static const char *const library[] = {
-    "Star Pilot Deluxe",  "Tiny Knight",         "The Lost Tower",     "Moon Garden",       "Pixel Racer Turbo",
-    "Cave Story of Tom",  "Ocean Tales",         "Robot Repair Shop",  "Desert Train",      "Castle of Twelve Doors",
+    "Star Pilot Deluxe",  "Tiny Knight",         "The Lost Tower",     "Moon Garden: Bloom", "Pixel Racer Turbo",
+    "Cave Story of Tom",  "Ocean Tales",         "Robot Repair Shop",  "Desert Train - Express", "Castle of Twelve Doors",
     "Tea Time Tactics",   "Frog and the Forest", "Night Market",       "Tower Defense Club",
     "A Very Long Title About a Small Hero Who Travels Across Seven Kingdoms to Find a Lost Song"};
 enum { LIBRARY = sizeof library / sizeof *library };
@@ -74,6 +74,19 @@ static void search(model *m) {
   m->focused = 0;
 }
 
+/* The focused row's heading: the title in two lines at its first ": " or " - " (the separator dropped), as MinPocket's
+ * Home does; NULL leaves the list to wrap the title. The list copies the text before the next row is asked for. */
+static const char *heading(const char *title) {
+  static char out[160];
+  const char *colon = strstr(title, ": "), *dash = strstr(title, " - ");
+  const char *cut = colon && (!dash || colon < dash) ? colon : dash;
+  if (!cut || (size_t)(cut - title) >= sizeof(out) - 2)
+    return NULL;
+  size_t n = (size_t)(cut - title);
+  snprintf(out, sizeof(out), "%.*s\n%s", (int)n, title, cut + (cut == colon ? 2 : 3));
+  return out;
+}
+
 static void row(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user) {
   (void)ui;
   model *m = user;
@@ -81,6 +94,8 @@ static void row(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user) {
   static const mp_ui_media_tag card = {MP_UI_ICON_SD_CARD, 0, "SD card"};
   const result *r = &m->results[index];
   row->title = library[r->game];
+  row->heading = heading(library[r->game]);
+  row->brief = r->game % 2 ? "GBA / 2024" : "SNES / 2025";
   row->detail = r->game % 2 ? "2024 / Example / Puzzle" : "2025 / Example / Adventure";
   row->tags = r->game % 3 ? &card : &device;
   row->tag_count = 1;

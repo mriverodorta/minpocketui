@@ -973,9 +973,11 @@ typedef struct mp_ui_media_tag {
  * Strings are copied; images and the tag and match arrays must stay valid until the frame is drawn. */
 typedef struct mp_ui_media_row {
   uint32_t size;                /* set by the list: sizeof(mp_ui_media_row) as the library knows it */
-  const char *title;            /* up to two lines, the second ending in "..." when cut; one line is centred */
-  const char *detail;           /* one line under the title, shown while the row is focused; NULL = none */
-  const mp_ui_media_tag *tags;  /* shown in a line while the row is focused, left to right */
+  const char *title;            /* the collapsed row's title: one line, ending in "..." when cut; also the focused
+                                 * row's title when heading is NULL (then up to two lines) */
+  const char *detail;           /* one line under the heading, shown while the row is focused; NULL = none */
+  const mp_ui_media_tag *tags;  /* the location: at the right end of the brief line while collapsed, in a line under
+                                 * the detail while focused, left to right */
   uint8_t tag_count;
   const mp_ui_image *thumb;     /* square box art, fitted (contain); NULL = the placeholder (still loading, or none) */
   const mp_ui_image *backdrop;  /* drawn over the right part of the row, covering it, faded toward the left and
@@ -984,6 +986,10 @@ typedef struct mp_ui_media_row {
    * not overlapping. Drawn in the accent colour only when mp_ui_media_list_props.show_matches is set. */
   const uint16_t (*matches)[2];
   uint8_t match_count;
+  const char *brief;            /* the collapsed row's second line (as "GBA / 2002"), the tags at its right end;
+                                 * NULL = none (then the title alone, centred) */
+  const char *heading;          /* the focused row's title, as given: "\n" between its two lines, each ending in "..."
+                                 * when cut; NULL = title, wrapped. Matches are not drawn in it. */
 } mp_ui_media_row;
 
 typedef void (*mp_ui_media_row_fn)(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user);
@@ -1000,9 +1006,9 @@ typedef struct mp_ui_media_list_props {
 } mp_ui_media_list_props;
 
 /* Media list: banner rows for a collection with art (game search results). A row is 100 px high at 960x720 with an
- * 84 px thumbnail and its title; the focused row grows to 192 px with a 176 px thumbnail, the detail line and the
- * tags, and is framed in the accent colour while the list has focus. The title wraps the same way at both sizes, so
- * it does not reflow while the row grows. Growing and scrolling are animated; the list keeps the focused row in view.
+ * 84 px thumbnail, its title on one line and the brief line with the tags at its right end; the focused row grows to
+ * 192 px with a 176 px thumbnail, the heading (two lines), the detail line and the tags, and is framed in the accent
+ * colour while the list has focus. Titles are in the foreground colour, brief and detail in FG_SUBTLE. Growing and scrolling are animated; the list keeps the focused row in view.
  * Rows are inset 24 px on each side so the frame fits: give the list the screen's full width. It clips rows cut by
  * its top and bottom edges.
  * As mp_ui_list(): one focusable element that keeps *focused (in range; the screen keeps it between visits, which is

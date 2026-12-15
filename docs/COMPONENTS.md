@@ -820,17 +820,19 @@ new text. Declare it inside the screen's root, after the content.
 view) and the result count right-aligned in room for `count_digits` digits (4 by default). `active` draws the accent
 frame and a caret; `placeholder` shows while the text is empty and it is not active. It takes no focus or buttons.
 
-**Media list.** `mp_ui_media_list()` shows a collection with art as banner rows: 100 px high with an 84 px thumbnail
-and the title (two lines at most, the second cut with "..."; one line is centred); the focused row grows to 192 px
-with a 176 px thumbnail, a detail line and a line of tags, framed in the accent colour while the list has focus. The
-title wraps the same at both sizes, so it does not move while the row grows. A backdrop covers the right two thirds,
-faded toward the left and stronger on the focused row. Rows are inset 24 px from the list's sides, so give it the
-screen's full width (the search input with `.px = MP_UI_SP_6` lines up with the rows). The row callback fills a
-`mp_ui_media_row` (title, detail, `mp_ui_media_tag` tags, thumb, backdrop, matches); a NULL thumb shows the
-placeholder (`MP_UI_ICON_CARTRIDGE` by default). As `mp_ui_list()`, it is one focusable element that keeps
-`*focused`, asks only for the rows in view, wraps Up/Down, pages with `pages` and takes Accept with `accept`. Growing
-and scrolling ease over 200 ms; the focused row is kept second from the top, with the row above it in view.
-`matches` are byte ranges of the title for a fuzzy search, drawn in the accent colour only with `show_matches`.
+**Media list.** `mp_ui_media_list()` shows a collection with art as banner rows: 100 px high with an 84 px thumbnail,
+the title on one line (cut with "...") and under it the brief line (`brief`, as "GBA / 2002") with the tags (the
+location: on device, SD card) at its right end. The focused row grows to 192 px with a 176 px thumbnail, the heading
+on two lines (`heading`, "\n" between them, each cut with "..."; NULL wraps the title), the detail line and a line of
+tags, framed in the accent colour while the list has focus. Titles are drawn in the foreground colour, brief and
+detail in FG_SUBTLE (the blue of Home's metadata). A backdrop covers the right two thirds, faded toward the left and
+stronger on the focused row. Rows are inset 24 px from the list's sides, so give it the screen's full width (the
+search input with `.px = MP_UI_SP_6` lines up with the rows). The row callback fills a `mp_ui_media_row` (title,
+brief, heading, detail, `mp_ui_media_tag` tags, thumb, backdrop, matches); a NULL thumb shows the placeholder
+(`MP_UI_ICON_CARTRIDGE` by default). As `mp_ui_list()`, it is one focusable element that keeps `*focused`, asks only
+for the rows in view, wraps Up/Down, pages with `pages` and takes Accept with `accept`. Growing and scrolling ease
+over 200 ms; the focused row is kept second from the top, with the row above it in view. `matches` are byte ranges of
+the title for a fuzzy search, drawn in the accent colour only with `show_matches` (not in a heading).
 `mp-ui-bench` reports the frame time of this move ("media move").
 
 ## Icons and glyphs

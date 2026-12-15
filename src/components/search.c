@@ -193,9 +193,47 @@ static unsigned wrap_title(const mp_ui *ui, const char *title, int w, unsigned s
   return 2;
 }
 
+/* A text line: bytes [a, b) of s, "..." after it when cut, its matches drawn when shown. */
+typedef struct text_line {
+  const char *s;
+  unsigned a, b;
+  bool dots, matches;
+} text_line;
+
+/* Bytes [from, n) of s on one line of width w: trimmed, cut with "..." when too long. */
+static text_line fit_line(const mp_ui *ui, const char *s, unsigned from, unsigned n, int w, bool matches) {
+  text_line l = {.s = s, .matches = matches};
+  if (n > MAX_TITLE)
+    n = MAX_TITLE;
+  while (from < n && s[from] == ' ')
+    ++from;
+  while (n > from && s[n - 1] == ' ')
+    --n;
+  l.a = from;
+  l.b = n;
+  if (span_px(ui, s, from, n) <= w)
+    return l;
+  int dots = mp_ui__text_px(ui, "...", MP_UI_T_MD) + MP_UI__GLYPH_ADVANCE;
+  unsigned e = from;
+  for (unsigned i = from; i < n; i += point(s + i)) {
+    unsigned next = i + point(s + i);
+    if (span_px(ui, s, from, next) + dots > w)
+      break;
+    e = next;
+  }
+  while (e > from && s[e - 1] == ' ')
+    --e;
+  l.b = e;
+  l.dots = true;
+  return l;
+}
+
 /* One title line, its matched characters in the accent colour when shown. */
-static void title_line(mp_ui *ui, unsigned line, const char *title, unsigned from, unsigned to, bool ellipsis,
-                       const mp_ui_media_row *r, bool show) {
+static void title_line(mp_ui *ui, unsigned line, const text_line *l, const mp_ui_media_row *r, bool show) {
+  const char *title = l->s;
+  unsigned from = l->a, to = l->b;
+  bool ellipsis = l->dots;
+  show = show && l->matches;
   char piece[MAX_TITLE + 4];
   mp_ui_open(ui, "line", line, ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_MD) /
                                       (ui->scale > 0 ? ui->scale : 1))));
@@ -236,6 +274,23 @@ static void title_line(mp_ui *ui, unsigned line, const char *title, unsigned fro
       mp_ui_text(ui, "dots", "...", ST(.lines = 1, .fg = MP_UI_C_FG));
   }
   mp_ui_close(ui);
+}
+
+/* The row's tags as chips on the surface colour, left to right. */
+static void tag_chips(mp_ui *ui, const mp_ui_media_row *r) {
+  MP_UI_ROW(ui, "tags", .gap = MP_UI_SP_2_5, .type = MP_UI_T_SM) {
+    for (unsigned i = 0; i < r->tag_count; ++i) {
+      const mp_ui_media_tag *t = &r->tags[i];
+      uint8_t ink = t->color ? t->color : MP_UI_C_FG;
+      mp_ui_open(ui, "tag", i,
+                 ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(TAG_H), .px = MP_UI_SP_2_5, .gap = MP_UI_SP_1_5,
+                    .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SURFACE, .fg = ink));
+      if (t->icon)
+        mp_ui_icon(ui, "icon", t->icon, ST(.fg = ink));
+      mp_ui_text(ui, "label", t->label ? t->label : "", ST(.lines = 1));
+      mp_ui_close(ui);
+    }
+  }
 }
 
 /* One row as a slot of the list: the box is the part of the slot in view (vis_h high, the slot's top off pixels above
@@ -280,21 +335,53 @@ static void media_row(mp_ui *ui, unsigned index, int off, int vis_h, int slot_w,
     mp_ui_close(ui); /* art */
     px_box(ui, "gap", 0, TITLE_GAP, 1);
     const char *title = r.title ? r.title : "";
-    unsigned start[2], end[2];
-    bool ellipsis;
-    unsigned lines = wrap_title(ui, title, tw, start, end, &ellipsis);
     int line_h = MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_MD) / (ui->scale > 0 ? ui->scale : 1);
     int small_h = MP_UI__GLYPH_HEIGHT * mp_ui__type_scale(ui, MP_UI_T_SM) / (ui->scale > 0 ? ui->scale : 1);
     bool more = f > 0.45f;
-    bool detail = r.detail && *r.detail, tags = r.tags && r.tag_count;
-    int block = (int)lines * line_h;
-    int grown = block + (detail ? LINE_GAP + small_h : 0) + (tags ? LINE_GAP + TAG_H : 0);
+    bool detail = r.detail && *r.detail, tags = r.tags && r.tag_count, brief = (r.brief && *r.brief) || tags;
+    /* Collapsed: the title on one line. Focused: the heading's two lines as given, or the title wrapped. */
+    /* The collapsed lines use the room beside the current thumbnail; the heading keeps the focused width. */
+    int now_w = rw - (ART_INSET + art + TITLE_GAP) - TITLE_END;
+    text_line rest = fit_line(ui, title, 0, (unsigned)strlen(title), now_w, true), lines[2];
+    unsigned count = 0;
+    if (r.heading) {
+      const char *nl = strchr(r.heading, '\n');
+      unsigned n = (unsigned)strlen(r.heading), cut = nl ? (unsigned)(nl - r.heading) : n;
+      lines[count++] = fit_line(ui, r.heading, 0, cut, tw, false);
+      if (nl) {
+        lines[count] = fit_line(ui, r.heading, cut + 1, n, tw, false);
+        if (lines[count].b > lines[count].a)
+          ++count;
+      }
+    } else {
+      unsigned start[2], end[2];
+      bool ellipsis;
+      count = wrap_title(ui, title, tw, start, end, &ellipsis);
+      for (unsigned i = 0; i < count; ++i)
+        lines[i] = (text_line){title, start[i], end[i], ellipsis && i == count - 1, true};
+    }
+    int second = small_h > TAG_H || !tags ? small_h : TAG_H;
+    int block = line_h + (brief ? LINE_GAP + second : 0);
+    int grown = (int)count * line_h + (detail ? LINE_GAP + small_h : 0) + (tags ? LINE_GAP + TAG_H : 0);
     int rest_top = (ROW_H - block) / 2, grown_top = (ROW_GROWN - grown) / 2;
     int top = rest_top + (int)((grown_top - rest_top) * f + (grown_top >= rest_top ? 0.5f : -0.5f));
-    MP_UI_COL(ui, "text", .w = MP_UI_PX(tw), .h = MP_UI_PX(h), .type = MP_UI_T_MD) {
+    MP_UI_COL(ui, "text", .w = MP_UI_PX(now_w), .h = MP_UI_PX(h), .type = MP_UI_T_MD) {
       px_box(ui, "top", 0, 1, top);
-      for (unsigned i = 0; i < lines; ++i)
-        title_line(ui, i, title, start[i], end[i], ellipsis && i == 1, &r, p->show_matches);
+      if (!more) {
+        title_line(ui, 0, &rest, &r, p->show_matches);
+        if (brief) {
+          px_box(ui, "brief-gap", 0, 1, LINE_GAP);
+          MP_UI_ROW(ui, "brief-row", .w = MP_UI_PX(now_w), .h = MP_UI_PX(second), .align = MP_UI_ALIGN_CENTER,
+                    .gap = MP_UI_SP_2_5, .type = MP_UI_T_SM) {
+            mp_ui_text(ui, "brief", r.brief ? r.brief : "",
+                       ST(.w = MP_UI_GROW(1), .fg = MP_UI_C_FG_SUBTLE, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+            if (tags)
+              tag_chips(ui, &r);
+          }
+        }
+      }
+      for (unsigned i = 0; more && i < count; ++i)
+        title_line(ui, i, &lines[i], &r, p->show_matches);
       if (more && detail) {
         px_box(ui, "detail-gap", 0, 1, LINE_GAP);
         mp_ui_text(ui, "detail", r.detail,
@@ -302,19 +389,7 @@ static void media_row(mp_ui *ui, unsigned index, int off, int vis_h, int slot_w,
       }
       if (more && tags) {
         px_box(ui, "tags-gap", 0, 1, LINE_GAP);
-        MP_UI_ROW(ui, "tags", .gap = MP_UI_SP_2_5, .type = MP_UI_T_SM) {
-          for (unsigned i = 0; i < r.tag_count; ++i) {
-            const mp_ui_media_tag *t = &r.tags[i];
-            uint8_t ink = t->color ? t->color : MP_UI_C_FG;
-            mp_ui_open(ui, "tag", i,
-                       ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(TAG_H), .px = MP_UI_SP_2_5, .gap = MP_UI_SP_1_5,
-                          .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SURFACE, .fg = ink));
-            if (t->icon)
-              mp_ui_icon(ui, "icon", t->icon, ST(.fg = ink));
-            mp_ui_text(ui, "label", t->label ? t->label : "", ST(.lines = 1));
-            mp_ui_close(ui);
-          }
-        }
+        tag_chips(ui, &r);
       }
     }
   }

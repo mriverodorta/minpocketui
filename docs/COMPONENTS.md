@@ -823,8 +823,8 @@ frame and a caret; `placeholder` shows while the text is empty and it is not act
 **Media list.** `mp_ui_media_list()` shows a collection with art as banner rows: 100 px high with an 84 px thumbnail,
 the title on one line (cut with "...") and under it the brief line (`brief`, as "GBA / 2002") with the tags (the
 location: on device, SD card) at its right end. The focused row grows to 192 px with a 176 px thumbnail, the heading
-on two lines (`heading`, "\n" between them, each cut with "..."; NULL wraps the title), the detail line and a line of
-tags, framed in the accent colour while the list has focus. Titles are drawn in the foreground colour, brief and
+on two lines (`heading`, "\n" between them, each cut with "..."; NULL wraps the title) and the detail line, with the
+tags still in the bottom right corner, framed in the accent colour while the list has focus. Titles are drawn in the foreground colour, brief and
 detail in FG_SUBTLE (the blue of Home's metadata). A backdrop covers the right two thirds, faded toward the left and
 stronger on the focused row. Rows are inset 24 px from the list's sides, so give it the screen's full width (the
 search input with `.px = MP_UI_SP_6` lines up with the rows). The row callback fills a `mp_ui_media_row` (title,

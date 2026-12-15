@@ -976,8 +976,8 @@ typedef struct mp_ui_media_row {
   const char *title;            /* the collapsed row's title: one line, ending in "..." when cut; also the focused
                                  * row's title when heading is NULL (then up to two lines) */
   const char *detail;           /* one line under the heading, shown while the row is focused; NULL = none */
-  const mp_ui_media_tag *tags;  /* the location: at the right end of the brief line while collapsed, in a line under
-                                 * the detail while focused, left to right */
+  const mp_ui_media_tag *tags;  /* the location, left to right, in the row's bottom right corner: at the right end of
+                                 * the brief line while collapsed, at the same place while focused */
   uint8_t tag_count;
   const mp_ui_image *thumb;     /* square box art, fitted (contain); NULL = the placeholder (still loading, or none) */
   const mp_ui_image *backdrop;  /* drawn over the right part of the row, covering it, faded toward the left and
@@ -1007,7 +1007,8 @@ typedef struct mp_ui_media_list_props {
 
 /* Media list: banner rows for a collection with art (game search results). A row is 100 px high at 960x720 with an
  * 84 px thumbnail, its title on one line and the brief line with the tags at its right end; the focused row grows to
- * 192 px with a 176 px thumbnail, the heading (two lines), the detail line and the tags, and is framed in the accent
+ * 192 px with a 176 px thumbnail, the heading (two lines) and the detail line, the tags staying in the bottom right
+ * corner, and is framed in the accent
  * colour while the list has focus. Titles are in the foreground colour, brief and detail in FG_SUBTLE. Growing and scrolling are animated; the list keeps the focused row in view.
  * Rows are inset 24 px on each side so the frame fits: give the list the screen's full width. It clips rows cut by
  * its top and bottom edges.

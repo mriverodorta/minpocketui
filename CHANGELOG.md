@@ -14,7 +14,8 @@ request R13 / T068, design E2 approved by the owner on 2026-12-15).
   right-aligned result count.
 - Media list: `mp_ui_media_list()`, virtualised banner rows with a thumbnail, a backdrop faded to the left and a
   one-line title over a brief line ("GBA / 2002") with the location tags at its right end; the focused row grows
-  with a two-line heading (given by the screen, or the title wrapped), a detail line and the tags, and growing and
+  with a two-line heading (given by the screen, or the title wrapped) and a detail line, the tags staying in the
+  bottom right corner, and growing and
   scrolling are animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
 - Keyboard legends (the text field's too): each glyph is centred by its drawn part, so the rectangular L2, R2, Start
   and Select glyphs line up with the round ones; labels put their capitals on the glyphs' centre line; the legends

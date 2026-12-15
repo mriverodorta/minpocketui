@@ -388,8 +388,15 @@ static void media_row(mp_ui *ui, unsigned index, int off, int vis_h, int slot_w,
                    ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_SUBTLE, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
       }
       if (more && tags) {
-        px_box(ui, "tags-gap", 0, 1, LINE_GAP);
-        tag_chips(ui, &r);
+        /* The tags in the bottom right corner, as far from the bottom as on the collapsed row; the heading and the
+         * detail keep their place (centred as if the tags were a line under them). */
+        int bottom = ROW_H - (rest_top + block) + (second - TAG_H) / 2;
+        mp_ui_open(ui, "tags-gap", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+        mp_ui_close(ui);
+        MP_UI_ROW(ui, "tags-row", .w = MP_UI_PX(now_w), .h = MP_UI_PX(TAG_H), .justify = MP_UI_ALIGN_END) {
+          tag_chips(ui, &r);
+        }
+        px_box(ui, "tags-bottom", 0, 1, bottom);
       }
     }
   }

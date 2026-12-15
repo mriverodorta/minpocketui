@@ -43,7 +43,8 @@ focused. Grow and scroll ease out over 200 ms; the focused row is kept second fr
 
 Owner change after seeing the rows on the MP1 (2026-12-15, through T068): a collapsed row has two lines, the title on
 one line and the brief ("Console / Year") with the location at its right end; the focused row shows the heading in
-two lines split by Home's rule (the screen passes it, so the rule stays in one place), the detail and the location.
+two lines split by Home's rule (the screen passes it, so the rule stays in one place) and the detail; the location
+stays in the bottom right corner in both states.
 Titles in the foreground colour, brief and detail in Home's metadata blue (FG_SUBTLE). Fields `brief` and `heading`
 were appended to `mp_ui_media_row`; the title no longer keeps one wrap at both sizes.
 

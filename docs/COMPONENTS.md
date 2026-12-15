@@ -782,11 +782,63 @@ mp_ui_text(ui, "blurb", description,
 `clip` now only clips drawing: a clipped box's children still shrink to fit it (they used to keep their content size,
 as in a scroll area). Scroll areas are unchanged.
 
+## Search (2.7.0)
+
+Three pieces for a live search screen (`MP_UI_FEATURE_SEARCH`, proposal 0013). `examples/search` puts them together.
+
+```c
+MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+  /* header */
+  MP_UI_COL(ui, "input-box", .w = MP_UI_GROW(1), .px = MP_UI_SP_6) {
+    mp_ui_search_input(ui, "input", query, &(mp_ui_search_input_props){
+        .size = sizeof(mp_ui_search_input_props), .active = typing, .count = (int)count});
+  }
+  mp_ui_id list = mp_ui_id_of(ui, "results", 0);
+  mp_ui_media_list(ui, "results", count, &focused, row, model, &(mp_ui_media_list_props){
+      .size = sizeof(mp_ui_media_list_props), .accept = "Play", .actions = actions, .empty = &empty});
+  if (!typing)
+    mp_ui_legend_bar(ui, "legend", NULL);
+  int event = mp_ui_keyboard(ui, "keyboard", &typing, query, sizeof query,
+                             &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props), .confirm = "Results"});
+  if (event == MP_UI_KEYBOARD_CHANGED)
+    search(model);              /* the screen's own matcher */
+  if (event == MP_UI_KEYBOARD_CONFIRMED)
+    mp_ui_focus(ui, list);
+}
+```
+
+**Floating keyboard.** `mp_ui_keyboard()` shows the PocketKeys keys alone (716 px wide at 960x720), floating at the
+bottom centre over the screen, without the text panel or a scrim, while `*shown` is true; it slides up and down as
+`*shown` changes. It edits the screen's buffer on every key, always at the end of the text, and returns
+`MP_UI_KEYBOARD_CHANGED`, `_CONFIRMED` (Start) or `_CANCELLED` (B); the last two clear `*shown` and give focus back
+to the element that had it, unless the screen focuses another one in the same declaration. Letters, accents on a
+held A, suggestions, L/R layouts, R2 space, X delete and Select help are those of `mp_ui_text_field()`; there is no
+cursor, selection or clipboard (L2 does nothing). When the screen changes the buffer itself, the keyboard takes the
+new text. Declare it inside the screen's root, after the content.
+
+**Search input.** `mp_ui_search_input()` is a full-width box, 64 px high, with a magnifier, the text (its end kept in
+view) and the result count right-aligned in room for `count_digits` digits (4 by default). `active` draws the accent
+frame and a caret; `placeholder` shows while the text is empty and it is not active. It takes no focus or buttons.
+
+**Media list.** `mp_ui_media_list()` shows a collection with art as banner rows: 100 px high with an 84 px thumbnail
+and the title (two lines at most, the second cut with "..."; one line is centred); the focused row grows to 192 px
+with a 176 px thumbnail, a detail line and a line of tags, framed in the accent colour while the list has focus. The
+title wraps the same at both sizes, so it does not move while the row grows. A backdrop covers the right two thirds,
+faded toward the left and stronger on the focused row. Rows are inset 24 px from the list's sides, so give it the
+screen's full width (the search input with `.px = MP_UI_SP_6` lines up with the rows). The row callback fills a
+`mp_ui_media_row` (title, detail, `mp_ui_media_tag` tags, thumb, backdrop, matches); a NULL thumb shows the
+placeholder (`MP_UI_ICON_CARTRIDGE` by default). As `mp_ui_list()`, it is one focusable element that keeps
+`*focused`, asks only for the rows in view, wraps Up/Down, pages with `pages` and takes Accept with `accept`. Growing
+and scrolling ease over 200 ms; the focused row is kept second from the top, with the row above it in view.
+`matches` are byte ranges of the title for a fuzzy search, drawn in the accent colour only with `show_matches`.
+`mp-ui-bench` reports the frame time of this move ("media move").
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons
 (24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
-L2, R2, (2.0.0-pre.7) Left and Right, and (2.4.0) Up and Down. `mp_ui_action_glyph()` gives
+L2, R2, (2.0.0-pre.7) Left and Right, and (2.4.0) Up and Down. 2.7.0 adds MinPocket's own cartridge, SD card and
+handheld icons. `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.
 
 ## Text faces and icon sources (2.1.0)

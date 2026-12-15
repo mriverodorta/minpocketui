@@ -919,6 +919,99 @@ typedef struct mp_ui_backdrop_art_props {
 } mp_ui_backdrop_art_props;
 MP_UI_API void mp_ui_backdrop_art(mp_ui *ui, const char *key, const mp_ui_backdrop_art_props *props);
 
+/* ---- Search (2.7.0, MP_UI_FEATURE_SEARCH) ----
+ * Three pieces for a live search screen: a floating keyboard that edits a buffer the screen shows itself, a search
+ * input that shows that buffer with a result count, and an expanding media list for the results. */
+
+/* What mp_ui_keyboard() did in this declaration. */
+typedef enum mp_ui_keyboard_event {
+  MP_UI_KEYBOARD_IDLE = 0,  /* nothing */
+  MP_UI_KEYBOARD_CHANGED,   /* the text changed (typed, deleted, space) */
+  MP_UI_KEYBOARD_CONFIRMED, /* Start: *shown is now false */
+  MP_UI_KEYBOARD_CANCELLED, /* B: *shown is now false; the text stays as typed */
+} mp_ui_keyboard_event;
+
+typedef struct mp_ui_keyboard_props {
+  uint32_t size;       /* sizeof(mp_ui_keyboard_props); 0 is accepted for literals */
+  const char *confirm; /* Start's legend; NULL = "Done" */
+} mp_ui_keyboard_props;
+
+/* Floating keyboard: the PocketKeys keys alone (no title or text panel, no scrim), floating at the bottom centre over
+ * the screen, which stays visible above and beside it. It edits text in place on every key, as UTF-8 of at most
+ * capacity - 1 bytes (255 at most), always at the end of the text (no cursor, selection or clipboard: L2 does
+ * nothing). Letters, accents on a held A, suggestions, L/R layouts, R2 space, X delete with repeat and Select help
+ * work as in mp_ui_text_field().
+ * While *shown it is a modal layer holding focus and every button; it slides up when *shown becomes true and down
+ * when it becomes false. Start and B clear *shown and give focus back to the element that had it before, unless the
+ * screen focuses another one (mp_ui_focus) in the same declaration. Declare it inside the screen's root element,
+ * after the content. Returns
+ * the mp_ui_keyboard_event of this declaration. props may be NULL. */
+MP_UI_API int mp_ui_keyboard(mp_ui *ui, const char *key, bool *shown, char *text, size_t capacity,
+                             const mp_ui_keyboard_props *props);
+
+typedef struct mp_ui_search_input_props {
+  uint32_t size;           /* sizeof(mp_ui_search_input_props); 0 is accepted for literals */
+  const char *placeholder; /* shown muted while text is empty; NULL = none */
+  bool active;             /* typing: accent frame and magnifier, a caret after the text */
+  int count;               /* the result count at the right end; < 0 = none. Room is kept for count_digits */
+  uint8_t count_digits;    /* digits the count keeps room for, right aligned; 0 = 4 */
+} mp_ui_search_input_props;
+
+/* Search input: a full-width box (64 px high at 960x720) with a magnifier, the text (one line; when it is longer than
+ * the box, its end stays in view) and the count. It shows text only: it does not take focus or buttons (pair it with
+ * mp_ui_keyboard()). props may be NULL. */
+MP_UI_API void mp_ui_search_input(mp_ui *ui, const char *key, const char *text, const mp_ui_search_input_props *props);
+
+/* A tag under the focused row's detail line: an icon and a label on a recessed chip. */
+typedef struct mp_ui_media_tag {
+  uint16_t icon;     /* mp_ui_icon_id; 0 = none */
+  uint8_t color;     /* mp_ui_color of the icon and label; 0 = MP_UI_C_FG */
+  const char *label; /* one line */
+} mp_ui_media_tag;
+
+/* One row of a media list, filled in by the screen's row callback. The list zeroes it and sets size before each call.
+ * Strings are copied; images and the tag and match arrays must stay valid until the frame is drawn. */
+typedef struct mp_ui_media_row {
+  uint32_t size;                /* set by the list: sizeof(mp_ui_media_row) as the library knows it */
+  const char *title;            /* up to two lines, the second ending in "..." when cut; one line is centred */
+  const char *detail;           /* one line under the title, shown while the row is focused; NULL = none */
+  const mp_ui_media_tag *tags;  /* shown in a line while the row is focused, left to right */
+  uint8_t tag_count;
+  const mp_ui_image *thumb;     /* square box art, fitted (contain); NULL = the placeholder (still loading, or none) */
+  const mp_ui_image *backdrop;  /* drawn over the right part of the row, covering it, faded toward the left and
+                                 * stronger while focused; NULL = none */
+  /* Matched characters of the title, for a fuzzy search: match_count [start, end) byte ranges in title, in order and
+   * not overlapping. Drawn in the accent colour only when mp_ui_media_list_props.show_matches is set. */
+  const uint16_t (*matches)[2];
+  uint8_t match_count;
+} mp_ui_media_row;
+
+typedef void (*mp_ui_media_row_fn)(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user);
+
+typedef struct mp_ui_media_list_props {
+  uint32_t size;                        /* sizeof(mp_ui_media_list_props); 0 is accepted for literals */
+  const char *accept;                   /* Accept's legend on a row; NULL: the list leaves Accept to the screen */
+  mp_ui_list_actions_fn actions;        /* the screen's further actions for the focused row; may be NULL */
+  void *actions_user;
+  const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
+  uint8_t pages;                        /* mp_ui_list_pages */
+  bool show_matches;                    /* draw mp_ui_media_row.matches; off by default */
+  uint16_t placeholder_icon;            /* drawn in the thumbnail's place when thumb is NULL; 0 = MP_UI_ICON_CARTRIDGE */
+} mp_ui_media_list_props;
+
+/* Media list: banner rows for a collection with art (game search results). A row is 100 px high at 960x720 with an
+ * 84 px thumbnail and its title; the focused row grows to 192 px with a 176 px thumbnail, the detail line and the
+ * tags, and is framed in the accent colour while the list has focus. The title wraps the same way at both sizes, so
+ * it does not reflow while the row grows. Growing and scrolling are animated; the list keeps the focused row in view.
+ * Rows are inset 24 px on each side so the frame fits: give the list the screen's full width. It clips rows cut by
+ * its top and bottom edges.
+ * As mp_ui_list(): one focusable element that keeps *focused (in range; the screen keeps it between visits, which is
+ * the list's focus memory) and calls row() only for the rows in view, so thousands of rows cost the same as a page;
+ * Up/Down move and wrap at the ends, pages moves by the rows in view, accept and actions as there. Returns true on
+ * the declaration where Accept was taken on the row *focused (only with props->accept). props may be NULL. */
+MP_UI_API bool mp_ui_media_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_media_row_fn row,
+                                void *user, const mp_ui_media_list_props *props);
+
 /* Block macros. Do not leave the block with break, return or goto. */
 #define MP_UI__BLOCK_END(open_expr, close_expr)                                                                        \
   for (int MP_UI__CAT(mp_ui__block_, __LINE__) = ((open_expr), 0); MP_UI__CAT(mp_ui__block_, __LINE__) == 0;          \

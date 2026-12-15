@@ -3,6 +3,22 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.7.0 (unreleased)
+
+Adds only (`MP_UI_FEATURE_SEARCH`, symbol node `MINPOCKET_UI_2.7`), for MinPocket's game search (proposal 0013,
+request R13 / T068, design E2 approved by the owner on 2026-12-15).
+
+- Floating keyboard: `mp_ui_keyboard()`, the PocketKeys keys alone at the bottom centre, with no panel or scrim,
+  editing a buffer the screen shows itself on every key; it reports changes, Start and B, and slides in and out.
+- Search input: `mp_ui_search_input()`, a full-width box with a magnifier, the text with a caret while typing, and a
+  right-aligned result count.
+- Media list: `mp_ui_media_list()`, virtualised banner rows with a thumbnail, a backdrop faded to the left and a
+  title of up to two lines; the focused row grows with a detail line and tags, and growing and scrolling are
+  animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
+- Icons `MP_UI_ICON_CARTRIDGE`, `MP_UI_ICON_SD_CARD` and `MP_UI_ICON_HANDHELD` (MinPocket's own, LGPL-2.1-only).
+- Test `search`, goldens `search-typing`, `search-results` and `search-empty`, the `mp-ui-search` example and its
+  smoke test, and a "media move" case in `mp-ui-bench` (frame time of a grow and scroll with art).
+
 ## 2.6.0 (2026-12-10)
 
 Adds only (`MP_UI_FEATURE_FOCUS_WRAP`; no new symbols), so screens move like the MinPocket OS Settings (request R6

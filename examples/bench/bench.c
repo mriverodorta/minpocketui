@@ -8,7 +8,8 @@
  * Reports, in microseconds: create, first step and full render; then for N
  * frames each of "value change" (one row's text), "focus move" (two rows'
  * colours) and "same tree" (invalidate without a change): step and render
- * cost and the damaged area. Last, the idle loop a host would run
+ * cost and the damaged area. Then (2.7.0) "media move": the search screen's media list with art in five visible rows,
+ * stepped at 60 fps through grow+scroll moves (Down), each frame's step plus render. Last, the idle loop a host would run
  * (mp_ui_step(), then block until input when it returns MP_UI_IDLE) for the
  * given seconds, counting loop wakeups, context switches and CPU time.
  * --orientation renders into a buffer rotated by that many degrees, as for a
@@ -69,6 +70,32 @@ static void declare(mp_ui *ui, void *user) {
         }
       }
     }
+  }
+}
+
+/* 2.7.0: the media list case, five rows in view with art (thumbnail and backdrop) as on MinPocket's game search. */
+enum { ART_W = 176, BACK_W = 640, BACK_H = 360, MEDIA_ROWS = 400 };
+static uint32_t thumb_px[ART_W * ART_W], back_px[BACK_W * BACK_H];
+static mp_ui_image thumb, back;
+static unsigned media_focus;
+
+static void media_row(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user) {
+  (void)ui, (void)user;
+  static const mp_ui_media_tag tag = {MP_UI_ICON_SD_CARD, 0, "SD card"};
+  row->title = index % 3 ? "Golden Sun: The Lost Age" : "A title long enough to wrap onto a second line and be cut short";
+  row->detail = "2003 / GBA / RPG";
+  row->tags = &tag;
+  row->tag_count = 1;
+  row->thumb = &thumb;
+  row->backdrop = &back;
+}
+
+static void media_declare(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    MP_UI_COL(ui, "top", .w = MP_UI_GROW(1), .h = MP_UI_PX(126)) {}
+    mp_ui_media_list(ui, "results", MEDIA_ROWS, &media_focus, media_row, NULL, NULL);
+    MP_UI_COL(ui, "bottom", .w = MP_UI_GROW(1), .h = MP_UI_PX(48)) {}
   }
 }
 
@@ -186,6 +213,44 @@ int main(int argc, char **argv) {
     snprintf(name, sizeof(name), "  damage (px)");
     report(name, area, frames);
   }
+
+  /* Media move: Down every 200 ms, frames every 16.7 ms of the UI's clock. */
+  for (int i = 0; i < ART_W * ART_W; ++i)
+    thumb_px[i] = 0xff000000u | (((i % ART_W) / 22 + (i / ART_W) / 22) % 2 ? 0x3c8c50u : 0x1e4628u);
+  for (int i = 0; i < BACK_W * BACK_H; ++i)
+    back_px[i] = 0xff000000u | (uint32_t)((i % BACK_W) * 255 / BACK_W) << 16 | (uint32_t)((i / BACK_W) * 255 / BACK_H) << 8 | 0x60u;
+  thumb = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = thumb_px, .width = ART_W, .height = ART_W,
+                        .generation = 1, .opaque = 1};
+  back = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = back_px, .width = BACK_W, .height = BACK_H,
+                       .generation = 1, .opaque = 1};
+  mp_ui *media = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = width, .height = height});
+  if (!media)
+    return 1;
+  uint64_t clock_us = 1000000;
+  for (int k = 0; k < 4; ++k) { /* lay out, measure, settle */
+    mp_ui_step(media, media_declare, NULL, clock_us += 33333);
+    mp_ui_render(media, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+  }
+  mp_ui_focus(media, mp_ui_id_of(media, "results", 0));
+  for (int f = 0; f < frames; ++f) {
+    if (f % 12 == 0) {
+      mp_ui_input(media, MP_UI_ACT_DOWN, true, clock_us);
+      mp_ui_input(media, MP_UI_ACT_DOWN, false, clock_us + 1);
+    }
+    clock_us += 16667;
+    uint64_t a = now_us();
+    mp_ui_step(media, media_declare, NULL, clock_us);
+    n = mp_ui_render(media, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+    uint64_t b = now_us();
+    step_us[f] = b - a;
+    area[f] = 0;
+    for (int r = 0; r < n; ++r)
+      area[f] += (uint64_t)rects[r].w * (uint64_t)rects[r].h;
+  }
+  printf("media move (5 rows with art, grow + scroll):\n");
+  report("  step+render (us)", step_us, frames);
+  report("  damage (px)", area, frames);
+  mp_ui_destroy(media);
 
   /* Idle: the host loop with no input arriving. SIGALRM stands in for the
    * first input event after idle_s seconds. */

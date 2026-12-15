@@ -78,6 +78,9 @@ struct mp_ui__keyboard {
   const char *notice;
   uint64_t notice_until;
   char clipboard[MAX + 1]; /* kept between openings, erased with the engine */
+  bool floating;   /* 2.7.0 mp_ui_keyboard(): keys only, editing at the end of the text */
+  bool leaving;    /* floating, closed: still drawn while it slides down */
+  mp_ui_id back;   /* floating: the element focused before it opened */
 };
 typedef struct mp_ui__keyboard keyboard;
 
@@ -540,6 +543,8 @@ static int press(mp_ui *ui, keyboard *k, mp_ui_action key, char *text, const mp_
     }
     break;
   case MP_UI_ACT_L2:
+    if (k->floating)
+      break; /* no text focus or selection: the text is the screen's */
     k->collapse = k->select_all;
     k->select_all = false;
     if (k->collapse)
@@ -556,6 +561,8 @@ static int press(mp_ui *ui, keyboard *k, mp_ui_action key, char *text, const mp_
     }
     break;
   case MP_UI_ACT_MENU:
+    if (k->floating)
+      return 1;
     return confirm(k, text, p) ? 1 : 0;
   default:
     break;
@@ -1042,4 +1049,109 @@ bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text,
   }
   mp_ui__row_end(ui, label, &row_props, info);
   return committed;
+}
+
+/* ---- Floating keyboard (2.7.0, MP_UI_FEATURE_SEARCH): the keys alone, editing the screen's text live ---- */
+
+/* The keys docked drop pixels below their place (sliding), as a modal layer while interactive. Returns 1 on Start,
+ * -1 on B, 0 otherwise; *changed when the text changed. */
+static int floating_layer(mp_ui *ui, keyboard *k, char *text, const char *confirm_label, int drop, bool interactive,
+                          bool *changed) {
+  int result = 0;
+  if (interactive)
+    holds(ui, k, ui->now_us);
+  mp_ui_open_stack(ui, "keyboard", 0,
+                   ST(.layer = interactive ? MP_UI_LAYER_MODAL : MP_UI_LAYER_TOAST, .clip = 1, .fg = MP_UI_C_FG,
+                      .type = MP_UI_T_SM));
+  int dock_top = ui->height - DOCK_H + drop;
+  MP_UI_COL(ui, "main", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .focus = interactive ? MP_UI_FOCUSABLE : 0) {
+    if (interactive) {
+      mp_ui_text_field_props none = {.size = sizeof(none)};
+      for (unsigned i = 0; i < sizeof(keyboard_actions); ++i)
+        mp_ui_handles(ui, (mp_ui_action)keyboard_actions[i], NULL);
+      for (unsigned i = 0; i < sizeof(keyboard_actions) && !result; ++i)
+        if (mp_ui_took(ui, (mp_ui_action)keyboard_actions[i]))
+          result = press(ui, k, (mp_ui_action)keyboard_actions[i], text, &none);
+      if (strcmp(text, k->value)) {
+        memcpy(text, k->value, strlen(k->value) + 1); /* k->limit keeps it inside the screen's buffer */
+        *changed = true;
+      }
+    }
+    px_box(ui, "top", 0, 1, dock_top);
+    dock(ui, k, confirm_label);
+  }
+  if (!result && interactive) {
+    popups(ui, k, dock_top);
+    if (k->help >= 0)
+      help(ui, k);
+  }
+  mp_ui_close(ui);
+  return result;
+}
+
+int mp_ui_keyboard(mp_ui *ui, const char *key, bool *shown, char *text, size_t capacity,
+                   const mp_ui_keyboard_props *props_in) {
+  if (!ui || !shown || !text || !capacity)
+    return MP_UI_KEYBOARD_IDLE;
+  mp_ui_keyboard_props p = {0};
+  if (props_in)
+    memcpy(&p, props_in, props_in->size && props_in->size < sizeof(p) ? props_in->size : sizeof(p));
+  const char *confirm_label = p.confirm ? p.confirm : "Done";
+  /* An empty box in the flow carries the keyboard's identity; the keys are a layer. */
+  mp_ui_open(ui, key, 0, ST(.w = MP_UI_PX(0), .h = MP_UI_PX(0)));
+  mp_ui_id id = mp_ui_last_id(ui);
+  keyboard *k = ui->keyboard && ui->keyboard->field == id ? ui->keyboard : NULL;
+  float up = mp_ui_animate(ui, "slide", 0, *shown ? 1.0f : 0.0f, MP_UI_SPRING_SNAPPY);
+  if (up < 0)
+    up = 0;
+  if (up > 1)
+    up = 1;
+  int drop = (int)((1.0f - up) * (DOCK_H + 8) + 0.5f);
+  int event = MP_UI_KEYBOARD_IDLE;
+  if (*shown) {
+    if (k && k->leaving) {
+      close_keyboard(k); /* shown again while it slid down: start over from the screen's text */
+      k = NULL;
+    }
+    if (!k) {
+      mp_ui_id back = mp_ui_focused(ui);
+      mp_ui_text_field_props none = {.size = sizeof(none)};
+      if ((k = open_keyboard(ui, id, text, capacity, &none))) {
+        k->floating = true;
+        k->back = back;
+      }
+    }
+    if (k) {
+      if (strcmp(text, k->value)) { /* the screen changed its text: take it, editing at its end */
+        size_t n = strnlen(text, k->limit);
+        memcpy(k->value, text, n);
+        k->value[n] = 0;
+        k->cursor = k->anchor = (unsigned)n;
+        clear_popups(k);
+      }
+      bool changed = false;
+      int result = floating_layer(ui, k, text, confirm_label, drop, true, &changed);
+      if (changed)
+        event = MP_UI_KEYBOARD_CHANGED;
+      if (result) {
+        event = result > 0 ? MP_UI_KEYBOARD_CONFIRMED : MP_UI_KEYBOARD_CANCELLED;
+        *shown = false;
+        k->leaving = true;
+        k->help = -1;
+        clear_popups(k);
+        if (k->back)
+          mp_ui_focus(ui, k->back);
+      }
+    }
+  } else if (k) {
+    k->leaving = true;
+    if (drop < DOCK_H + 8) {
+      bool changed = false;
+      floating_layer(ui, k, text, confirm_label, drop, false, &changed);
+    } else {
+      close_keyboard(k);
+    }
+  }
+  mp_ui_close(ui);
+  return event;
 }

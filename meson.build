@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.6.0',
+  version: '2.7.0',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -60,7 +60,8 @@ icons_data_h = custom_target('icons-data.h',
     'vendor/pixelarticons/svg/close.svg', 'vendor/pixelarticons/svg/info-box.svg', 'icons/file.svg',
     'vendor/pixelarticons/svg/headphone.svg', 'vendor/pixelarticons/svg/volume-x.svg',
     'vendor/pixelarticons/svg/download.svg', 'vendor/pixelarticons/svg/clipboard-note.svg',
-    'vendor/pixelarticons/svg/warning-diamond.svg'),
+    'vendor/pixelarticons/svg/warning-diamond.svg', 'icons/cartridge.svg', 'icons/sd-card.svg',
+    'icons/handheld.svg'),
   command: [py, files('tools/gen-icons.py'), icon_svg_dir, '@INPUT0@', '@OUTPUT@'])
 
 # Internal core: canvas, Monogram text, PPM I/O, Clay. Linked whole into the
@@ -80,6 +81,7 @@ core_lib = static_library('mp-ui-core',
   'src/components/common.c', 'src/components/page.c', 'src/components/rows.c', 'src/components/dialogs.c',
   'src/components/legend.c', 'src/components/toasts.c',
   'src/components/level-hud.c', 'src/components/status-bar.c', 'src/components/backdrop.c', 'src/components/task-switcher.c', 'src/components/keyboard.c', 'src/components/datetime.c', 'src/components/progress-view.c',
+  'src/components/search.c',
   'src/components/collections.c', 'src/components/picker.c', 'src/components/home.c',
   'src/markup/markup.c',
   'src/layout/layout-clay.c',
@@ -166,6 +168,7 @@ if get_option('examples')
   subdir('examples/home-proto')
   subdir('examples/settings')
   subdir('examples/picker')
+  subdir('examples/search')
   subdir('examples/markup')
   subdir('examples/app-template')
 endif

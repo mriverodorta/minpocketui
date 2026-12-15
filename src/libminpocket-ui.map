@@ -158,3 +158,10 @@ MINPOCKET_UI_2.5 {
     mp_ui_button;
     mp_ui_progress_view;
 } MINPOCKET_UI_2.4;
+
+MINPOCKET_UI_2.7 {
+  global:
+    mp_ui_keyboard;
+    mp_ui_media_list;
+    mp_ui_search_input;
+} MINPOCKET_UI_2.5;

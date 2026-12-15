@@ -235,6 +235,71 @@ static void scene_progress_running(mp_ui *ui, void *user) { (void)user; progress
 static void scene_progress_done(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_DONE, ui); }
 static void scene_progress_failed(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_FAILED, ui); }
 
+/* 2.7.0: the search screen (proposal 0013) at 720x480 under the 1 MiB limit: search-typing with the floating keyboard
+ * over the results, search-results with the second row focused, its matches drawn, and search-empty. */
+static uint32_t search_thumb_px[64 * 64], search_back_px[160 * 90];
+static mp_ui_image search_thumb, search_back;
+static const mp_ui_media_tag search_tags[] = {{MP_UI_ICON_HANDHELD, MP_UI_C_ACCENT, "On device"},
+                                              {MP_UI_ICON_SD_CARD, 0, "SD card"}};
+static const uint16_t search_matches[][2] = {{0, 1}, {4, 6}};
+static void search_row(mp_ui *ui, unsigned index, mp_ui_media_row *r, void *user) {
+  (void)ui, (void)user;
+  static const char *const titles[] = {"Tiny Knight", "Tower Defense Club and the Long Night of the Seven Moons",
+                                       "Tea Time Tactics", "The Lost Tower", "Night Market"};
+  r->title = titles[index % 5];
+  r->detail = "2025 / Example / Puzzle";
+  r->tags = &search_tags[index % 2];
+  r->tag_count = 1;
+  r->thumb = index == 2 ? NULL : &search_thumb;
+  r->backdrop = index == 2 ? NULL : &search_back;
+  r->matches = search_matches;
+  r->match_count = 2;
+}
+static void search_scene(mp_ui *ui, bool typing, unsigned count) {
+  if (!search_thumb.pixels) {
+    for (int i = 0; i < 64 * 64; ++i)
+      search_thumb_px[i] = ((i % 64) / 8 + (i / 64) / 8) % 2 ? 0xff3c8c50u : 0xff1e4628u;
+    for (int i = 0; i < 160 * 90; ++i)
+      search_back_px[i] = 0xff000000u | (uint32_t)((i % 160) * 255 / 160) << 16 | (uint32_t)((i / 160) * 255 / 90) << 8 | 0x80u;
+    search_thumb = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = search_thumb_px, .width = 64, .height = 64,
+                                 .generation = 1, .opaque = 1};
+    search_back = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = search_back_px, .width = 160, .height = 90,
+                                .generation = 1, .opaque = 1};
+  }
+  static bool shown;
+  static unsigned focused = 1;
+  static bool once;
+  if (!once) {
+    shown = typing;
+    once = true;
+  }
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    MP_UI_COL(ui, "top", .w = MP_UI_GROW(1), .px = MP_UI_SP_6, .pt = MP_UI_SP_3, .pb = MP_UI_SP_2) {
+      mp_ui_search_input(ui, "input", count ? "t" : "",
+                         &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = typing,
+                                                     .count = (int)count});
+    }
+    mp_ui_id list = mp_ui_id_of(ui, "results", 0);
+    mp_ui_media_list(ui, "results", count, &focused, search_row, NULL,
+                     &(mp_ui_media_list_props){.size = sizeof(mp_ui_media_list_props), .accept = "Play",
+                                               .show_matches = !typing,
+                                               .empty = &(mp_ui_empty_state_props){
+                                                   .size = sizeof(mp_ui_empty_state_props), .title = "Type a game title"}});
+    if (!typing) {
+      mp_ui_legend_bar(ui, "legend", NULL);
+      mp_ui_focus(ui, list);
+    }
+    char query[8] = "t";
+    if (!count)
+      query[0] = 0;
+    mp_ui_keyboard(ui, "keyboard", &shown, query, sizeof(query),
+                   &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props), .confirm = "Results"});
+  }
+}
+static void scene_search_typing(mp_ui *ui, void *user) { (void)user; search_scene(ui, true, 5); }
+static void scene_search_results(mp_ui *ui, void *user) { (void)user; search_scene(ui, false, 5); }
+static void scene_search_empty(mp_ui *ui, void *user) { (void)user; search_scene(ui, true, 0); }
+
 static void scene_datetime_date(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_DATE, false); }
 static void scene_datetime_time(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, false); }
 static void scene_datetime_time12(mp_ui *ui, void *user) { (void)user; datetime_scene(ui, MP_UI_DATETIME_TIME, true); }
@@ -804,7 +869,10 @@ static const struct {
               {"datetime-time12", scene_datetime_time12, 720, 360},
               {"progress-running", scene_progress_running, 640, 400},
               {"progress-done", scene_progress_done, 640, 400},
-              {"progress-failed", scene_progress_failed, 640, 400}};
+              {"progress-failed", scene_progress_failed, 640, 400},
+              {"search-typing", scene_search_typing, 720, 480},
+              {"search-results", scene_search_results, 720, 480},
+              {"search-empty", scene_search_empty, 720, 480}};
 
 int main(int argc, char **argv) {
   if (argc != 4 && !(argc == 5 && !strncmp(argv[1], "markup-", 7))) {

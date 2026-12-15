@@ -2,7 +2,7 @@
 
 Status: design E2 approved by the owner on 2026-12-15 (MinPocket T068, request R13): "a floating bottom keyboard
 without its dialog card, a search input with a result count, and an expanding media-row list that stays at 30 fps or
-better on the device". Built; not released.
+better on the device". Released in 2.7.0 (2026-12-15).
 
 ## Need
 

@@ -295,7 +295,8 @@ static void search_scene(mp_ui *ui, bool typing, unsigned count) {
     if (!count)
       query[0] = 0;
     mp_ui_keyboard(ui, "keyboard", &shown, query, sizeof(query),
-                   &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props), .confirm = "Results"});
+                   &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props), .confirm = "Results",
+                                            .cancel = "Back"});
   }
 }
 static void scene_search_typing(mp_ui *ui, void *user) { (void)user; search_scene(ui, true, 5); }

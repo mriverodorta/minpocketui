@@ -384,6 +384,7 @@ typedef struct mp_ui_text_field_props {
   /* Called on Start with the edited text: NULL commits it; a message keeps the keyboard open and shows it. */
   const char *(*validate)(void *user, const char *text);
   void *user;
+  const char *cancel;      /* 2.7.0: B's legend; NULL = "Cancel" */
 } mp_ui_text_field_props;
 
 /* A settings row with the text as its value. Accept opens the Keyboard (PocketKeys) as a modal layer docked at the
@@ -934,6 +935,7 @@ typedef enum mp_ui_keyboard_event {
 typedef struct mp_ui_keyboard_props {
   uint32_t size;       /* sizeof(mp_ui_keyboard_props); 0 is accepted for literals */
   const char *confirm; /* Start's legend; NULL = "Done" */
+  const char *cancel;  /* B's legend (B still reports MP_UI_KEYBOARD_CANCELLED); NULL = "Cancel" */
 } mp_ui_keyboard_props;
 
 /* Floating keyboard: the PocketKeys keys alone (no title or text panel, no scrim), floating at the bottom centre over

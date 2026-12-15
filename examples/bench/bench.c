@@ -82,7 +82,7 @@ static unsigned media_focus;
 static void media_row(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *user) {
   (void)ui, (void)user;
   static const mp_ui_media_tag tag = {MP_UI_ICON_SD_CARD, 0, "SD card"};
-  row->title = index % 3 ? "Golden Sun: The Lost Age" : "A title long enough to wrap onto a second line and be cut short";
+  row->title = index % 3 ? "Moon Garden: Second Bloom" : "A title long enough to wrap onto a second line and be cut short";
   row->detail = "2003 / GBA / RPG";
   row->tags = &tag;
   row->tag_count = 1;

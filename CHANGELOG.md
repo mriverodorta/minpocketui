@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.7.0 (unreleased)
+## 2.7.0 (2026-12-15)
 
 Adds only (`MP_UI_FEATURE_SEARCH`, symbol node `MINPOCKET_UI_2.7`), for MinPocket's game search (proposal 0013,
 request R13 / T068, design E2 approved by the owner on 2026-12-15).
@@ -17,6 +17,8 @@ request R13 / T068, design E2 approved by the owner on 2026-12-15).
   with a two-line heading (given by the screen, or the title wrapped) and a detail line, the tags staying in the
   bottom right corner, and growing and
   scrolling are animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
+- Keyboard labels: `cancel` in `mp_ui_keyboard_props` and (appended) `mp_ui_text_field_props` names B's legend,
+  as `confirm` names Start's; NULL keeps "Cancel".
 - Keyboard legends (the text field's too): each glyph is centred by its drawn part, so the rectangular L2, R2, Start
   and Select glyphs line up with the round ones; labels put their capitals on the glyphs' centre line; the legends
   spread evenly between the outer keys of the top row instead of packing in the middle.

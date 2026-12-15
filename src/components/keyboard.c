@@ -730,7 +730,7 @@ static void hints(mp_ui *ui, const char *key, const hint *items, unsigned count,
   }
 }
 
-static void legends(mp_ui *ui, const keyboard *k, const char *confirm_label) {
+static void legends(mp_ui *ui, const keyboard *k, const char *confirm_label, const char *cancel_label) {
   uint16_t a = mp_ui_action_glyph(ui, MP_UI_ACT_ACCEPT), b = mp_ui_action_glyph(ui, MP_UI_ACT_BACK);
   hint items[6];
   unsigned n = 0;
@@ -757,12 +757,12 @@ static void legends(mp_ui *ui, const keyboard *k, const char *confirm_label) {
     items[n++] = (hint){MP_UI_GLYPH_X, "Delete"};
     items[n++] = (hint){MP_UI_GLYPH_START, confirm_label};
     items[n++] = (hint){MP_UI_GLYPH_SELECT, "Help"};
-    items[n++] = (hint){b, "Cancel"};
+    items[n++] = (hint){b, cancel_label};
   }
   hints(ui, "legends", items, n, true);
 }
 
-static void dock(mp_ui *ui, const keyboard *k, const char *confirm_label) {
+static void dock(mp_ui *ui, const keyboard *k, const char *confirm_label, const char *cancel_label) {
   bool text_mode = k->text_focus || k->selecting;
   MP_UI_ROW(ui, "dock-row", .w = MP_UI_GROW(1), .justify = MP_UI_ALIGN_CENTER) {
     MP_UI_COL(ui, "dock", .w = MP_UI_PX(DOCK_W), .h = MP_UI_PX(DOCK_H), .bg = MP_UI_C_BG, .border = MP_UI_B_1,
@@ -786,7 +786,7 @@ static void dock(mp_ui *ui, const keyboard *k, const char *confirm_label) {
       uint16_t inset = (uint16_t)((DOCK_W - (10 * KEY_W + 9 * GAP)) / 2);
       MP_UI_ROW(ui, "legend-row", .w = MP_UI_GROW(1), .h = MP_UI_PX(44), .justify = MP_UI_ALIGN_CENTER,
                 .align = MP_UI_ALIGN_START, .exact = MP_UI_PX_PAD, .pad_px = {inset, inset, 0, 0}) {
-        legends(ui, k, confirm_label);
+        legends(ui, k, confirm_label, cancel_label);
       }
     }
   }
@@ -877,7 +877,7 @@ static const help_page help_pages[] = {
       {"R2", "Insert a space. Keep the same key focused."},
       {"X", "Delete a character. Hold to repeat."},
       {"Start", "Use the action shown in the legend."},
-      {"B", "Cancel typing."}}},
+      {"B", "Leave the keyboard: the action shown in the legend."}}},
     {"Text focus",
      {{"Tap L2", "Switch between the keys and the text."},
       {"Left / Right", "Move the cursor one character."},
@@ -986,7 +986,7 @@ static int keyboard_layer(mp_ui *ui, keyboard *k, char *text, const char *label,
         field_panel(ui, k, p->title ? p->title : "PocketKeys", label ? label : "");
       }
       mp_ui_spacer(ui, "space");
-      dock(ui, k, p->confirm ? p->confirm : "Done");
+      dock(ui, k, p->confirm ? p->confirm : "Done", p->cancel ? p->cancel : "Cancel");
     }
   }
   if (!result) {
@@ -1086,7 +1086,8 @@ bool mp_ui_text_field(mp_ui *ui, const char *key, const char *label, char *text,
 
 /* The keys docked drop pixels below their place (sliding), as a modal layer while interactive. Returns 1 on Start,
  * -1 on B, 0 otherwise; *changed when the text changed. */
-static int floating_layer(mp_ui *ui, keyboard *k, char *text, const char *confirm_label, int drop, bool interactive,
+static int floating_layer(mp_ui *ui, keyboard *k, char *text, const char *confirm_label, const char *cancel_label, int drop,
+                          bool interactive,
                           bool *changed) {
   int result = 0;
   if (interactive)
@@ -1109,7 +1110,7 @@ static int floating_layer(mp_ui *ui, keyboard *k, char *text, const char *confir
       }
     }
     px_box(ui, "top", 0, 1, dock_top);
-    dock(ui, k, confirm_label);
+    dock(ui, k, confirm_label, cancel_label);
   }
   if (!result && interactive) {
     popups(ui, k, dock_top);
@@ -1127,7 +1128,7 @@ int mp_ui_keyboard(mp_ui *ui, const char *key, bool *shown, char *text, size_t c
   mp_ui_keyboard_props p = {0};
   if (props_in)
     memcpy(&p, props_in, props_in->size && props_in->size < sizeof(p) ? props_in->size : sizeof(p));
-  const char *confirm_label = p.confirm ? p.confirm : "Done";
+  const char *confirm_label = p.confirm ? p.confirm : "Done", *cancel_label = p.cancel ? p.cancel : "Cancel";
   /* An empty box in the flow carries the keyboard's identity; the keys are a layer. */
   mp_ui_open(ui, key, 0, ST(.w = MP_UI_PX(0), .h = MP_UI_PX(0)));
   mp_ui_id id = mp_ui_last_id(ui);
@@ -1161,7 +1162,7 @@ int mp_ui_keyboard(mp_ui *ui, const char *key, bool *shown, char *text, size_t c
         clear_popups(k);
       }
       bool changed = false;
-      int result = floating_layer(ui, k, text, confirm_label, drop, true, &changed);
+      int result = floating_layer(ui, k, text, confirm_label, cancel_label, drop, true, &changed);
       if (changed)
         event = MP_UI_KEYBOARD_CHANGED;
       if (result) {
@@ -1178,7 +1179,7 @@ int mp_ui_keyboard(mp_ui *ui, const char *key, bool *shown, char *text, size_t c
     k->leaving = true;
     if (drop < DOCK_H + 8) {
       bool changed = false;
-      floating_layer(ui, k, text, confirm_label, drop, false, &changed);
+      floating_layer(ui, k, text, confirm_label, cancel_label, drop, false, &changed);
     } else {
       close_keyboard(k);
     }

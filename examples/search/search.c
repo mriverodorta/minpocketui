@@ -22,7 +22,7 @@ enum { WIDTH = 960, HEIGHT = 720, ART = 176, MAX_MATCH = 8 };
 
 static const char *const library[] = {
     "Star Pilot Deluxe",  "Tiny Knight",         "The Lost Tower",     "Moon Garden: Bloom", "Pixel Racer Turbo",
-    "Cave Story of Tom",  "Ocean Tales",         "Robot Repair Shop",  "Desert Train - Express", "Castle of Twelve Doors",
+    "Cavern Song of Tom", "Ocean Tales",         "Robot Repair Shop",  "Desert Train - Express", "Castle of Twelve Doors",
     "Tea Time Tactics",   "Frog and the Forest", "Night Market",       "Tower Defense Club",
     "A Very Long Title About a Small Hero Who Travels Across Seven Kingdoms to Find a Lost Song"};
 enum { LIBRARY = sizeof library / sizeof *library };

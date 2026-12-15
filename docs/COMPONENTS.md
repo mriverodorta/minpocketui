@@ -297,7 +297,8 @@ if (mp_ui_text_field(ui, "name", "Name", name, sizeof(name),
 A settings row whose value is the text (`'*'` per character for `MP_UI_TEXT_PASSWORD` and `MP_UI_TEXT_PIN`, the
 `placeholder` while it is empty), at most the `field` size token wide (400 px since 2.0.0-pre.13; longer values end
 in "..."). Accept opens the Keyboard, MinPocket's PocketKeys, as a modal layer: the text in a
-panel near the top with its title and label, and a 716 px dock of keys at the bottom over a light dim of the page.
+panel near the top with its title and label, and a 716 px dock of keys at the bottom over a light dim of the page. The
+legends name Start by `confirm` ("Done") and, since 2.7.0, B by `cancel` ("Cancel").
 Start commits (after `validate`, whose message keeps the keyboard open and is shown under the text), B cancels, and
 focus returns to the row. The text buffer is written only on commit; at most 255 bytes of UTF-8.
 
@@ -810,7 +811,7 @@ MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) 
 **Floating keyboard.** `mp_ui_keyboard()` shows the PocketKeys keys alone (716 px wide at 960x720), floating at the
 bottom centre over the screen, without the text panel or a scrim, while `*shown` is true; it slides up and down as
 `*shown` changes. It edits the screen's buffer on every key, always at the end of the text, and returns
-`MP_UI_KEYBOARD_CHANGED`, `_CONFIRMED` (Start) or `_CANCELLED` (B); the last two clear `*shown` and give focus back
+`MP_UI_KEYBOARD_CHANGED`, `_CONFIRMED` (Start) or `_CANCELLED` (B), their legends set by `confirm` and `cancel`; the last two clear `*shown` and give focus back
 to the element that had it, unless the screen focuses another one in the same declaration. Letters, accents on a
 held A, suggestions, L/R layouts, R2 space, X delete and Select help are those of `mp_ui_text_field()`; there is no
 cursor, selection or clipboard (L2 does nothing). When the screen changes the buffer itself, the keyboard takes the

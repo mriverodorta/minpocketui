@@ -8,6 +8,7 @@
  * Licence: the rules and tables ported from the v1 keyboard (MinPocket native/sdk/keyboard/keyboard.c, GPL-2.0-only)
  * are relicensed to LGPL-2.1-only here by their copyright holder (decision of 2026-12-06). */
 #include "components-internal.h"
+#include "../core/canvas.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -689,13 +690,41 @@ typedef struct hint {
   const char *label;
 } hint;
 
-static void hints(mp_ui *ui, const char *key, const hint *items, unsigned count) {
-  MP_UI_ROW(ui, key, .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER, .type = MP_UI_T_XS) {
+/* Pixels to move a glyph down so its drawn part, not its box, is centred: the rectangular button glyphs (L2, R2,
+ * Start, Select) sit higher in their 28-pixel box than the round ones. */
+static int glyph_drop(uint16_t glyph) {
+  int w = 0, h = 0;
+  const uint32_t *rows = mp_ui__icon_mask(glyph, &w, &h);
+  if (!rows || h <= 0)
+    return 0;
+  int top = 0, bottom = h - 1;
+  while (top < h && !rows[top])
+    ++top;
+  while (bottom > top && !rows[bottom])
+    --bottom;
+  return top < h ? ((h - 1 - bottom) - top) / 2 : 0;
+}
+
+/* Hints: a glyph and its label, centred on one line. The label is raised so its capitals, not its box, sit on the
+ * glyph's centre line (the legend bar's rule). spread spaces them evenly across the row's whole width. */
+static void hints(mp_ui *ui, const char *key, const hint *items, unsigned count, bool spread) {
+  int scale = mp_ui_theme_type_scale(ui->theme, MP_UI_T_XS);
+  uint16_t raise = (uint16_t)((2 * MP_UI__GLYPH_BASELINE - MP_UI__CAP_ROWS - MP_UI__GLYPH_HEIGHT) * scale);
+  MP_UI_ROW(ui, key, .w = spread ? MP_UI_GROW(1) : MP_UI_FIT, .gap = MP_UI_SP_2, .align = MP_UI_ALIGN_CENTER,
+            .type = MP_UI_T_XS) {
     for (unsigned i = 0; i < count; ++i) {
+      if (spread && i) {
+        mp_ui_open(ui, "between", i, ST(.w = MP_UI_GROW(1)));
+        mp_ui_close(ui);
+      }
       mp_ui_open(ui, "hint", i, ST(.dir = MP_UI_DIR_ROW, .gap = MP_UI_SP_1, .align = MP_UI_ALIGN_CENTER));
-      if (items[i].glyph)
+      if (items[i].glyph) {
+        uint16_t drop = (uint16_t)(2 * glyph_drop(items[i].glyph));
+        mp_ui_open(ui, "glyph-box", 0, ST(.exact = MP_UI_PX_PAD, .pad_px = {0, 0, drop, 0}));
         mp_ui_icon(ui, "glyph", items[i].glyph, NULL);
-      mp_ui_text(ui, "label", items[i].label, ST(.lines = 1));
+        mp_ui_close(ui);
+      }
+      mp_ui_text(ui, "label", items[i].label, ST(.lines = 1, .exact = MP_UI_PX_PAD, .pad_px = {0, 0, 0, raise}));
       mp_ui_close(ui);
     }
   }
@@ -730,7 +759,7 @@ static void legends(mp_ui *ui, const keyboard *k, const char *confirm_label) {
     items[n++] = (hint){MP_UI_GLYPH_SELECT, "Help"};
     items[n++] = (hint){b, "Cancel"};
   }
-  hints(ui, "legends", items, n);
+  hints(ui, "legends", items, n, true);
 }
 
 static void dock(mp_ui *ui, const keyboard *k, const char *confirm_label) {
@@ -753,8 +782,10 @@ static void dock(mp_ui *ui, const keyboard *k, const char *confirm_label) {
         }
       }
       mp_ui_spacer(ui, "space");
+      /* The legends spread between the outer edges of the top row of letters. */
+      uint16_t inset = (uint16_t)((DOCK_W - (10 * KEY_W + 9 * GAP)) / 2);
       MP_UI_ROW(ui, "legend-row", .w = MP_UI_GROW(1), .h = MP_UI_PX(44), .justify = MP_UI_ALIGN_CENTER,
-                .align = MP_UI_ALIGN_START) {
+                .align = MP_UI_ALIGN_START, .exact = MP_UI_PX_PAD, .pad_px = {inset, inset, 0, 0}) {
         legends(ui, k, confirm_label);
       }
     }
@@ -926,10 +957,10 @@ static void help(mp_ui *ui, const keyboard *k) {
       mp_ui_close(ui);
       MP_UI_ROW(ui, "foot", .w = MP_UI_GROW(1), .pt = MP_UI_SP_3, .align = MP_UI_ALIGN_CENTER) {
         const hint pages[] = {{0, "Left Previous"}, {0, "Right Next"}};
-        hints(ui, "pages", pages, 2);
+        hints(ui, "pages", pages, 2, false);
         mp_ui_spacer(ui, "space");
         const hint close[] = {{mp_ui_action_glyph(ui, MP_UI_ACT_BACK), "Close"}};
-        hints(ui, "close", close, 1);
+        hints(ui, "close", close, 1, false);
       }
     }
   }

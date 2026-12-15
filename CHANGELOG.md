@@ -15,6 +15,9 @@ request R13 / T068, design E2 approved by the owner on 2026-12-15).
 - Media list: `mp_ui_media_list()`, virtualised banner rows with a thumbnail, a backdrop faded to the left and a
   title of up to two lines; the focused row grows with a detail line and tags, and growing and scrolling are
   animated. Optional fuzzy-match ranges drawn in the accent colour (`show_matches`, off by default).
+- Keyboard legends (the text field's too): each glyph is centred by its drawn part, so the rectangular L2, R2, Start
+  and Select glyphs line up with the round ones; labels put their capitals on the glyphs' centre line; the legends
+  spread evenly between the outer keys of the top row instead of packing in the middle.
 - Icons `MP_UI_ICON_CARTRIDGE`, `MP_UI_ICON_SD_CARD` and `MP_UI_ICON_HANDHELD` (MinPocket's own, LGPL-2.1-only).
 - Test `search`, goldens `search-typing`, `search-results` and `search-empty`, the `mp-ui-search` example and its
   smoke test, and a "media move" case in `mp-ui-bench` (frame time of a grow and scroll with art).

@@ -38,8 +38,8 @@ replaced by this one; it was never released.
 
 Geometry at 960x720 follows the approved mockups: rows 100 px (focused 192), thumbnails 84 (176) with an 8 px inset, the title 16 px after the thumbnail and as wide as it is beside the
 large thumbnail (no reflow while growing), rows 12 px apart and inset 24 px, a 4 px frame 2 px outside the focused
-row, the backdrop over the right two thirds faded over 38 % of the row's width, at 45 % opacity at rest and 85 %
-focused. Grow and scroll ease out over 200 ms; the focused row is kept second from the top.
+row, the backdrop over the right two thirds faded over 50 % of the row's width, at 42 % opacity at rest and 65 %
+focused (darkened after the owner saw it on the MP1: 38 %, 45 % and 85 % before). Grow and scroll ease out over 200 ms; the focused row is kept second from the top.
 
 Owner change after seeing the rows on the MP1 (2026-12-15, through T068): a collapsed row has two lines, the title on
 one line and the brief ("Console / Year") with the location at its right end; the focused row shows the heading in

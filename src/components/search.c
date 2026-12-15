@@ -314,10 +314,10 @@ static void media_row(mp_ui *ui, unsigned index, int off, int vis_h, int slot_w,
   if (r.backdrop) {
     int bx = rw / 3;
     mp_ui_picture_props pic = {.size = sizeof(pic), .image = r.backdrop, .fit = MP_UI_FIT_COVER,
-                               .fade = {(uint8_t)(rw * 38 / (rw - bx)), 0, 0, 0}};
+                               .fade = {(uint8_t)(rw * 50 / (rw - bx)), 0, 0, 0}};
     mp_ui_picture(ui, "backdrop", &pic,
                   ST(.w = MP_UI_PX(rw - bx), .h = MP_UI_PX(h), .x = (int16_t)(rx + bx), .y = ry,
-                     .opacity = (uint8_t)(255.0f * (0.45f + 0.40f * f))));
+                     .opacity = (uint8_t)(255.0f * (0.42f + 0.23f * f))));
   }
   MP_UI_ROW(ui, "content", .w = MP_UI_PX(rw), .h = MP_UI_PX(h), .x = rx, .y = ry, .clip = 1, .exact = MP_UI_PX_PAD,
             .pad_px = {ART_INSET, 0, 0, 0}) {

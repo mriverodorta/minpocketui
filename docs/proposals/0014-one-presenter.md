@@ -139,3 +139,12 @@ software render within 3 per channel.
 The CPU cost of a moving list with art drops about 20 times; the device numbers come with milestone 2, when the OS
 presenter uses this path.
 
+
+## Milestone 6: not pursued (owner, 2026-12-16)
+
+Cluster0 AFBC output was skipped. The plane study measured about 0.3 ms less GPU time per frame (3.61 vs 3.93 ms,
+960x720 AFBC turned by Cluster0 against linear), and every screen and the app host already hold 30 fps after
+milestone 5. The cost did not match: the CPU cannot write AFBC, so CPU and fallback frames would keep the primary
+plane and the display would switch planes; screen capture reads the primary plane only; and the larger saving
+(the UI layer on Esmart0, about 0.8 ms) collides with the tray, toasts, volume Hud and dialog fade already on that
+plane. Revisit only if a measurement shows the GPU or memory bandwidth limiting a screen.

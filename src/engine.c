@@ -295,7 +295,66 @@ void mp_ui_picture(mp_ui *ui, const char *key, const mp_ui_picture_props *props,
 
 void mp_ui_set_external_pictures(mp_ui *ui, bool external) {
   if (ui)
-    ui->external_pictures = external;
+    ui->external = external ? MP_UI_EXTERNAL_PICTURES : 0;
+}
+
+void mp_ui_set_external(mp_ui *ui, uint32_t flags) {
+  if (ui)
+    ui->external = flags & (MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+}
+
+void mp_ui_set_placement(mp_ui *ui, mp_ui_placement placement) {
+  if (!ui || !ui->declaring || ui->last_node < 0 || ui->last_node >= ui->node_count)
+    return;
+  mp_ui__node *n = &ui->nodes[ui->last_node];
+  if (n->kind == MP_UI__NODE_IMAGE)
+    n->placement = placement == MP_UI_PLACE_CPU ? MP_UI_PLACE_CPU : MP_UI_PLACE_AUTO;
+}
+
+int mp_ui_levels(const mp_ui *ui) {
+  if (!ui)
+    return -1;
+  int n = ui->lists[ui->current].level_count;
+  return n > 0 ? n : 1;
+}
+
+static void place_picture(const mp_ui__cmd *cmd, mp_ui_placed_picture *o) {
+  memset(o, 0, sizeof(*o));
+  o->size = sizeof(*o);
+  o->handle = cmd->picture.handle;
+  o->id = cmd->node;
+  o->image = cmd->image;
+  o->box = cmd->box;
+  o->clip = cmd->clip;
+  o->alpha = (uint8_t)(((cmd->color >> 24) * (255u - cmd->fade) + 127) / 255);
+  o->fit = cmd->fit;
+  o->mask = cmd->picture.mask;
+  o->mask_left = cmd->picture.mask_left;
+  o->mask_inset = cmd->picture.mask_inset;
+  memcpy(o->fade, cmd->picture.fade, sizeof(o->fade));
+}
+
+int mp_ui_level_pictures(const mp_ui *ui, int level, mp_ui_placed_picture *out, int max) {
+  if (!ui || max < 0 || (max > 0 && !out) || level < 0 || level >= mp_ui_levels(ui))
+    return -1;
+  const mp_ui__list *list = &ui->lists[ui->current];
+  int n = 0;
+  for (int i = 0; i < list->count; ++i) {
+    const mp_ui__cmd *cmd = &list->cmds[i];
+    if ((cmd->type != MP_UI__CMD_IMAGE && cmd->type != MP_UI__CMD_FILL) || !cmd->picture.external ||
+        cmd->level != level)
+      continue;
+    if (n < max) {
+      place_picture(cmd, &out[n]);
+      if (cmd->type == MP_UI__CMD_FILL) { /* a fill: a 1x1 image of its colour, stretched over its box */
+        out[n].image = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = &cmd->solid, .width = 1, .height = 1,
+                                     .stride = 1, .generation = cmd->solid, .opaque = 1};
+        out[n].fit = MP_UI_FIT_STRETCH;
+      }
+    }
+    ++n;
+  }
+  return n;
 }
 
 int mp_ui_pictures(const mp_ui *ui, mp_ui_placed_picture *out, int max) {
@@ -305,24 +364,11 @@ int mp_ui_pictures(const mp_ui *ui, mp_ui_placed_picture *out, int max) {
   int n = 0;
   for (int i = 0; i < list->count; ++i) {
     const mp_ui__cmd *cmd = &list->cmds[i];
-    if (cmd->type != MP_UI__CMD_IMAGE || !cmd->picture.on)
+    /* pictures as before 2.8.0, and images the host composes */
+    if (cmd->type != MP_UI__CMD_IMAGE || !(cmd->picture.on || cmd->picture.external))
       continue;
-    if (n < max) {
-      mp_ui_placed_picture *o = &out[n];
-      memset(o, 0, sizeof(*o));
-      o->size = sizeof(*o);
-      o->handle = cmd->picture.handle;
-      o->id = cmd->node;
-      o->image = cmd->image;
-      o->box = cmd->box;
-      o->clip = cmd->clip;
-      o->alpha = (uint8_t)(((cmd->color >> 24) * (255u - cmd->fade) + 127) / 255);
-      o->fit = cmd->fit;
-      o->mask = cmd->picture.mask;
-      o->mask_left = cmd->picture.mask_left;
-      o->mask_inset = cmd->picture.mask_inset;
-      memcpy(o->fade, cmd->picture.fade, sizeof(o->fade));
-    }
+    if (n < max)
+      place_picture(cmd, &out[n]);
     ++n;
   }
   return n;

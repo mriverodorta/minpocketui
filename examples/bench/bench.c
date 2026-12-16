@@ -9,7 +9,8 @@
  * frames each of "value change" (one row's text), "focus move" (two rows'
  * colours) and "same tree" (invalidate without a change): step and render
  * cost and the damaged area. Then (2.7.0) "media move": the search screen's media list with art in five visible rows,
- * stepped at 60 fps through grow+scroll moves (Down), each frame's step plus render. Last, the idle loop a host would run
+ * stepped at 60 fps through grow+scroll moves (Down), each frame's step plus render; and (2.8.0) the same with the art
+ * composed by the host (MP_UI_EXTERNAL_* with levels: the CPU paints only the UI of each level). Last, the idle loop a host would run
  * (mp_ui_step(), then block until input when it returns MP_UI_IDLE) for the
  * given seconds, counting loop wakeups, context switches and CPU time.
  * --orientation renders into a buffer rotated by that many degrees, as for a
@@ -223,9 +224,19 @@ int main(int argc, char **argv) {
                         .generation = 1, .opaque = 1};
   back = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = back_px, .width = BACK_W, .height = BACK_H,
                        .generation = 1, .opaque = 1};
+  uint32_t *level_px[MP_UI_MAX_LEVELS] = {NULL};
+  for (int l = 0; l < MP_UI_MAX_LEVELS; ++l)
+    if (!(level_px[l] = calloc((size_t)width * (size_t)height, sizeof(uint32_t))))
+      return 1;
+  for (int composed = 0; composed < 2; ++composed) {
+  media_focus = 0;
   mp_ui *media = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = width, .height = height});
   if (!media)
     return 1;
+  if (composed)
+    mp_ui_set_external(media, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  int levels_seen = 0;
+  unsigned level_age[MP_UI_MAX_LEVELS] = {0};
   uint64_t clock_us = 1000000;
   for (int k = 0; k < 4; ++k) { /* lay out, measure, settle */
     mp_ui_step(media, media_declare, NULL, clock_us += 33333);
@@ -240,17 +251,39 @@ int main(int argc, char **argv) {
     clock_us += 16667;
     uint64_t a = now_us();
     mp_ui_step(media, media_declare, NULL, clock_us);
-    n = mp_ui_render(media, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+    if (!composed) {
+      n = mp_ui_render(media, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
+    } else {
+      int levels = mp_ui_levels(media);
+      if (levels > levels_seen)
+        levels_seen = levels;
+      n = 0;
+      for (int l = 0; l < levels; ++l) {
+        mp_ui_target lt = target;
+        lt.pixels = level_px[l];
+        lt.age = level_age[l];
+        int got = mp_ui_render_level(media, l, &lt, rects, MP_UI_MAX_DAMAGE_RECTS);
+        level_age[l] = 1;
+        if (got > n)
+          n = got;
+      }
+    }
     uint64_t b = now_us();
     step_us[f] = b - a;
     area[f] = 0;
     for (int r = 0; r < n; ++r)
       area[f] += (uint64_t)rects[r].w * (uint64_t)rects[r].h;
   }
-  printf("media move (5 rows with art, grow + scroll):\n");
+  if (composed)
+    printf("media move, art composed by the host (%d levels at most):\n", levels_seen);
+  else
+    printf("media move (5 rows with art, grow + scroll):\n");
   report("  step+render (us)", step_us, frames);
   report("  damage (px)", area, frames);
   mp_ui_destroy(media);
+  }
+  for (int l = 0; l < MP_UI_MAX_LEVELS; ++l)
+    free(level_px[l]);
 
   /* Idle: the host loop with no input arriving. SIGALRM stands in for the
    * first input event after idle_s seconds. */

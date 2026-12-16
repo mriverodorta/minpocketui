@@ -309,10 +309,13 @@ static void scene_datetime_time12(mp_ui *ui, void *user) { (void)user; datetime_
 
 
 /* Toasts over a page: three shown (glyph, icon, long wrapped text) below a 46 px status area, a fourth queued. */
+/* Each engine a scene runs in (the CPU render, then the composed one) counts as a run: one-time setup is per run. */
+static int golden_run = 1;
+
 static void scene_toasts(mp_ui *ui, void *user) {
   (void)user;
-  static bool posted;
-  if (!posted) {
+  static int posted;
+  if (posted != golden_run) {
     static uint8_t icon[MP_UI_TOAST_ICON_SIZE * MP_UI_TOAST_ICON_SIZE];
     for (int i = 0; i < MP_UI_TOAST_ICON_SIZE * MP_UI_TOAST_ICON_SIZE; ++i)
       icon[i] = (uint8_t)((i / MP_UI_TOAST_ICON_SIZE + i % MP_UI_TOAST_ICON_SIZE) % 8 < 4 ? 255 : 96);
@@ -322,7 +325,7 @@ static void scene_toasts(mp_ui *ui, void *user) {
                      &(mp_ui_toast){.type = MP_UI_TOAST_WARNING,
                                     .message = "Battery low: 10% left. Connect the charger soon to keep playing."});
     mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_NEUTRAL, .message = "Queued"});
-    posted = true;
+    posted = golden_run;
   }
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
             .type = MP_UI_T_SM, .p = MP_UI_SP_4) {
@@ -796,7 +799,7 @@ static void home_scene(mp_ui *ui, int mode) {
                                          {"Files", MP_UI_ICON_FOLDER, MP_UI_GLYPH_Y},
                                          {"Settings", MP_UI_ICON_SLIDERS, MP_UI_GLYPH_START}};
   static unsigned focused, selected = 1;
-  static bool focused_rail;
+  static int focused_rail;
   for (int i = 0; i < 48 * 36; ++i) /* a diagonal blend from blue to amber with darker bands */
     art_pixels[i] = (i % 48 + i / 48) % 12 < 6 ? 0x00406ad0u : 0x00c08a30u;
   MP_UI_STACK(ui, "home", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
@@ -815,9 +818,9 @@ static void home_scene(mp_ui *ui, int mode) {
     mp_ui_nav_rail(ui, "rail", &selected, items, 4,
                    &(mp_ui_nav_rail_props){.size = sizeof(mp_ui_nav_rail_props), .content = shelf,
                                            .show_shortcuts = mode == 2});
-    if (!focused_rail) {
+    if (focused_rail != golden_run) {
       mp_ui_focus(ui, mode == 1 ? rail : shelf);
-      focused_rail = true;
+      focused_rail = golden_run;
     }
   }
 }
@@ -877,26 +880,97 @@ static const struct {
               {"search-results", scene_search_results, 720, 480},
               {"search-empty", scene_search_empty, 720, 480}};
 
+/* 2.8.0: the scene again with images composed as a host would (MP_UI_EXTERNAL_* with levels): the theme background,
+ * then per level its pictures and fills (drawn here with the software primitives) and its UI. Returns the pixels that
+ * differ from the CPU render by more than 3 in a channel, or -1. */
+static long composed_differs(mp_ui_declare_fn declare, const mp_ui__canvas *cpu, int *levels_out) {
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  if (!ui)
+    return -1;
+  mp_ui_set_external(ui, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  uint64_t now = 0;
+  int64_t due = mp_ui_step(ui, declare, NULL, now);
+  for (int i = 0; i < 200 && due != MP_UI_IDLE && due < 500000; ++i)
+    due = mp_ui_step(ui, declare, NULL, now += (uint64_t)(due > 0 ? due : 1));
+  mp_ui__canvas out, layer;
+  if (mp_ui__canvas_init(&out, W, H) != 0 || mp_ui__canvas_init(&layer, W, H) != 0)
+    return -1;
+  mp_ui__fill_rect(&out, 0, 0, W, H, mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_BG) | 0xff000000u);
+  int levels = mp_ui_levels(ui);
+  *levels_out = levels;
+  static mp_ui_placed_picture pics[256];
+  for (int l = 0; l < levels; ++l) {
+    int n = mp_ui_level_pictures(ui, l, pics, 256);
+    for (int k = 0; k < n && k < 256; ++k) {
+      const mp_ui_placed_picture *p = &pics[k];
+      if (!p->image.pixels)
+        continue;
+      mp_ui__canvas_clip(&out, p->clip.x, p->clip.y, p->clip.w, p->clip.h);
+      int stride = p->image.stride ? p->image.stride : p->image.width;
+      if (p->image.width == 1 && p->image.height == 1 && !p->handle) {
+        mp_ui__fill_rect(&out, p->box.x, p->box.y, p->box.w, p->box.h,
+                         (p->image.pixels[0] & 0xffffffu) | (uint32_t)p->alpha << 24);
+      } else if (p->mask || p->fade[0] || p->fade[1] || p->fade[2] || p->fade[3]) {
+        mp_ui__picture_shape shape = {p->mask, p->mask_left, p->mask_inset, {p->fade[0], p->fade[1], p->fade[2], p->fade[3]}};
+        mp_ui__blit_picture(&out, p->box.x, p->box.y, p->box.w, p->box.h, p->image.pixels, p->image.width,
+                            p->image.height, stride, p->fit, p->alpha, p->image.opaque != 0, &shape);
+      } else {
+        mp_ui__blit_image(&out, p->box.x, p->box.y, p->box.w, p->box.h, p->image.pixels, p->image.width,
+                          p->image.height, stride, p->fit, p->alpha, p->image.opaque != 0);
+      }
+    }
+    memset(layer.pixels, 0, (size_t)W * H * 4);
+    mp_ui_target t = {.size = sizeof(mp_ui_target), .pixels = layer.pixels, .width = W, .height = H, .stride = W};
+    if (mp_ui_render_level(ui, l, &t, NULL, 0) < 0)
+      return -1;
+    layer.alpha = 1;
+    mp_ui__canvas_clip(&out, 0, 0, W, H);
+    mp_ui__canvas_composite(&out, &layer, 0, 0, 0, 0, W, H, 255);
+  }
+  long bad = 0;
+  for (int i = 0; i < W * H; ++i)
+    for (int sh = 0; sh < 24; sh += 8) {
+      int d = (int)(out.pixels[i] >> sh & 255) - (int)(cpu->pixels[i] >> sh & 255);
+      if (d > 3 || d < -3) {
+        bad++;
+        break;
+      }
+    }
+  mp_ui__canvas_free(&out);
+  mp_ui__canvas_free(&layer);
+  mp_ui_destroy(ui);
+  return bad;
+}
+
+/* The markup and its host model, fresh for each run (the markup keeps focus state). */
+static int markup_setup(int argc, char **argv) {
+  static const markup_host fresh = {.games = 11, .consoles = 5, .menu_items = 30};
+  size_t bytes = 0;
+  void *data = argc == 5 ? host_read(argv[4], &bytes) : NULL;
+  if (golden_markup)
+    mp_ui_markup_free(golden_markup);
+  golden_markup = data ? mp_ui_markup_load(data, bytes, NULL) : NULL;
+  free(data);
+  if (!golden_markup) {
+    fprintf(stderr, "cannot load markup %s\n", argc == 5 ? argv[4] : "(none)");
+    return 1;
+  }
+  golden_host = fresh;
+  host_images();
+  if (!strcmp(argv[1], "markup-menu")) {
+    mp_ui_markup_show(golden_markup, "menu");
+    golden_host.selected_menu = 3;
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   if (argc != 4 && !(argc == 5 && !strncmp(argv[1], "markup-", 7))) {
     fprintf(stderr, "usage: %s SCENE GOLDEN.ppm ACTUAL.ppm [MARKUP.mpl for markup-* scenes]\n", argv[0]);
     return 2;
   }
-  if (!strncmp(argv[1], "markup-", 7)) {
-    size_t bytes = 0;
-    void *data = argc == 5 ? host_read(argv[4], &bytes) : NULL;
-    golden_markup = data ? mp_ui_markup_load(data, bytes, NULL) : NULL;
-    free(data);
-    if (!golden_markup) {
-      fprintf(stderr, "cannot load markup %s\n", argc == 5 ? argv[4] : "(none)");
-      return 1;
-    }
-    host_images();
-    if (!strcmp(argv[1], "markup-menu")) {
-      mp_ui_markup_show(golden_markup, "menu");
-      golden_host.selected_menu = 3;
-    }
-  }
+  if (!strncmp(argv[1], "markup-", 7) && markup_setup(argc, argv) != 0)
+    return 1;
   mp_ui_declare_fn declare = NULL;
   for (size_t i = 0; i < sizeof(scenes) / sizeof(scenes[0]); ++i)
     if (!strcmp(argv[1], scenes[i].name)) {
@@ -948,6 +1022,16 @@ int main(int argc, char **argv) {
   if (diff != 0) {
     fprintf(stderr, "scene %s: %ld pixels differ (-1 = size); wrote %s\n", argv[1], diff, argv[3]);
     mp_ui__ppm_write(&actual, argv[3]);
+  }
+  int levels = 0;
+  golden_run++;
+  if (!strncmp(argv[1], "markup-", 7) && markup_setup(argc, argv) != 0)
+    return 1;
+  long composed = composed_differs(declare, &actual, &levels);
+  if (composed != 0) {
+    fprintf(stderr, "scene %s: composed with %d levels, %ld pixels differ from the CPU render\n", argv[1], levels,
+            composed);
+    diff = diff ? diff : 1;
   }
   mp_ui__canvas_free(&golden);
   mp_ui__canvas_free(&actual);

@@ -270,6 +270,15 @@ system surfaces where available.
 The engine picks the path per frame from measured cost tables and reports the choice in the perf HUD and logs. On the
 desktop, the SDL2 backend presents frames; the headless backend writes images for tests.
 
+**2.8.0, the standard path on MinPocket (proposal 0014):** images are composed by the host's GPU and everything else
+is painted by the CPU. A host that composes images calls `mp_ui_set_external()` with pictures, images and levels; the
+engine then lists every image (and the plain fills it lands on) per level with `mp_ui_level_pictures()`, and paints
+each level's UI with `mp_ui_render_level()` into a transparent buffer of its own, damage only. The host draws, level
+by level, the pictures and then the UI, turns the frame for the panel and presents it. A new level starts only where a
+picture would cover UI drawn before it, so the composed frame is exactly the software render (the goldens check this
+for every component). A component keeps a small, rarely changing image on the CPU with `mp_ui_set_placement()`.
+Hosts without a GPU leave composition off and get the same frame from the CPU.
+
 ### 6.6 Frame scheduler
 
 - **Idle:** block in `poll()` with no timeout cap; wake only on input, timers the screen asked for (for example a clock
@@ -286,6 +295,7 @@ desktop, the SDL2 backend presents frames; the headless backend writes images fo
 | Idle wakeups, nothing animating | ≤ 1 per minute (clock) + input |
 | Declare + layout of a full screen | ≤ 3 ms, one layout pass |
 | Animating frame, cached-layer path | ≤ 8 ms CPU at 30 fps |
+| Animating frame, images composed by the host (2.8.0) | ≤ 10 ms CPU p90 and ≤ 8 ms GPU, no frame missing 33.3 ms |
 | Full repaint worst case | ≤ 25 ms |
 | Layer memory | ≤ 16 MB |
 

@@ -80,6 +80,8 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
     HASH_FIELD(h, cmd->picture.external);
     HASH_FIELD(h, cmd->box);
     HASH_FIELD(h, cmd->clip);
+    if (cmd->level)
+      HASH_FIELD(h, cmd->level);
     cmd->hash = h;
     return;
   }
@@ -108,6 +110,10 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
     HASH_FIELD(h, cmd->theme);
   }
   HASH_FIELD(h, cmd->fade);
+  if (cmd->type == MP_UI__CMD_FILL && cmd->picture.external) /* a fill the host composes: nothing in the UI */
+    HASH_FIELD(h, cmd->picture.external);
+  if (cmd->level) /* 2.8.0: a command that moves to another level is new pixels in both levels' buffers */
+    HASH_FIELD(h, cmd->level);
   cmd->hash = h;
 }
 
@@ -349,7 +355,8 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   const mp_ui_rect b = cmd->box;
   switch (cmd->type) {
   case MP_UI__CMD_FILL:
-    mp_ui__fill_rect(canvas, b.x, b.y, b.w, b.h, cmd->color);
+    if (!cmd->picture.external)
+      mp_ui__fill_rect(canvas, b.x, b.y, b.w, b.h, cmd->color);
     break;
   case MP_UI__CMD_BORDER: {
     int l = cmd->border[0], r = cmd->border[1], t = cmd->border[2], bo = cmd->border[3];
@@ -395,7 +402,9 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
     break;
   }
   case MP_UI__CMD_IMAGE:
-    if (cmd->picture.external) {
+    if (cmd->picture.external == 2) { /* a level picture: the host composes it under this level's UI */
+      break;
+    } else if (cmd->picture.external) {
       mp_ui__clear_rect(canvas, b.x, b.y, b.w, b.h);
     } else if (cmd->picture.on && (cmd->picture.mask || cmd->picture.fade[0] || cmd->picture.fade[1] ||
                                    cmd->picture.fade[2] || cmd->picture.fade[3])) {
@@ -411,6 +420,118 @@ static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
     break;
   default:
     break;
+  }
+}
+
+/* ---- Levels (2.8.0) ---- */
+
+/* An opaque picture that covers its whole box: clearing a hole for it and composing it under the UI gives the same
+ * pixels as drawing it. */
+static bool picture_solid(const mp_ui__cmd *cmd) {
+  const mp_ui_image *im = &cmd->image;
+  if ((cmd->color >> 24) != 255 || cmd->picture.mask || cmd->picture.fade[0] || cmd->picture.fade[1] ||
+      cmd->picture.fade[2] || cmd->picture.fade[3] || !im->pixels || !im->opaque || im->width <= 0 || im->height <= 0)
+    return false;
+  return cmd->fit != MP_UI_FIT_CONTAIN || (int64_t)im->width * cmd->box.h == (int64_t)im->height * cmd->box.w;
+}
+
+static bool draws_ui(const mp_ui__cmd *cmd) {
+  if (rect_empty(cmd->clip) || cmd->picture.external == 2)
+    return false;
+  if (cmd->type == MP_UI__CMD_CANVAS)
+    return true;
+  return (cmd->color >> 24) != 0;
+}
+
+/* What the current level's UI draws so far. A plain fill with no UI of its level under it can be handed to the host
+ * (lifted) when a picture lands on it, so a picture over its panel or row needs no level of its own. */
+typedef struct level_under {
+  mp_ui_rect rect;
+  int cmd;   /* index of the command, -1 = several merged */
+  bool lift; /* a fill that can be lifted */
+} level_under;
+
+void mp_ui__list_levels(const mp_ui *ui, mp_ui__list *list) {
+  enum { UNDER = 64 };
+  bool levels = (ui->external & MP_UI_EXTERNAL_LEVELS) != 0;
+  level_under under[UNDER];
+  int under_count = 0;
+  list->level_count = 1;
+  list->level_first[0] = 0;
+  for (int i = 0; i < list->count; ++i) {
+    mp_ui__cmd *cmd = &list->cmds[i];
+    uint8_t was_external = cmd->picture.external, was_level = cmd->level;
+    cmd->level = (uint8_t)(list->level_count - 1);
+    if (cmd->type == MP_UI__CMD_FILL)
+      cmd->picture.external = 0;
+    if (cmd->type == MP_UI__CMD_IMAGE && cmd->picture.want) {
+      /* UI of this level under it: lifted when all of it is liftable fills, else the picture needs a new level */
+      bool covers = false, liftable = true;
+      for (int k = 0; k < under_count; ++k)
+        if (!rect_empty(mp_ui__rect_intersect(under[k].rect, cmd->clip))) {
+          covers = true;
+          liftable = liftable && under[k].lift;
+        }
+      if (covers && liftable && levels) {
+        /* lift the fills under it, and the fills under those (drawn before them: all liftable, since a liftable fill
+         * has only liftable fills of its level under it), so the host keeps their order; UI drawn after a lifted
+         * fill stays in the level's UI, above it */
+        bool marked[UNDER] = {false};
+        for (int k = 0; k < under_count; ++k)
+          marked[k] = !rect_empty(mp_ui__rect_intersect(under[k].rect, cmd->clip));
+        for (bool grew = true; grew;) {
+          grew = false;
+          for (int k = 0; k < under_count; ++k)
+            for (int j = 0; marked[k] && j < under_count; ++j)
+              if (!marked[j] && under[j].lift && under[j].cmd < under[k].cmd &&
+                  !rect_empty(mp_ui__rect_intersect(under[k].rect, under[j].rect)))
+                marked[j] = grew = true;
+        }
+        int kept = 0;
+        for (int k = 0; k < under_count; ++k) {
+          if (!marked[k]) {
+            under[kept++] = under[k];
+            continue;
+          }
+          mp_ui__cmd *fill = &list->cmds[under[k].cmd];
+          fill->picture.external = 2;
+          fill->solid = fill->color | 0xff000000u;
+          mp_ui__cmd_finish(fill);
+        }
+        under_count = kept;
+        covers = false;
+      }
+      if (!levels) {
+        cmd->picture.external = 1; /* a hole, as before 2.8.0 */
+      } else if (!covers) {
+        cmd->picture.external = 2;
+      } else if (list->level_count < MP_UI_MAX_LEVELS) {
+        list->level_first[list->level_count++] = i; /* UI under it: it starts a level above that UI */
+        cmd->level = (uint8_t)(list->level_count - 1);
+        cmd->picture.external = 2;
+        under_count = 0;
+      } else if (picture_solid(cmd) || !cmd->image.pixels) {
+        cmd->picture.external = 1; /* out of levels: a hole is still exact for an opaque picture */
+      } else {
+        cmd->picture.external = 0; /* out of levels: drawn by the CPU */
+      }
+    } else if (cmd->type == MP_UI__CMD_IMAGE) {
+      cmd->picture.external = 0;
+    }
+    if (levels && draws_ui(cmd)) {
+      bool lift = cmd->type == MP_UI__CMD_FILL && !cmd->layer && !cmd->fade;
+      for (int k = 0; k < under_count && lift; ++k)
+        lift = under[k].lift || rect_empty(mp_ui__rect_intersect(under[k].rect, cmd->clip));
+      if (under_count == UNDER) {
+        for (int k = 1; k < UNDER; ++k)
+          under[0].rect = mp_ui__rect_union(under[0].rect, under[k].rect);
+        under[0].cmd = -1, under[0].lift = false;
+        under_count = 1;
+      }
+      under[under_count++] = (level_under){cmd->clip, i, lift};
+    }
+    if (cmd->picture.external != was_external || cmd->level != was_level)
+      mp_ui__cmd_finish(cmd);
   }
 }
 
@@ -729,10 +850,13 @@ mp_ui_rect mp_ui_target_rect(const mp_ui_target *target, mp_ui_rect rect) {
   return orient_rect(t.orientation, w, h, rect);
 }
 
-int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
+/* level < 0: the whole UI (mp_ui_render()); else one level's UI, transparent. */
+static int render_target(mp_ui *ui, int level, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
   if (!ui || !target)
     return -1;
   mp_ui_target t = read_target(target);
+  if (level >= 0)
+    t.flags |= MP_UI_TARGET_TRANSPARENT;
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   int stride = t.stride ? t.stride : t.width;
   bool turn = turned(t.orientation);
@@ -772,6 +896,8 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
   if (region.count > 0)
     for (int k = 0; k < list->layer_count; ++k) {
       const mp_ui__list_layer *l = &list->layers[k];
+      if (level >= 0 && (list->cmds[l->first].level != level || list->cmds[l->last].level != level))
+        continue; /* another level's, or split between levels: painted directly */
       mp_ui__layer *e = layer_find(ui, l->id);
       /* Composed when it fades, once it has stayed the same for a few steps, or while its buffer can be updated in
        * place (same size): then only what changed inside it is painted again. */
@@ -791,7 +917,12 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
       mp_ui__clear_rect(&canvas, rect.x, rect.y, rect.w, rect.h);
     else
       mp_ui__fill_rect(&canvas, rect.x, rect.y, rect.w, rect.h, background | 0xff000000u);
-    for (int i = 0; i < list->count; ++i) {
+    int first = 0, end = list->count;
+    if (level >= 0) {
+      first = level < list->level_count ? list->level_first[level] : list->count;
+      end = level + 1 < list->level_count ? list->level_first[level + 1] : list->count;
+    }
+    for (int i = first; i < end; ++i) {
       const mp_ui__cmd *cmd = &list->cmds[i];
       if (cmd->layer_index >= 0 && composed[cmd->layer_index]) {
         const mp_ui__list_layer *l = &list->layers[cmd->layer_index];
@@ -812,7 +943,7 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
         paint_cmd(&canvas, cmd);
       }
     }
-    if (ui->hud) {
+    if (ui->hud && (level < 0 || level == list->level_count - 1)) {
       mp_ui_rect visible = mp_ui__rect_intersect(mp_ui__hud_rect(ui), rect);
       if (!rect_empty(visible)) {
         mp_ui__canvas_clip(&canvas, visible.x, visible.y, visible.w, visible.h);
@@ -833,6 +964,16 @@ int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max
   for (int r = 0; r < region.count && out && written < max_rects; ++r)
     out[written++] = region.rects[r];
   return out ? written : region.count;
+}
+
+int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
+  return render_target(ui, -1, target, out, max_rects);
+}
+
+int mp_ui_render_level(mp_ui *ui, int level, const mp_ui_target *target, mp_ui_rect *out, int max_rects) {
+  if (!ui || level < 0 || level >= mp_ui_levels(ui))
+    return -1;
+  return render_target(ui, level, target, out, max_rects);
 }
 
 /* ---- Scrolling ---- */
@@ -970,6 +1111,7 @@ static void layout_and_diff(mp_ui *ui, mp_ui__damage *damage, uint64_t *layout_u
       break;
   }
   mp_ui__presence_exits(ui, &ui->lists[ui->current], &ui->lists[next]);
+  mp_ui__list_levels(ui, &ui->lists[next]);
   mp_ui__list_layers(&ui->lists[next]);
   mp_ui__snapshot(ui);
   uint64_t t1 = mp_ui__now_us();

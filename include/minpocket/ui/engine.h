@@ -142,6 +142,38 @@ typedef struct mp_ui_placed_picture {
  * than max). Pictures fading out after their element has gone are included. -1 on invalid arguments. */
 MP_UI_API int mp_ui_pictures(const mp_ui *ui, mp_ui_placed_picture *out, int max);
 
+/* ---- 2.8.0 (MP_UI_FEATURE_LEVELS): composition by the host's GPU ----
+ * A host that composes images on a GPU asks for it with mp_ui_set_external():
+ * - MP_UI_EXTERNAL_PICTURES: pictures (mp_ui_picture()) are composed by the host, as mp_ui_set_external_pictures().
+ * - MP_UI_EXTERNAL_IMAGES: plain image elements (mp_ui_image_element()) are too, unless placed on the CPU with
+ *   mp_ui_set_placement(). An image without a handle is identified by its pixels and generation.
+ * - MP_UI_EXTERNAL_LEVELS: instead of clearing a hole in the UI for each picture, the output is split into levels.
+ *   Level k is drawn as: its pictures (mp_ui_level_pictures()), then its UI (mp_ui_render_level()), over level k - 1.
+ *   A new level starts at a picture that would cover UI drawn before it in the current level, so the composed frame
+ *   equals what the software renderer draws, translucent pictures and fades included. An opaque picture that fills
+ *   its box still clears a hole when MP_UI_MAX_LEVELS levels are in use; any other picture past that is drawn by the
+ *   CPU. Without UI under pictures (the usual case) the output is one level. A plain fill that a picture lands on (a
+ *   panel or row background) is handed to the host too when nothing of the level's UI is under it, so it needs no
+ *   level: it is listed before the picture as a 1x1 image of its colour (opaque, image.pixels[0]) stretched over its
+ *   box, with its opacity in alpha; a host may draw it as a solid rectangle.
+ * Takes effect from the next layout (call mp_ui_invalidate() to lay out now). 0 = everything drawn by the CPU. */
+enum {
+  MP_UI_EXTERNAL_PICTURES = 1u << 0,
+  MP_UI_EXTERNAL_IMAGES = 1u << 1,
+  MP_UI_EXTERNAL_LEVELS = 1u << 2,
+};
+enum { MP_UI_MAX_LEVELS = 4 };
+MP_UI_API void mp_ui_set_external(mp_ui *ui, uint32_t flags);
+/* Where the element declared last (an image element or picture) is drawn: MP_UI_PLACE_AUTO (the default: by the host
+ * when it composes images, else by the CPU) or MP_UI_PLACE_CPU (always into the UI by the CPU; for small images such
+ * as icons and badges that change rarely). Only inside a declaration. */
+typedef enum mp_ui_placement { MP_UI_PLACE_AUTO = 0, MP_UI_PLACE_CPU = 1 } mp_ui_placement;
+MP_UI_API void mp_ui_set_placement(mp_ui *ui, mp_ui_placement placement);
+/* Levels of the last layout: 1 or more (1 without MP_UI_EXTERNAL_LEVELS or before the first step). */
+MP_UI_API int mp_ui_levels(const mp_ui *ui);
+/* The host-composed pictures of one level, in drawing order (as mp_ui_pictures()); -1 for a bad argument. */
+MP_UI_API int mp_ui_level_pictures(const mp_ui *ui, int level, mp_ui_placed_picture *out, int max);
+
 /* An empty element that grows along its parent's main axis. */
 MP_UI_API void mp_ui_spacer(mp_ui *ui, const char *key);
 /* ID of the element declared or opened last. */

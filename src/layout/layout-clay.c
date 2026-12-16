@@ -735,8 +735,14 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       cmd->picture = n->picture;
       /* 2.0.0-pre.20: a picture with neither a handle nor an image (a card without art) is no hole in the output;
        * it cleared what the card drew under it (its empty panel and caption) */
-      cmd->picture.external = n->picture.on && ui->external_pictures && (n->picture.handle || n->image.pixels);
-      cmd->node = n->picture.on ? n->id : 0;
+      /* 2.8.0: plain images too with MP_UI_EXTERNAL_IMAGES, unless placed on the CPU; mp_ui__list_levels() then
+       * decides between a hole, a level picture and the CPU */
+      cmd->picture.want =
+          n->placement != MP_UI_PLACE_CPU &&
+          ((n->picture.on && (ui->external & MP_UI_EXTERNAL_PICTURES) && (n->picture.handle || n->image.pixels)) ||
+           (!n->picture.on && (ui->external & MP_UI_EXTERNAL_IMAGES) && n->image.pixels));
+      cmd->picture.external = cmd->picture.want;
+      cmd->node = n->picture.on || cmd->picture.want ? n->id : 0;
       break;
     default:
       break;

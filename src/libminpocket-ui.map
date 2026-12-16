@@ -165,3 +165,12 @@ MINPOCKET_UI_2.7 {
     mp_ui_media_list;
     mp_ui_search_input;
 } MINPOCKET_UI_2.5;
+
+MINPOCKET_UI_2.8 {
+  global:
+    mp_ui_level_pictures;
+    mp_ui_levels;
+    mp_ui_render_level;
+    mp_ui_set_external;
+    mp_ui_set_placement;
+} MINPOCKET_UI_2.7;

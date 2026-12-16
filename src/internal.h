@@ -33,7 +33,9 @@ enum { MP_UI__NODE_BOX, MP_UI__NODE_STACK, MP_UI__NODE_TEXT, MP_UI__NODE_IMAGE, 
 /* A picture's extras (2.0.0-pre.15); on = 0 for a plain image element. */
 typedef struct mp_ui__picture {
   uint32_t handle;
-  uint8_t on, external; /* external: not drawn, its clip cleared (set by layout) */
+  /* want: the host composes it (set by layout from mp_ui_set_external() and the placement); external, decided after
+   * layout: 0 = drawn by the CPU, 1 = a hole (its clip cleared, listed), 2 = a level picture (nothing drawn, listed) */
+  uint8_t on, external, want;
   uint8_t mask, mask_left, mask_inset;
   uint8_t fade[4];
 } mp_ui__picture;
@@ -55,6 +57,7 @@ typedef struct mp_ui__node {
   uint16_t handles; /* bit per mp_ui_action declared with mp_ui_handles() */
   mp_ui_canvas_props canvas; /* MP_UI__NODE_CANVAS */
   mp_ui__picture picture;    /* MP_UI__NODE_IMAGE declared by mp_ui_picture() */
+  uint8_t placement;         /* 2.8.0: mp_ui_placement */
 } mp_ui__node;
 
 /* A legend declared with mp_ui_handles(). */
@@ -108,6 +111,8 @@ typedef struct mp_ui__cmd {
   uint32_t local_hash; /* content hash relative to the layer's origin (equal = identical pixels in the layer) */
   uint8_t fade;
   int16_t layer_index; /* index in the list's layer table, -1 = none */
+  uint8_t level;       /* 2.8.0: composition level (MP_UI_EXTERNAL_LEVELS), else 0 */
+  uint32_t solid;      /* 2.8.0: a FILL the host composes (picture.external = 2): its colour, opaque, as a 1x1 image */
 } mp_ui__cmd;
 
 /* A layer as one render list holds it: its commands, bounds and opacity. */
@@ -135,6 +140,8 @@ typedef struct mp_ui__list {
   size_t text_used, text_capacity;
   mp_ui__list_layer layers[MP_UI__LIST_LAYERS];
   int layer_count;
+  int level_count;                     /* 2.8.0: 1 or more */
+  int level_first[MP_UI_MAX_LEVELS];   /* index of each level's first command */
 } mp_ui__list;
 
 /* ---- Layer cache: offscreen buffers of cached elements, kept across frames ---- */
@@ -261,7 +268,7 @@ struct mp_ui {
 
   /* motion (motion.c) */
   bool reduced_motion;
-  bool external_pictures; /* 2.0.0-pre.15: mp_ui_set_external_pictures() */
+  uint32_t external;      /* 2.8.0: MP_UI_EXTERNAL_* (mp_ui_set_external(); 2.0.0-pre.15 set_external_pictures) */
   bool animating_paint;   /* a transition or presence fade is running: lay out again next frame */
   bool animating_declare; /* an mp_ui_animate() value is moving: declare again next frame */
 
@@ -383,6 +390,9 @@ const char *mp_ui__list_text(mp_ui *ui, mp_ui__list *list, const char *text, int
 void mp_ui__cmd_finish(mp_ui__cmd *cmd); /* computes cmd->hash */
 /* After layout and exit fades: fills list->layers and each command's layer_index and local_hash. */
 void mp_ui__list_layers(mp_ui__list *list);
+/* 2.8.0: after layout and exit fades, before mp_ui__list_layers(): decides each listed picture's external mode and
+ * splits the list into levels (MP_UI_EXTERNAL_LEVELS). */
+void mp_ui__list_levels(const mp_ui *ui, mp_ui__list *list);
 /* Frees every layer buffer (engine destroy). */
 void mp_ui__layers_free(mp_ui *ui);
 

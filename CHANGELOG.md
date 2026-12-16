@@ -3,6 +3,25 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.8.0 (unreleased)
+
+Adds only (`MP_UI_FEATURE_LEVELS`, symbol node `MINPOCKET_UI_2.8`), for the one presenter of proposal 0014: images
+composed by the host's GPU, the rest painted by the CPU, as the default way MinPocket shows every screen and app.
+
+- `mp_ui_set_external()`: the host composes pictures (`MP_UI_EXTERNAL_PICTURES`, as `mp_ui_set_external_pictures()`),
+  plain image elements too (`MP_UI_EXTERNAL_IMAGES`), and the output is split into levels instead of holes
+  (`MP_UI_EXTERNAL_LEVELS`).
+- Levels: `mp_ui_levels()`, `mp_ui_level_pictures()` and `mp_ui_render_level()`. A level is its pictures under its UI;
+  a new one starts only where a picture would cover UI drawn before it (at most `MP_UI_MAX_LEVELS`, then a hole for
+  an opaque picture or the CPU for any other), so the composed frame equals the software render. Plain fills a
+  picture lands on (a row's or panel's background) are handed to the host as 1x1 images of their colour instead of
+  starting a level, so a list of rows with art is one level.
+- `mp_ui_set_placement()`: keeps the image element declared last on the CPU (`MP_UI_PLACE_CPU`), for small images
+  that change rarely.
+- Tests: `levels` (composed equals the software render through a script of moves, a modal, fades and more split
+  points than levels; damage-only level buffers), and every golden scene is also composed with levels and compared
+  with its software render. `mp-ui-bench` gains "media move, art composed by the host".
+
 ## 2.7.0 (2026-12-15)
 
 Adds only (`MP_UI_FEATURE_SEARCH`, symbol node `MINPOCKET_UI_2.7`), for MinPocket's game search (proposal 0013,

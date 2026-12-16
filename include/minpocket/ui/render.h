@@ -61,6 +61,11 @@ MP_UI_API int mp_ui_render(mp_ui *ui, const mp_ui_target *target, mp_ui_rect *ou
  * target's buffer, after its orientation. An empty rectangle for a bad target. */
 MP_UI_API mp_ui_rect mp_ui_target_rect(const mp_ui_target *target, mp_ui_rect rect);
 
+/* 2.8.0 (MP_UI_FEATURE_LEVELS): repaints what changed of one level's UI (mp_ui_levels()), as mp_ui_render(), into a
+ * buffer of its own. The buffer is always transparent (MP_UI_TARGET_TRANSPARENT is implied): the level's pictures and
+ * the levels below show through. Keep one buffer per level; a level that appears gets a buffer of age 0. */
+MP_UI_API int mp_ui_render_level(mp_ui *ui, int level, const mp_ui_target *target, mp_ui_rect *out, int max_rects);
+
 /* 2.0.0-pre.5 (MP_UI_FEATURE_OVERLAYS): the union of everything the last step draws, fading parts included, in output
  * pixels; an empty rectangle when it draws nothing. A host that shows the UI on a surface of its own (an overlay
  * plane) sizes the surface to it. Returns 0, or -1 for NULL arguments. */

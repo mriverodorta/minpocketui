@@ -8,6 +8,7 @@ test('canvas', executable('test-canvas', 'test-canvas.c', dependencies: core_dep
 test('input', executable('test-input', 'test-input.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('components', executable('test-components', 'test-components.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('orient', executable('test-orient', 'test-orient.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('levels', executable('test-levels', 'test-levels.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('layers', executable('test-layers', 'test-layers.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('toasts', executable('test-toasts', 'test-toasts.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('level-hud', executable('test-level-hud', 'test-level-hud.c', dependencies: minpocket_ui_dep), suite: 'unit')

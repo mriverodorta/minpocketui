@@ -44,6 +44,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_PROGRESS_VIEW:
   case MP_UI_FEATURE_FOCUS_WRAP:
   case MP_UI_FEATURE_SEARCH:
+  case MP_UI_FEATURE_LEVELS:
     return true;
   default:
     return false;

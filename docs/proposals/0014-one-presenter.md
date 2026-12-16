@@ -1,6 +1,6 @@
 # Proposal 0014: one presenter, GPU pictures and CPU UI by default (2.8.0)
 
-Status: accepted by the owner 2026-12-15 ("start M1"); milestone 1 done (results at the end). Owner decisions so far: GPU composition is the default for every screen
+Status: accepted by the owner 2026-12-15 ("start M1"); released in 2.8.0 (2026-12-16): milestones 1 to 5 done on the MP1, milestone 6 not pursued (notes at the end). Owner decisions so far: GPU composition is the default for every screen
 and app, not a per-screen solution; separate layers rather than holes punched through one layer; GPU by default, with
 the CPU as an opt-in for small images; a CPU fallback where there is no GPU (recovery, early boot); launcher screens
 first, apps later through the UI 2 app host.

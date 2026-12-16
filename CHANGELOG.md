@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.8.0 (unreleased)
+## 2.8.0 (2026-12-16)
 
 Adds only (`MP_UI_FEATURE_LEVELS`, symbol node `MINPOCKET_UI_2.8`), for the one presenter of proposal 0014: images
 composed by the host's GPU, the rest painted by the CPU, as the default way MinPocket shows every screen and app.

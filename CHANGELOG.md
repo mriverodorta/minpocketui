@@ -3,6 +3,11 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.8.1 (unreleased)
+
+- Media list: a row's backdrop art starts at half the row and fades in over 30 % of the row (was a third, over
+  half), so the brief and detail text stay readable over bright art. Appearance only; no API change.
+
 ## 2.8.0 (2026-12-16)
 
 Adds only (`MP_UI_FEATURE_LEVELS`, symbol node `MINPOCKET_UI_2.8`), for the one presenter of proposal 0014: images

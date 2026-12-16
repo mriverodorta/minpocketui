@@ -2,7 +2,9 @@
 /* Copyright (C) 2026 Maikel Dorta */
 /* Backdrop: the screen below a modal, sharp at first, then crossfading to a blurred copy. The crossfade is composed
  * here from the cached copies into a third one and declared as one opaque image, so a renderer that writes straight
- * to scanout memory never reads it back (on the MP1 that read-back made each fade frame cost ~150 ms). */
+ * to scanout memory never reads it back (on the MP1 that read-back made each fade frame cost ~150 ms). A host that
+ * composes images (MP_UI_EXTERNAL_IMAGES, 2.8.0) gets the two copies instead, the blurred one at the crossfade's
+ * opacity: both are uploaded once and the crossfade costs the CPU nothing. */
 #include "components-internal.h"
 
 #include <stdlib.h>
@@ -21,7 +23,8 @@ typedef struct backdrop {
   uint8_t radius;
   bool declared; /* in the current declaration */
   uint64_t seen_us;
-  uint32_t generation; /* of the copies, for the image elements */
+  uint32_t generation; /* of the image shown on the CPU path (shown changes every crossfade step) */
+  uint32_t copies;     /* generation of sharp and blurred, for a host that composes them */
   bool blurred_ready;  /* the blur runs in a later step than the copy, so the first frame does not wait for it */
   uint64_t copied_us;  /* the step that made the copy */
   uint64_t blurred_us; /* when the crossfade began */
@@ -128,6 +131,10 @@ static void crossfade(mp_ui *ui, backdrop *b) {
   unsigned weight = ui->reduced_motion || t >= FADE_US ? 255u : (unsigned)(t * 255u / FADE_US);
   if (weight >= 255u) {
     b->mixed = 255;
+  } else if (ui->external & MP_UI_EXTERNAL_IMAGES) {
+    b->mixed = (uint8_t)weight; /* the host blends the two copies */
+    mp_ui__wake_at(ui, ui->now_us + FRAME_US);
+    return;
   } else {
     b->mixed = (uint8_t)weight;
     size_t n = (size_t)b->width * (size_t)b->height;
@@ -198,7 +205,7 @@ void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *prop
       b->blurred_ready = false;
       b->mixed = 0;
       b->copied_us = ui->now_us;
-      b->generation = ++ui->backdrops->next_generation;
+      b->generation = b->copies = ++ui->backdrops->next_generation;
       mp_ui__wake_at(ui, ui->now_us + 1); /* blur in the next step */
     } else if (b->sharp && !b->blurred_ready && ui->now_us == b->copied_us) {
       mp_ui__wake_at(ui, ui->now_us + 1); /* another pass of the same step */
@@ -206,6 +213,7 @@ void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *prop
       if (!blur(b))
         memcpy(b->blurred, b->sharp, (size_t)b->width * (size_t)b->height * sizeof(uint32_t));
       b->blurred_ready = true;
+      b->copies = ++ui->backdrops->next_generation;
       b->blurred_us = ui->now_us;
       b->mixed = 0;
       crossfade(ui, b);
@@ -215,7 +223,17 @@ void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *prop
     b->declared = true;
     b->seen_us = ui->now_us;
   }
-  if (b && b->sharp) {
+  if (b && b->sharp && (ui->external & MP_UI_EXTERNAL_IMAGES) && b->blurred_ready && b->mixed < 255) {
+    /* Composed by the host: the sharp copy, the blurred one over it at the crossfade's weight. */
+    mp_ui_image sharp = {.size = sizeof(sharp), .pixels = b->sharp, .width = b->width, .height = b->height,
+                         .generation = b->copies};
+    mp_ui_image blurred = sharp;
+    blurred.pixels = b->blurred;
+    mp_ui_image_element(ui, "image", &sharp, MP_UI_FIT_STRETCH, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+    if (b->mixed)
+      mp_ui_image_element(ui, "blurred", &blurred, MP_UI_FIT_STRETCH,
+                          ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .opacity = b->mixed));
+  } else if (b && b->sharp) {
     const uint32_t *pixels = !b->blurred_ready ? b->sharp : b->mixed < 255 ? b->shown : b->blurred;
     mp_ui_image image = {.size = sizeof(image), .pixels = pixels, .width = b->width, .height = b->height,
                          .generation = b->generation};

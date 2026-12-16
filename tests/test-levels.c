@@ -261,6 +261,82 @@ static int run_plain(void) {
   return 0;
 }
 
+/* A system dialog over the screen below (the OS power dialog and task switcher): the Backdrop's sharp-to-blurred
+ * crossfade composed by the host from its two copies equals the CPU's blended copy, and the copies keep their identity
+ * (uploaded once) while the weight changes. */
+static uint32_t screen[W * H];
+static bool dialog_open;
+static void declare_dialog(mp_ui *ui, void *user) {
+  (void)user;
+  mp_ui_image below = {.size = sizeof below, .pixels = screen, .width = W, .height = H, .generation = 1};
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+    mp_ui_image_element(ui, "below", &below, MP_UI_FIT_STRETCH, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+    mp_ui_backdrop_props backdrop = {.size = sizeof backdrop, .source = &below};
+    bool open = dialog_open;
+    if (open)
+      mp_ui_action_dialog(ui, "power", &open,
+                          &(mp_ui_action_dialog_props){.size = sizeof(mp_ui_action_dialog_props), .title = "Power",
+                                                       .message = "Choose", .accept = "Power off", .back = "Cancel",
+                                                       .backdrop = &backdrop});
+  }
+}
+
+static int run_backdrop(void) {
+  mp_ui *cpu = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  mp_ui *gpu = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  CHECK(cpu && gpu);
+  mp_ui_set_external(gpu, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  for (int y = 0; y < H; ++y)
+    for (int x = 0; x < W; ++x)
+      screen[y * W + x] = 0xff000000u | (uint32_t)((x * 7) ^ (y * 13)) << 16 | (uint32_t)(x * 3) << 8 | (uint32_t)(y * 5);
+  uint32_t *ref = calloc(W * H, 4), *out = calloc(W * H, 4), *levels[MP_UI_MAX_LEVELS];
+  CHECK(ref && out);
+  for (int l = 0; l < MP_UI_MAX_LEVELS; ++l)
+    CHECK((levels[l] = calloc(W * H, 4)) != NULL);
+  uint64_t now = 1000000;
+  int both = 0;
+  const uint32_t *sharp = NULL, *blurred = NULL;
+  uint32_t generation = 0;
+  for (int step = 0; step < 50; ++step, now += 16000) {
+    if (step == 2 || step == 40) {
+      dialog_open = step == 2;
+      mp_ui_invalidate(cpu), mp_ui_invalidate(gpu);
+    }
+    mp_ui_step(cpu, declare_dialog, NULL, now);
+    mp_ui_step(gpu, declare_dialog, NULL, now);
+    CHECK(mp_ui_render(cpu, &(mp_ui_target){.size = sizeof(mp_ui_target), .pixels = ref, .width = W, .height = H},
+                       NULL, 0) >= 0);
+    int n = mp_ui_levels(gpu);
+    for (int l = 0; l < n; ++l)
+      CHECK(mp_ui_render_level(gpu, l, &(mp_ui_target){.size = sizeof(mp_ui_target), .pixels = levels[l], .width = W,
+                                                        .height = H}, NULL, 0) >= 0);
+    compose(gpu, levels, out);
+    if (differs(ref, out)) {
+      fprintf(stderr, "backdrop step %d, %d levels\n", step, n);
+      return 1;
+    }
+    mp_ui_placed_picture pics[8];
+    int count = mp_ui_pictures(gpu, pics, 8), whole = 0;
+    for (int k = 0; k < count && k < 8; ++k)
+      if (pics[k].image.width == W && pics[k].image.pixels != screen && pics[k].alpha < 255) {
+        /* the blurred copy at the crossfade's weight, over the sharp one: both keep their pixels and generation */
+        CHECK(!blurred || (pics[k].image.pixels == blurred && pics[k].image.generation == generation));
+        blurred = pics[k].image.pixels, generation = pics[k].image.generation;
+        CHECK(k > 0 && pics[k - 1].image.width == W && pics[k - 1].image.generation == generation);
+        CHECK(!sharp || pics[k - 1].image.pixels == sharp);
+        sharp = pics[k - 1].image.pixels;
+        whole = 1;
+      }
+    both += whole;
+  }
+  CHECK(both >= 10); /* the crossfade ran as two composed copies for most of its 500 ms */
+  for (int l = 0; l < MP_UI_MAX_LEVELS; ++l)
+    free(levels[l]);
+  free(ref), free(out);
+  mp_ui_destroy(cpu), mp_ui_destroy(gpu);
+  return 0;
+}
+
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
   CHECK(mp_ui_role_color(NULL, MP_UI_C_BG) == 0);
@@ -271,7 +347,7 @@ int main(void) {
       art_alpha[y * 64 + x] = (uint32_t)(x * 4) << 24 | (uint32_t)(y * 5) << 16 | 0x40a0u;
   for (int i = 0; i < 64; ++i)
     icon[i] = (i % 3) ? 0xffffffffu : 0;
-  if (run_script(true) || run_script(false) || run_plain())
+  if (run_script(true) || run_script(false) || run_plain() || run_backdrop())
     return 1;
   printf("levels ok\n");
   return 0;

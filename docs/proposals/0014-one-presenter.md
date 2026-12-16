@@ -53,11 +53,11 @@ painting pixels the GPU should paint.
 
 ### UI 2 engine (minpocketui 2.8.0, additive, ABI rules apply)
 
-- `mp_ui_image` (it carries `size`) gains an appended field `placement` (`MP_UI_PLACE_AUTO` = 0: GPU when the host
-  composes pictures, CPU otherwise; `MP_UI_PLACE_CPU`: always in the UI layer). Zero keeps today's meaning.
-- Picture composition becomes general: in external mode every image (not only `mp_ui_picture`) is listed, unless it
-  is `MP_UI_PLACE_CPU`. `mp_ui_placed_picture` gains `level` (appended). An image without a host handle is identified
-  by its pixels and generation, which the presenter uses as its upload key.
+- `mp_ui_set_external()` with `MP_UI_EXTERNAL_PICTURES`, `MP_UI_EXTERNAL_IMAGES` and `MP_UI_EXTERNAL_LEVELS`: every
+  image (not only `mp_ui_picture`) is listed for the host, unless the element declared it `MP_UI_PLACE_CPU` with
+  `mp_ui_set_placement()` (always in the UI layer). No struct grows (`mp_ui_image` is embedded in
+  `mp_ui_placed_picture`); a level's pictures come from `mp_ui_level_pictures()`. An image without a host handle is
+  identified by its pixels and generation, which the presenter uses as its upload key.
 - Levels: `mp_ui_levels()` reports how many levels the last layout has; `mp_ui_render_level()` paints one level's UI
   layer (damage only, as `mp_ui_render()`). A level starts only where a picture would cover UI drawn before it in the
   current level, so any screen, dialog or overlay composes exactly; a screen without UI under its pictures is one

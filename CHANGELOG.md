@@ -16,6 +16,7 @@ composed by the host's GPU, the rest painted by the CPU, as the default way MinP
   an opaque picture or the CPU for any other), so the composed frame equals the software render. Plain fills a
   picture lands on (a row's or panel's background) are handed to the host as 1x1 images of their colour instead of
   starting a level, so a list of rows with art is one level.
+- `mp_ui_role_color()`: a colour role of the engine's current theme (the background the host draws under level 0).
 - `mp_ui_set_placement()`: keeps the image element declared last on the CPU (`MP_UI_PLACE_CPU`), for small images
   that change rarely.
 - Tests: `levels` (composed equals the software render through a script of moves, a modal, fades and more split

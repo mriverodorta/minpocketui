@@ -90,7 +90,7 @@ static uint32_t over(uint32_t d, uint32_t s, uint32_t a) {
 /* The host's part: the theme's background, then for each level its pictures (1:1, stretched to a box of the image's
  * size) and its UI. */
 static void compose(mp_ui *ui, uint32_t *const levels[], uint32_t *out) {
-  uint32_t bg = mp_ui_theme_color(mp_ui_theme_default(), MP_UI_C_BG) | 0xff000000u;
+  uint32_t bg = mp_ui_role_color(ui, MP_UI_C_BG); /* what the software renderer fills the output with */
   for (int i = 0; i < W * H; ++i)
     out[i] = bg;
   mp_ui_placed_picture pics[64];
@@ -263,6 +263,7 @@ static int run_plain(void) {
 
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
+  CHECK(mp_ui_role_color(NULL, MP_UI_C_BG) == 0);
   for (int i = 0; i < 32 * 32; ++i)
     art_opaque[i] = 0xff000000u | (uint32_t)(i * 2654435761u >> 8 & 0xffffffu);
   for (int y = 0; y < 48; ++y)

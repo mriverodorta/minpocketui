@@ -98,3 +98,4 @@ int mp_ui__type_scale(const mp_ui *ui, uint8_t token) {
   return (s ? s : 1) * ui->scale;
 }
 uint32_t mp_ui__color(const mp_ui *ui, uint8_t token) { return LOOKUP(ui->theme->color, MP_UI__COLOR_COUNT, token); }
+uint32_t mp_ui_role_color(const mp_ui *ui, mp_ui_color role) { return ui ? mp_ui__color(ui, (uint8_t)role) | 0xff000000u : 0; }

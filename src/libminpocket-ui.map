@@ -168,6 +168,7 @@ MINPOCKET_UI_2.7 {
 
 MINPOCKET_UI_2.8 {
   global:
+    mp_ui_role_color;
     mp_ui_level_pictures;
     mp_ui_levels;
     mp_ui_render_level;

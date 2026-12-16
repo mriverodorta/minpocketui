@@ -169,6 +169,9 @@ MP_UI_API void mp_ui_set_external(mp_ui *ui, uint32_t flags);
  * as icons and badges that change rarely). Only inside a declaration. */
 typedef enum mp_ui_placement { MP_UI_PLACE_AUTO = 0, MP_UI_PLACE_CPU = 1 } mp_ui_placement;
 MP_UI_API void mp_ui_set_placement(mp_ui *ui, mp_ui_placement placement);
+/* A colour role of the engine's current theme, opaque 0xAARRGGBB: MP_UI_C_BG is what the software renderer fills
+ * the output with, which a host composing levels draws first. 0 for a NULL engine. */
+MP_UI_API uint32_t mp_ui_role_color(const mp_ui *ui, mp_ui_color role);
 /* Levels of the last layout: 1 or more (1 without MP_UI_EXTERNAL_LEVELS or before the first step). */
 MP_UI_API int mp_ui_levels(const mp_ui *ui);
 /* The host-composed pictures of one level, in drawing order (as mp_ui_pictures()); -1 for a bad argument. */

@@ -337,6 +337,42 @@ static int run_backdrop(void) {
   return 0;
 }
 
+/* The host made both copies (the OS's GPU snapshot): the Backdrop lists its pictures by handle, the blurred one over
+ * the sharp one with a rising opacity, then alone; without external pictures it declares nothing from them. */
+static void declare_hosted(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+    mp_ui_backdrop(ui, "backdrop", &(mp_ui_backdrop_props){.size = sizeof(mp_ui_backdrop_props), .sharp = 7, .blurred = 8});
+  }
+}
+
+static int run_hosted(void) {
+  mp_ui *gpu = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  mp_ui *cpu = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = W, .height = H});
+  CHECK(gpu && cpu);
+  mp_ui_set_external(gpu, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  uint64_t now = 1000000;
+  int last = -1, fading = 0;
+  for (int step = 0; step < 45; ++step, now += 16000) {
+    mp_ui_step(gpu, declare_hosted, NULL, now);
+    mp_ui_step(cpu, declare_hosted, NULL, now);
+    CHECK(mp_ui_pictures(cpu, NULL, 0) == 0);
+    mp_ui_placed_picture pics[4];
+    int n = mp_ui_pictures(gpu, pics, 4);
+    CHECK(n >= 1 && n <= 2);
+    const mp_ui_placed_picture *top = &pics[n - 1];
+    CHECK(top->handle == (n == 2 || step > 0 ? 8u : 7u) && top->box.w == W && top->box.h == H && !top->image.pixels);
+    if (n == 2) {
+      CHECK(pics[0].handle == 7 && pics[0].alpha == 255 && (int)top->alpha >= last);
+      last = top->alpha, fading++;
+    } else if (step > 0)
+      CHECK(top->alpha == 255);
+  }
+  CHECK(fading >= 20 && last > 200 && mp_ui_pictures(gpu, NULL, 0) == 1); /* about 500 ms, then the blurred copy */
+  mp_ui_destroy(gpu), mp_ui_destroy(cpu);
+  return 0;
+}
+
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
   CHECK(mp_ui_role_color(NULL, MP_UI_C_BG) == 0);
@@ -347,7 +383,7 @@ int main(void) {
       art_alpha[y * 64 + x] = (uint32_t)(x * 4) << 24 | (uint32_t)(y * 5) << 16 | 0x40a0u;
   for (int i = 0; i < 64; ++i)
     icon[i] = (i % 3) ? 0xffffffffu : 0;
-  if (run_script(true) || run_script(false) || run_plain() || run_backdrop())
+  if (run_script(true) || run_script(false) || run_plain() || run_backdrop() || run_hosted())
     return 1;
   printf("levels ok\n");
   return 0;

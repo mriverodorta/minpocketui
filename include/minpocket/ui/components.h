@@ -295,6 +295,10 @@ typedef struct mp_ui_backdrop_props {
   const mp_ui_image *source;  /* the screen below in output pixels, opaque (its alpha is ignored); copied again only
                                * when its pixels pointer, size or generation changes. NULL declares nothing. */
   uint8_t blur;               /* box blur radius in output pixels; 0 = 6 */
+  /* 2.8.0: a host that composes pictures (MP_UI_EXTERNAL_PICTURES) and made both copies itself (a GPU) names them
+   * here: the screen below and the same blurred with the radius above, as picture handles (mp_ui_picture). Then
+   * nothing is copied or blurred here and source may be NULL; without external pictures source is used. */
+  uint32_t sharp, blurred;
 } mp_ui_backdrop_props;
 
 /* Fills the open element (declare it first in a stack) with one opaque image: the copy of the source at once, then

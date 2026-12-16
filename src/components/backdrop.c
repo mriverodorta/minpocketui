@@ -7,6 +7,7 @@
  * opacity: both are uploaded once and the crossfade costs the CPU nothing. */
 #include "components-internal.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -25,6 +26,7 @@ typedef struct backdrop {
   uint64_t seen_us;
   uint32_t generation; /* of the image shown on the CPU path (shown changes every crossfade step) */
   uint32_t copies;     /* generation of sharp and blurred, for a host that composes them */
+  uint32_t hosted[2];  /* the host's own copies (picture handles), when it made them */
   bool blurred_ready;  /* the blur runs in a later step than the copy, so the first frame does not wait for it */
   uint64_t copied_us;  /* the step that made the copy */
   uint64_t blurred_us; /* when the crossfade began */
@@ -171,8 +173,46 @@ static backdrop *find_or_make(mp_ui *ui, mp_ui_id id) {
   return free_slot;
 }
 
+/* The host made both copies: its pictures, the blurred one over the sharp one at the crossfade's weight. */
+static void hosted(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props) {
+  mp_ui_open_stack(ui, key, 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+  backdrop *b = find_or_make(ui, mp_ui_last_id(ui));
+  unsigned weight = 255;
+  if (b) {
+    if (b->hosted[0] != props->sharp || b->hosted[1] != props->blurred) {
+      mp_ui_id id = b->id;
+      release(b); /* copies made for a source before are not needed */
+      b->id = id;
+      b->hosted[0] = props->sharp, b->hosted[1] = props->blurred;
+      b->blurred_us = ui->now_us;
+    }
+    uint64_t t = ui->now_us - b->blurred_us;
+    weight = ui->reduced_motion || t >= FADE_US ? 255u : (unsigned)(t * 255u / FADE_US);
+    if (weight < 255)
+      mp_ui__wake_at(ui, ui->now_us + FRAME_US);
+    b->declared = true;
+    b->seen_us = ui->now_us;
+  }
+  if (weight < 255)
+    mp_ui_picture(ui, "image", &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props), .handle = props->sharp,
+                                                       .fit = MP_UI_FIT_STRETCH},
+                  ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+  if (weight)
+    mp_ui_picture(ui, "blurred", &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props), .handle = props->blurred,
+                                                         .fit = MP_UI_FIT_STRETCH},
+                  ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .opacity = weight < 255 ? (uint8_t)weight : 0));
+  mp_ui_close(ui);
+}
+
 void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props) {
-  if (!ui || !ui->declaring || !props || !props->source)
+  if (!ui || !ui->declaring || !props)
+    return;
+  if ((!props->size || props->size >= offsetof(mp_ui_backdrop_props, blurred) + sizeof(uint32_t)) && props->sharp &&
+      props->blurred && (ui->external & MP_UI_EXTERNAL_PICTURES)) {
+    hosted(ui, key, props);
+    return;
+  }
+  if (!props->source)
     return;
   const mp_ui_image *src = props->source;
   int stride = src->stride ? src->stride : src->width;

@@ -41,6 +41,8 @@ void mp_ui__layer_open(mp_ui *ui, const char *key);
 /* A modal layer over a Backdrop (a stack: the backdrop, then a centred column the caller fills), or over the
  * scrim when backdrop is NULL; close it with mp_ui__overlay_close(). */
 void mp_ui__overlay_open(mp_ui *ui, const char *key, const mp_ui_backdrop_props *backdrop);
+/* True when the Backdrop declares something for these props: a source, or the host's own copies (2.8.0). */
+bool mp_ui__backdrop_declares(const mp_ui *ui, const mp_ui_backdrop_props *props);
 void mp_ui__overlay_close(mp_ui *ui, const mp_ui_backdrop_props *backdrop);
 /* A button legend: glyph (and a second one for a chord) and its label, in a row. */
 void mp_ui__legend(mp_ui *ui, const char *key, unsigned index, uint16_t glyph, uint16_t glyph2, const char *label);

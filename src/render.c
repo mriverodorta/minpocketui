@@ -234,17 +234,19 @@ void mp_ui__diff(const mp_ui__list *previous, const mp_ui__list *current, int ou
       }
     }
     if (found < 0) {
-      mp_ui__damage_add(damage, cmd->clip, out_w, out_h);
+      if (cmd->picture.external != 2) /* 2.8.0: a level picture paints nothing on the CPU (the host composes it) */
+        mp_ui__damage_add(damage, cmd->clip, out_w, out_h);
       continue;
     }
     matched[found] = 1;
-    if (previous->cmds[found].hash != cmd->hash) {
+    if (previous->cmds[found].hash != cmd->hash &&
+        (cmd->picture.external != 2 || previous->cmds[found].picture.external != 2)) {
       mp_ui__damage_add(damage, previous->cmds[found].clip, out_w, out_h);
       mp_ui__damage_add(damage, cmd->clip, out_w, out_h);
     }
   }
   for (int j = 0; j < previous->count && !damage->full; ++j)
-    if (!matched[j])
+    if (!matched[j] && previous->cmds[j].picture.external != 2)
       mp_ui__damage_add(damage, previous->cmds[j].clip, out_w, out_h);
 }
 

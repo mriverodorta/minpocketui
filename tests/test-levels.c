@@ -339,10 +339,20 @@ static int run_backdrop(void) {
 
 /* The host made both copies (the OS's GPU snapshot): the Backdrop lists its pictures by handle, the blurred one over
  * the sharp one with a rising opacity, then alone; without external pictures it declares nothing from them. */
+static int hosted_dialog; /* 0 no dialog, 1 the dialog over the copies, 2 the engine with nothing open yet */
 static void declare_hosted(mp_ui *ui, void *user) {
   (void)user;
+  mp_ui_backdrop_props backdrop = {.size = sizeof(mp_ui_backdrop_props), .sharp = 7, .blurred = 8};
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
-    mp_ui_backdrop(ui, "backdrop", &(mp_ui_backdrop_props){.size = sizeof(mp_ui_backdrop_props), .sharp = 7, .blurred = 8});
+    if (!hosted_dialog)
+      mp_ui_backdrop(ui, "backdrop", &backdrop);
+    else if (hosted_dialog == 1) { /* as the OS power dialog declares it: the copies under the dialog, no scrim over them */
+      bool open = true;
+      mp_ui_action_dialog(ui, "power", &open,
+                          &(mp_ui_action_dialog_props){.size = sizeof(mp_ui_action_dialog_props), .title = "Power",
+                                                       .message = "Choose", .accept = "Power off", .back = "Cancel",
+                                                       .backdrop = &backdrop});
+    }
   }
 }
 
@@ -373,6 +383,43 @@ static int run_hosted(void) {
   return 0;
 }
 
+/* The same copies inside a dialog: listed under it, and while the dialog fades in only its own box is painted (a
+ * scrim over the whole screen would be repainted by the CPU every frame). */
+static int run_hosted_dialog(void) {
+  mp_ui *gpu = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  CHECK(gpu);
+  mp_ui_set_external(gpu, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  hosted_dialog = 2; /* as on the device, the engine runs before the dialog opens */
+  mp_ui_step(gpu, declare_hosted, NULL, 984000);
+  hosted_dialog = 1;
+  mp_ui_invalidate(gpu); /* the host opens it */
+  uint32_t *layer = calloc(960 * 720, 4);
+  CHECK(layer);
+  uint64_t now = 1000000;
+  int most = 0, saw_blurred = 0;
+  for (int step = 0; step < 40; ++step, now += 16000) {
+    mp_ui_step(gpu, declare_hosted, NULL, now);
+    mp_ui_placed_picture pics[4];
+    int n = mp_ui_pictures(gpu, pics, 4);
+    CHECK(n >= 1 && n <= 2 && mp_ui_levels(gpu) == 1);
+    if (step == 0)
+      CHECK(pics[0].handle == 7); /* opens on the sharp copy */
+    saw_blurred |= pics[n - 1].handle == 8;
+    mp_ui_stats before = {.size = sizeof before}, after = {.size = sizeof after};
+    CHECK(!mp_ui_stats_get(gpu, &before));
+    CHECK(mp_ui_render_level(gpu, 0, &(mp_ui_target){.size = sizeof(mp_ui_target), .pixels = layer, .width = 960,
+                                                      .height = 720, .age = step ? 1 : 0}, NULL, 0) >= 0);
+    CHECK(!mp_ui_stats_get(gpu, &after));
+    if (step > 0 && (int)after.painted_px > most)
+      most = (int)after.painted_px;
+  }
+  CHECK(saw_blurred && most <= 100800); /* the panel (600 x 168) at most; the copies never damage the UI */
+  free(layer);
+  hosted_dialog = 0;
+  mp_ui_destroy(gpu);
+  return 0;
+}
+
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
   CHECK(mp_ui_role_color(NULL, MP_UI_C_BG) == 0);
@@ -383,7 +430,7 @@ int main(void) {
       art_alpha[y * 64 + x] = (uint32_t)(x * 4) << 24 | (uint32_t)(y * 5) << 16 | 0x40a0u;
   for (int i = 0; i < 64; ++i)
     icon[i] = (i % 3) ? 0xffffffffu : 0;
-  if (run_script(true) || run_script(false) || run_plain() || run_backdrop() || run_hosted())
+  if (run_script(true) || run_script(false) || run_plain() || run_backdrop() || run_hosted() || run_hosted_dialog())
     return 1;
   printf("levels ok\n");
   return 0;

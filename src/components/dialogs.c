@@ -196,22 +196,23 @@ bool mp_ui_confirm_dialog(mp_ui *ui, const char *key, bool *open, const char *ti
 /* ---- Overlay dialogs (phase 4): over a Backdrop or the usual scrim. ---- */
 
 void mp_ui__overlay_open(mp_ui *ui, const char *key, const mp_ui_backdrop_props *backdrop) {
-  if (!backdrop || !backdrop->source) {
+  if (!mp_ui__backdrop_declares(ui, backdrop)) {
     mp_ui__layer_open(ui, key);
     return;
   }
-  /* The backdrop is opaque and starts as the screen below, so only the dialog fades: a fading full-screen layer
-   * would blend over (and read back) the whole output every frame. */
+  /* The backdrop is opaque and starts as the screen below, so only the dialog fades, and only its own box: a fading
+   * full-screen layer would be repainted (and blended over the whole output) every frame of the fade. */
   mp_ui_open_stack(ui, key, 0, ST(.layer = MP_UI_LAYER_MODAL, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
   mp_ui_backdrop(ui, "backdrop", backdrop);
   mp_ui_open(ui, "center", 0,
              ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
-                .justify = MP_UI_ALIGN_CENTER, .presence = MP_UI_PRESENCE_FADE));
+                .justify = MP_UI_ALIGN_CENTER));
+  mp_ui_open(ui, "fade", 0, ST(.dir = MP_UI_DIR_COL, .align = MP_UI_ALIGN_CENTER, .presence = MP_UI_PRESENCE_FADE));
 }
 
 void mp_ui__overlay_close(mp_ui *ui, const mp_ui_backdrop_props *backdrop) {
-  if (backdrop && backdrop->source)
-    mp_ui_close(ui);
+  if (mp_ui__backdrop_declares(ui, backdrop))
+    mp_ui_close(ui), mp_ui_close(ui);
   mp_ui_close(ui);
 }
 

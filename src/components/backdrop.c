@@ -204,11 +204,20 @@ static void hosted(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props
   mp_ui_close(ui);
 }
 
+/* The host's own copies are used: it named both and composes pictures. */
+static bool hosted_copies(const mp_ui *ui, const mp_ui_backdrop_props *props) {
+  return (!props->size || props->size >= offsetof(mp_ui_backdrop_props, blurred) + sizeof(uint32_t)) && props->sharp &&
+         props->blurred && (ui->external & MP_UI_EXTERNAL_PICTURES);
+}
+
+bool mp_ui__backdrop_declares(const mp_ui *ui, const mp_ui_backdrop_props *props) {
+  return ui && props && (props->source || hosted_copies(ui, props));
+}
+
 void mp_ui_backdrop(mp_ui *ui, const char *key, const mp_ui_backdrop_props *props) {
   if (!ui || !ui->declaring || !props)
     return;
-  if ((!props->size || props->size >= offsetof(mp_ui_backdrop_props, blurred) + sizeof(uint32_t)) && props->sharp &&
-      props->blurred && (ui->external & MP_UI_EXTERNAL_PICTURES)) {
+  if (hosted_copies(ui, props)) {
     hosted(ui, key, props);
     return;
   }

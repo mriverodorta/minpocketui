@@ -16,6 +16,9 @@ composed by the host's GPU, the rest painted by the CPU, as the default way MinP
   an opaque picture or the CPU for any other), so the composed frame equals the software render. Plain fills a
   picture lands on (a row's or panel's background) are handed to the host as 1x1 images of their colour instead of
   starting a level, so a list of rows with art is one level.
+- Overlay dialogs over a Backdrop fade only their panel, not a full-screen box, and a picture the host composes
+  (a level picture) no longer marks the UI as changed when it appears, goes or changes: opening a dialog repaints
+  the panel on the CPU, not the whole screen, each frame of its fade.
 - Backdrop: `mp_ui_backdrop_props.sharp` and `.blurred` (appended): a host composing pictures that made both copies
   itself (a GPU) names them as picture handles; nothing is copied or blurred on the CPU, and source may be NULL.
 - Backdrop: a host composing images (`MP_UI_EXTERNAL_IMAGES`) gets the sharp and blurred copies, the blurred one at

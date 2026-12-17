@@ -1,6 +1,6 @@
 # 0015: step dots (2.9.0)
 
-Status: built 2026-12-17 for the MinPocket first-run wizard (request R22); released in 2.9.0 once the owner says yes.
+Status: released in 2.9.0 (2026-12-17) for the MinPocket first-run wizard (request R22).
 
 The first-run wizard of MinPocket OS (a loading page, then Welcome, Wi-Fi, Date and time, Updates, Where to run, All
 set) needs to show where the user is in the sequence, and its loading page needs to say "working" without a progress

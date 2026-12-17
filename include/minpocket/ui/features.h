@@ -64,6 +64,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_FOCUS_WRAP = 39,          /* 2.6.0: MP_UI_FOCUS_WRAP; pages and the rail wrap Up/Down */
   MP_UI_FEATURE_SEARCH = 40,              /* 2.7.0: mp_ui_keyboard, mp_ui_search_input, mp_ui_media_list; icons */
   MP_UI_FEATURE_LEVELS = 41,              /* 2.8.0: mp_ui_set_external, levels, mp_ui_render_level, placement */
+  MP_UI_FEATURE_STEP_DOTS = 42,           /* 2.9.0: mp_ui_step_dots() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

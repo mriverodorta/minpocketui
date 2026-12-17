@@ -105,6 +105,28 @@ button when there is one, otherwise to the view, so a dialog opened over it keep
 tray, its legend bar and its own Back ("Done"). The host changes `state` and `percent` outside a declaration, so it
 calls `mp_ui_invalidate()` after each change. The settings example's System page has a pretend update.
 
+## Step dots (2.9.0)
+
+```c
+/* A page of a five-step sequence: the dots left of the legend bar, on one line. */
+MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER) {
+  mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = 5, .current = page});
+  MP_UI_BOX(ui, "space", .w = MP_UI_GROW(1)) {}
+  mp_ui_legend_bar(ui, "legend", NULL);
+}
+/* A loading page: "working", not progress, under its title. */
+mp_ui_step_dots(ui, "busy", &(mp_ui_step_dots_props){.mode = MP_UI_STEP_DOTS_BUSY});
+```
+
+A row of small squares (proposal 0015). In steps mode there are `count` dots and the one at `current` is a wider bar
+in the accent colour, the others the track colour; when the host changes `current` (and calls `mp_ui_invalidate()`)
+the bar slides to the new dot over the base duration, eased out, or jumps with reduced motion. In busy mode there are
+three dots and the lit one moves 1-2-3 every 400 ms; it says only that something is working, and with reduced motion
+the middle dot stays lit. Sizes come from the space scale (dot `sp_3`, gap `sp_4`, bar `sp_3 + sp_1.5`). The dots are
+never focusable and take no buttons; the engine wakes only while the bar slides or for the next busy step. The host
+places them: in the footer row left of the legend bar, or centred under a title. The steps example
+(`examples/steps`) is a first-run sequence with both modes.
+
 ## Dialogs
 
 Dialogs are modal layers: a scrim dims everything below, the dialog fades in and out, focus stays inside until it

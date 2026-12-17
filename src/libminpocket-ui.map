@@ -175,3 +175,8 @@ MINPOCKET_UI_2.8 {
     mp_ui_set_external;
     mp_ui_set_placement;
 } MINPOCKET_UI_2.7;
+
+MINPOCKET_UI_2.9 {
+  global:
+    mp_ui_step_dots;
+} MINPOCKET_UI_2.8;

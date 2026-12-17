@@ -3,6 +3,15 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.9.0 (unreleased)
+
+Adds only (`MP_UI_FEATURE_STEP_DOTS` 42, symbol node `MINPOCKET_UI_2.9`).
+
+- Step dots: `mp_ui_step_dots()`, a row of small squares that says where a screen is in a short sequence (steps:
+  `count` dots, the `current` one a wider accent bar that slides when it changes) or that something is working (busy:
+  three dots, the lit one moving every 400 ms, still with reduced motion). Never focusable; the host places it
+  (proposal 0015). Example `examples/steps` (mp-ui-steps), unit test, golden `step-dots`.
+
 ## 2.8.1 (2026-12-16)
 
 - Media list: a row's backdrop art starts at half the row and fades in over 30 % of the row (was a third, over

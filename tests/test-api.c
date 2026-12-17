@@ -22,7 +22,8 @@ int main(void) {
   for (uint32_t f = MP_UI_FEATURE_CORE; f <= MP_UI_FEATURE_ICON_SOURCE; ++f)
     CHECK(mp_ui_has(f));
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
-  CHECK(!mp_ui_has(MP_UI_FEATURE_LEVELS + 1));
+  CHECK(mp_ui_has(MP_UI_FEATURE_STEP_DOTS));
+  CHECK(!mp_ui_has(MP_UI_FEATURE_STEP_DOTS + 1));
   CHECK(!mp_ui_has(UINT32_MAX));
   printf("minpocket-ui %s\n", mp_ui_version());
   return 0;

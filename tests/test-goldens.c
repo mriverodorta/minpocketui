@@ -235,6 +235,29 @@ static void scene_progress_running(mp_ui *ui, void *user) { (void)user; progress
 static void scene_progress_done(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_DONE, ui); }
 static void scene_progress_failed(mp_ui *ui, void *user) { (void)user; progress_scene(MP_UI_PROGRESS_FAILED, ui); }
 
+/* 2.9.0: step dots (proposal 0015), 480x240: busy dots centred under a title, and a footer with five step dots (the
+ * third lit) left of the legend bar, as the first-run wizard uses them. */
+static void scene_step_dots(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM) {
+    MP_UI_COL(ui, "middle", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_3, .align = MP_UI_ALIGN_CENTER,
+              .justify = MP_UI_ALIGN_CENTER) {
+      mp_ui_text(ui, "title", "First-time setup", &(mp_ui_style){.type = MP_UI_T_MD});
+      mp_ui_step_dots(ui, "busy", &(mp_ui_step_dots_props){.mode = MP_UI_STEP_DOTS_BUSY});
+    }
+    MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_6, .pb = MP_UI_SP_4, .align = MP_UI_ALIGN_CENTER,
+              .focus = MP_UI_FOCUSABLE) {
+      mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
+      mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Next");
+      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = 5, .current = 2});
+      mp_ui_open(ui, "space", 0, &(mp_ui_style){.w = MP_UI_GROW(1)});
+      mp_ui_close(ui);
+      mp_ui_legend_bar(ui, "legend", NULL);
+    }
+  }
+}
+
 /* 2.7.0: the search screen (proposal 0013) at 720x480 under the 1 MiB limit: search-typing with the floating keyboard
  * over the results, search-results with the second row focused, its matches drawn, and search-empty. */
 static uint32_t search_thumb_px[64 * 64], search_back_px[160 * 90];
@@ -878,7 +901,8 @@ static const struct {
               {"progress-failed", scene_progress_failed, 640, 400},
               {"search-typing", scene_search_typing, 720, 480},
               {"search-results", scene_search_results, 720, 480},
-              {"search-empty", scene_search_empty, 720, 480}};
+              {"search-empty", scene_search_empty, 720, 480},
+              {"step-dots", scene_step_dots, 480, 240}};
 
 /* 2.8.0: the scene again with images composed as a host would (MP_UI_EXTERNAL_* with levels): the theme background,
  * then per level its pictures and fills (drawn here with the software primitives) and its UI. Returns the pixels that

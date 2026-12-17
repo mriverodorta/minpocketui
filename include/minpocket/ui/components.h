@@ -551,6 +551,27 @@ typedef struct mp_ui_progress_view_props {
  * (an empty running view). */
 MP_UI_API bool mp_ui_progress_view(mp_ui *ui, const char *key, const mp_ui_progress_view_props *props);
 
+/* ---- Step dots (2.9.0, MP_UI_FEATURE_STEP_DOTS): a row of small squares that says where a screen is in a short
+ * sequence (steps), or that something is working (busy). The current dot is a wider bar in the accent colour, the
+ * others the track colour; sizes come from the space scale (dot 3, gap 4, bar 3 + 1.5). Never focusable, takes no
+ * input, has no labels. The host places it: in the footer row left of the legend bar, or centred under a title. ---- */
+typedef enum mp_ui_step_dots_mode {
+  MP_UI_STEP_DOTS_STEPS = 0, /* count dots, current lit; a change of current slides the bar (base duration, eased) */
+  MP_UI_STEP_DOTS_BUSY,      /* three dots, the lit one moving 1-2-3 every 400 ms, not tied to progress; with reduced
+                              * motion the middle one stays lit and nothing moves */
+} mp_ui_step_dots_mode;
+
+typedef struct mp_ui_step_dots_props {
+  uint32_t size;   /* sizeof(mp_ui_step_dots_props); 0 is accepted for literals */
+  uint8_t mode;    /* mp_ui_step_dots_mode */
+  uint8_t count;   /* STEPS: how many dots; 0 draws nothing */
+  uint8_t current; /* STEPS: the lit dot, 0-based (clamped to count - 1) */
+} mp_ui_step_dots_props;
+
+/* props may be NULL (nothing drawn: steps with no dots). The engine wakes only while the bar slides or, in busy mode
+ * without reduced motion, once per step. */
+MP_UI_API void mp_ui_step_dots(mp_ui *ui, const char *key, const mp_ui_step_dots_props *props);
+
 /* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
  * lit cell's colour). */
 MP_UI_API void mp_ui_spinner(mp_ui *ui, const char *key, const mp_ui_style *style);

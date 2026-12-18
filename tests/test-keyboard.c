@@ -22,6 +22,7 @@ typedef struct model {
   uint8_t kind;
   int commits;
   bool reject; /* validate refuses "bad" */
+  bool select_all; /* the field opens with its text selected */
 } model;
 
 static const char *validate(void *user, const char *text) {
@@ -34,7 +35,7 @@ static void declare(mp_ui *ui, void *user) {
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
     if (mp_ui_text_field(ui, "name", "Name", m->text, sizeof(m->text),
                          &(mp_ui_text_field_props){.size = sizeof(mp_ui_text_field_props), .kind = m->kind,
-                                                   .validate = validate, .user = m}))
+                                                   .validate = validate, .user = m, .select_all = m->select_all}))
       m->commits++;
   }
 }
@@ -172,6 +173,20 @@ static int pin_and_validate(void) {
   return 0;
 }
 
+/* 2.14.1: a field that opens with its whole text selected (a device name) draws the selection as tall as its text,
+ * inside the field: no layout issue. */
+static int opens_selected(void) {
+  m = (model){.select_all = true};
+  ui = mp_ui_create(&(mp_ui_config){.width = 960, .height = 720});
+  CHECK(ui);
+  settle();
+  open_field("a-device-name-of-sixty-three-letters-digits-and-hyphens-0123456", MP_UI_TEXT_PLAIN);
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
+  mp_ui_destroy(ui);
+  ui = NULL;
+  return 0;
+}
+
 static int selection(void) {
   m = (model){0};
   ui = mp_ui_create(&(mp_ui_config){.width = 960, .height = 720});
@@ -270,7 +285,7 @@ static int rendering(void) {
 
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_TEXT_INPUT));
-  if (typing() || pin_and_validate() || selection() || rendering())
+  if (typing() || pin_and_validate() || opens_selected() || selection() || rendering())
     return 1;
   puts("keyboard: typing, accents, suggestions, delete repeat, layouts, PIN, validate, cancel, selection, clipboard, "
        "help and reveal passed");

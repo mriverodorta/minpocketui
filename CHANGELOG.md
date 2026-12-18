@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- Choice dialog: a list longer than the screen (Wi-Fi's 11 priorities) no longer leaves it. The title is a fixed band
+  (`heading`) above the panel, and the panel scrolls the choices; the choices keep their path (`panel/choice`), and
+  short lists look as before. Test `choice-dialog`.
+- Keyboard: a field that opens with its text selected draws the selection as tall as its text (32 px), inside the
+  field; it was 2 px over its 30 px piece. Test `keyboard` covers it.
+- Build: the desktop (SDL2) backend gets the public headers, so `-Dsdl=enabled` builds again (CI on Linux and macOS
+  failed on `minpocket/ui/glyphs.h` since the 2.11.0 release).
+
 ## 2.14.0 (2026-12-18)
 
 - BatteryMeter (`mp_ui_battery_meter`, `MP_UI_FEATURE_BATTERY_METER` 51, symbol node `MINPOCKET_UI_2.14`): the status

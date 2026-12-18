@@ -153,8 +153,9 @@ install_data('LICENSE', 'THIRD_PARTY.md', 'vendor/clay/LICENSE.md', 'fonts/monog
 # Desktop backend (SDL2) ---------------------------------------------------
 sdl_dep = dependency('sdl2', required: get_option('sdl'))
 if sdl_dep.found()
-  sdl_lib = static_library('mp-ui-sdl', 'src/backend/sdl.c',
-    include_directories: src_inc, dependencies: sdl_dep,
+  # The backend includes core/canvas.h, which uses the public headers (glyphs.h, the generated version.h).
+  sdl_lib = static_library('mp-ui-sdl', 'src/backend/sdl.c', version_h,
+    include_directories: [public_inc, src_inc], dependencies: sdl_dep,
     c_args: cc.get_supported_arguments('-Wno-pedantic'), install: false)
   backend_dep = declare_dependency(link_with: sdl_lib, dependencies: sdl_dep,
     compile_args: '-DMP_UI_HAVE_SDL=1')

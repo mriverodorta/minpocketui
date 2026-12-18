@@ -632,7 +632,8 @@ static void text_piece(mp_ui *ui, const char *key, const char *s, unsigned from,
   char piece[MAX + 1];
   memcpy(piece, s + from, to - from);
   piece[to - from] = 0;
-  mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(30), .align = MP_UI_ALIGN_CENTER, .bg = bg));
+  /* 2.14.1: as tall as its line (32 px at the field's type), so a selection's highlight covers the text it holds. */
+  mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_ROW, .align = MP_UI_ALIGN_CENTER, .bg = bg));
   mp_ui_text(ui, "text", piece, ST(.lines = 1));
   mp_ui_close(ui);
   erase(piece, sizeof(piece));

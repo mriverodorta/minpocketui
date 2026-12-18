@@ -61,16 +61,21 @@ static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *t
   bool chosen = false;
   mp_ui__layer_open(ui, key);
   bool first = first_frame(ui, mp_ui_last_id(ui));
-  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .px = MP_UI_SP_4, .pt = MP_UI_SP_3, .pb = MP_UI_SP_8,
-            .gap = MP_UI_SP_1_5, .bg = MP_UI_C_SURFACE) {
-    mp_ui_handles(ui, MP_UI_ACT_BACK, NULL);
-    if (mp_ui_took(ui, MP_UI_ACT_BACK))
-      *open = false;
+  /* 2.14.1: the title is a fixed band above the panel and the panel scrolls the choices, so a list longer than the
+   * screen (11 priorities) stays on it. The choices keep their path, modal/panel/choice, which hosts focus by. */
+  MP_UI_COL(ui, "heading", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .px = MP_UI_SP_4, .pt = MP_UI_SP_3,
+            .bg = MP_UI_C_SURFACE) {
     MP_UI_ROW(ui, "title", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_MD), .pl = MP_UI_SP_2,
               .align = MP_UI_ALIGN_CENTER) {
       mp_ui_text(ui, "text", title ? title : "",
                  ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
     }
+  }
+  MP_UI_COL(ui, "panel", .w = MP_UI_FIXED(MP_UI_SZ_DIALOG), .px = MP_UI_SP_4, .pt = MP_UI_SP_1_5, .pb = MP_UI_SP_8,
+            .gap = MP_UI_SP_1_5, .bg = MP_UI_C_SURFACE, .scroll = MP_UI_SCROLL_Y) {
+    mp_ui_handles(ui, MP_UI_ACT_BACK, NULL);
+    if (mp_ui_took(ui, MP_UI_ACT_BACK))
+      *open = false;
     for (unsigned i = 0; i < count; ++i) {
       mp_ui_id id = mp_ui_id_of(ui, "choice", i);
       bool lit = mp_ui_has_focus(ui, id, false);

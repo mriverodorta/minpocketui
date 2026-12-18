@@ -23,7 +23,11 @@ int main(void) {
     CHECK(mp_ui_has(f));
   CHECK(mp_ui_has(MP_UI_FEATURE_LEVELS));
   CHECK(mp_ui_has(MP_UI_FEATURE_STEP_DOTS));
-  CHECK(!mp_ui_has(MP_UI_FEATURE_STEP_DOTS + 1));
+  CHECK(mp_ui_has(MP_UI_FEATURE_SKIP_DISABLED));
+  CHECK(mp_ui_has(MP_UI_FEATURE_CHOICE_CARDS));
+  CHECK(mp_ui_has(MP_UI_FEATURE_STEP_PAGE));
+  CHECK(mp_ui_has(MP_UI_FEATURE_ROW_ACCEPT));
+  CHECK(!mp_ui_has(MP_UI_FEATURE_ROW_ACCEPT + 1));
   CHECK(!mp_ui_has(UINT32_MAX));
   printf("minpocket-ui %s\n", mp_ui_version());
   return 0;

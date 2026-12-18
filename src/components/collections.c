@@ -54,6 +54,39 @@ static unsigned rows_that_fit(const mp_ui *ui, mp_ui_id rows_id, int row_px, int
   return n > 0 ? (unsigned)n : 1;
 }
 
+/* 2.10.0: whether index can be focused (props enabled; NULL = all). */
+static bool can_focus(mp_ui_enabled_fn enabled, void *user, unsigned index) {
+  return !enabled || enabled(index, user);
+}
+
+/* The nearest index from start (itself included) that can be focused, walking by step; wrap goes round once. -1 = none. */
+static int64_t seek_enabled(mp_ui_enabled_fn enabled, void *user, unsigned count, int64_t start, int step, bool wrap) {
+  int64_t i = start;
+  for (unsigned n = 0; n < count; ++n, i += step) {
+    if (i < 0 || i >= (int64_t)count) {
+      if (!wrap)
+        return -1;
+      i = i < 0 ? (int64_t)count - 1 : 0;
+    }
+    if (can_focus(enabled, user, (unsigned)i))
+      return i;
+  }
+  return -1;
+}
+
+/* *focused moved onto an index that cannot be focused: the next one after it, else the one before. false = none. */
+static bool settle_enabled(mp_ui_enabled_fn enabled, void *user, unsigned count, unsigned *focused) {
+  if (!count || can_focus(enabled, user, *focused))
+    return count > 0;
+  int64_t i = seek_enabled(enabled, user, count, *focused, 1, false);
+  if (i < 0)
+    i = seek_enabled(enabled, user, count, *focused, -1, false);
+  if (i < 0)
+    return false;
+  *focused = (unsigned)i;
+  return true;
+}
+
 bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_list_row_fn row, void *user,
                 const mp_ui_list_props *props_in) {
   if (!ui || !focused)
@@ -86,12 +119,15 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
     *focused = 0;
   else if (*focused >= count)
     *focused = count - 1;
+  bool any = settle_enabled(p.enabled, user, count, focused);
   unsigned before = *focused;
   bool lit = mp_ui_has_focus(ui, id, true);
   bool accepted = false;
 
-  mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .focus = MP_UI_FOCUSABLE));
-  if (count) {
+  /* 2.10.0: a list whose rows are all disabled is not focusable (an empty one still is: it shows its empty state) */
+  mp_ui_open(ui, key, 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1),
+                             .focus = count && !any ? 0 : MP_UI_FOCUSABLE));
+  if (count && any) {
     /* 2.0.0-pre.21: Up/Down at an end wrap to the other end instead of leaving the list by the engine's spatial
      * move (owner, 2026-12-08: never change section by default). */
     mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
@@ -112,14 +148,24 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
     }
     if (p.accept)
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
+    /* Up/Down wrap at the ends; 2.10.0: rows that cannot be focused are passed over */
     if (mp_ui_took(ui, MP_UI_ACT_UP))
-      *focused = *focused > 0 ? *focused - 1 : count - 1;
+      *focused = (unsigned)seek_enabled(p.enabled, user, count, (int64_t)*focused - 1, -1, true);
     if (mp_ui_took(ui, MP_UI_ACT_DOWN))
-      *focused = *focused + 1 < count ? *focused + 1 : 0;
-    if (p.pages && mp_ui_took(ui, page_prev))
-      *focused = *focused > fit ? *focused - fit : 0;
-    if (p.pages && mp_ui_took(ui, page_next))
-      *focused = *focused + fit < count ? *focused + fit : count - 1;
+      *focused = (unsigned)seek_enabled(p.enabled, user, count, (int64_t)*focused + 1, 1, true);
+    if (p.pages && mp_ui_took(ui, page_prev)) {
+      int64_t t = seek_enabled(p.enabled, user, count, *focused > fit ? *focused - fit : 0, -1, false);
+      if (t < 0)
+        t = seek_enabled(p.enabled, user, count, *focused > fit ? *focused - fit : 0, 1, false);
+      *focused = (unsigned)t;
+    }
+    if (p.pages && mp_ui_took(ui, page_next)) {
+      unsigned at = *focused + fit < count ? *focused + fit : count - 1;
+      int64_t t = seek_enabled(p.enabled, user, count, at, 1, false);
+      if (t < 0)
+        t = seek_enabled(p.enabled, user, count, at, -1, false);
+      *focused = (unsigned)t;
+    }
     if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
       accepted = true;
     if (p.actions)
@@ -517,6 +563,45 @@ static void grid_flow_cells(mp_ui *ui, grid_state *st, unsigned count, unsigned 
   mp_ui_close(ui); /* cells */
 }
 
+/* One grid move from f (the rules of 2.0.0-pre.21: Left/Right stop at the ends, Up/Down wrap within the column);
+ * -1 = no move. */
+static int64_t grid_step(unsigned f, unsigned count, unsigned columns, uint8_t action) {
+  unsigned last_row = count ? (count - 1) / columns : 0;
+  switch (action) {
+  case MP_UI_ACT_LEFT:
+    return f > 0 ? (int64_t)f - 1 : -1;
+  case MP_UI_ACT_RIGHT:
+    return f + 1 < count ? (int64_t)f + 1 : -1;
+  case MP_UI_ACT_UP:
+    if (f >= columns)
+      return f - columns;
+    else {
+      unsigned bottom = last_row * columns + f;
+      return bottom < count ? bottom : bottom - columns;
+    }
+  case MP_UI_ACT_DOWN:
+    if (f / columns < last_row)
+      return f + columns < count ? f + columns : count - 1;
+    return f % columns;
+  default:
+    return -1;
+  }
+}
+
+/* 2.10.0: the move, passing over tiles that cannot be focused; -1 = none in that direction. */
+static int64_t grid_move(mp_ui_enabled_fn enabled, void *user, unsigned f, unsigned count, unsigned columns,
+                         uint8_t action) {
+  int64_t at = f;
+  for (unsigned n = 0; n < count; ++n) {
+    at = grid_step((unsigned)at, count, columns, action);
+    if (at < 0 || at == (int64_t)f)
+      return -1;
+    if (can_focus(enabled, user, (unsigned)at))
+      return at;
+  }
+  return -1;
+}
+
 bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, mp_ui_grid_cell_fn cell, void *user,
                 const mp_ui_grid_props *props_in) {
   if (!ui || !focused)
@@ -574,38 +659,30 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
     *focused = count - 1;
   bool accepted = false;
   unsigned last_row = count ? (count - 1) / columns : 0;
+  bool any = settle_enabled(p.enabled, user, count, focused);
 
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_4,
-                .focus = MP_UI_FOCUSABLE));
-  if (count) {
-    if (*focused > 0)
+                .focus = count && !any ? 0 : MP_UI_FOCUSABLE));
+  if (count && any) {
+    /* Left/Right only while there is a tile to go to (else they leave the grid by the spatial move);
+     * 2.0.0-pre.21: Up/Down at the first or last row wrap within the column; they never leave the grid.
+     * 2.10.0: tiles that cannot be focused are passed over. */
+    int64_t moves[4];
+    const uint8_t dirs[4] = {MP_UI_ACT_LEFT, MP_UI_ACT_RIGHT, MP_UI_ACT_UP, MP_UI_ACT_DOWN};
+    for (int k = 0; k < 4; ++k)
+      moves[k] = grid_move(p.enabled, user, *focused, count, columns, dirs[k]);
+    if (moves[0] >= 0)
       mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
-    if (*focused + 1 < count)
+    if (moves[1] >= 0)
       mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
-    /* 2.0.0-pre.21: Up/Down at the first or last row wrap within the column; they never leave the grid */
     mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
     mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
     if (p.accept)
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
-    if (mp_ui_took(ui, MP_UI_ACT_LEFT) && *focused > 0)
-      --*focused;
-    if (mp_ui_took(ui, MP_UI_ACT_RIGHT) && *focused + 1 < count)
-      ++*focused;
-    if (mp_ui_took(ui, MP_UI_ACT_UP)) {
-      if (*focused >= columns)
-        *focused -= columns;
-      else {
-        unsigned bottom = last_row * columns + *focused;
-        *focused = bottom < count ? bottom : bottom - columns;
-      }
-    }
-    if (mp_ui_took(ui, MP_UI_ACT_DOWN)) {
-      if (*focused / columns < last_row)
-        *focused = *focused + columns < count ? *focused + columns : count - 1;
-      else
-        *focused %= columns;
-    }
+    for (int k = 0; k < 4; ++k)
+      if (mp_ui_took(ui, dirs[k]) && moves[k] >= 0)
+        *focused = (unsigned)moves[k];
     if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
       accepted = true;
     if (p.actions)

@@ -490,6 +490,41 @@ static int32_t resolve(mp_ui *ui, int32_t n) {
   return -1;
 }
 
+/* 2.10.0: the focused element f is still declared but no longer focusable (it became disabled): the nearest
+ * focusable element in its layer, inside its innermost focus group when that group holds one. Elements after it
+ * (below, or right on the same row) come first, nearest first; then those before it. Boxes are the last layout's. */
+static int32_t nearest_enabled(mp_ui *ui, int32_t f) {
+  mp_ui_rect fb;
+  if (mp_layout__element_box(ui->layout, ui->nodes[f].id, &fb) != 0)
+    return -1;
+  int32_t layer = layer_of(ui, f);
+  int32_t group = -1;
+  for (int32_t g = ui->nodes[f].parent; g >= 0 && group < 0; g = ui->nodes[g].parent)
+    if (ui->nodes[g].style.focus & MP_UI_FOCUS_GROUP)
+      group = g;
+  for (int pass = 0; pass < 2; ++pass) {
+    int32_t best = -1;
+    int64_t best_score = INT64_MAX;
+    for (int32_t i = 0; i < ui->node_count; ++i) {
+      if (i == f || !focusable(ui, i) || layer_of(ui, i) != layer || (pass == 0 && group >= 0 && !inside(ui, i, group)))
+        continue;
+      mp_ui_rect c;
+      if (mp_layout__element_box(ui->layout, ui->nodes[i].id, &c) != 0)
+        continue;
+      int64_t dy = (int64_t)c.y - fb.y, dx = (int64_t)c.x - fb.x;
+      bool after = dy > 0 || (dy == 0 && dx > 0);
+      int64_t score = (after ? 0 : (int64_t)1 << 60) + (dy < 0 ? -dy : dy) * 0x10000 + (dx < 0 ? -dx : dx);
+      if (score < best_score) {
+        best_score = score;
+        best = i;
+      }
+    }
+    if (best >= 0)
+      return best;
+  }
+  return -1;
+}
+
 bool mp_ui__focus_fixup(mp_ui *ui) {
   mp_ui_id before = ui->focus_id;
   /* A declared group keeps its memory while focus is elsewhere: state not touched for a few frames is dropped. */
@@ -528,6 +563,13 @@ bool mp_ui__focus_fixup(mp_ui *ui) {
     ui->scope_depth++;
   }
   int32_t f = mp_ui__find_node(ui, ui->focus_id);
+  if (f >= 0 && !focusable(ui, f) && layer_of(ui, f) == top) {
+    int32_t near = nearest_enabled(ui, f);
+    if (near >= 0) {
+      ui->focus_id = ui->nodes[near].id;
+      f = near;
+    }
+  }
   if (!focusable(ui, f) || layer_of(ui, f) != top) {
     int32_t r = resolve(ui, top >= 0 ? top : (ui->node_count > 0 ? 0 : -1));
     ui->focus_id = r >= 0 ? ui->nodes[r].id : 0;

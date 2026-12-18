@@ -48,7 +48,7 @@ bool mp_ui_slider_row(mp_ui *ui, const char *key, const char *label, int *value,
   if (!props.disabled) {
     mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
     mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
-    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Change");
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, props.accept ? props.accept : "Change");
     if (mp_ui_took(ui, MP_UI_ACT_LEFT))
       *value = stepped(*value, step, -1, minimum, maximum);
     if (mp_ui_took(ui, MP_UI_ACT_RIGHT))
@@ -128,7 +128,7 @@ bool mp_ui_select_row(mp_ui *ui, const char *key, const char *label, int *value,
   if (!props.disabled) {
     mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
     mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
-    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Change");
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, props.accept ? props.accept : "Change");
     unsigned at = choice_index(choices, count, *value);
     if (mp_ui_took(ui, MP_UI_ACT_LEFT))
       *value = choices[(at + count - 1) % count].value;
@@ -160,7 +160,7 @@ bool mp_ui_switch_row(mp_ui *ui, const char *key, const char *label, bool *on, c
   if (!props.disabled) {
     mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
     mp_ui_handles(ui, MP_UI_ACT_RIGHT, NULL);
-    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Toggle");
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, props.accept ? props.accept : "Toggle");
     if (mp_ui_took(ui, MP_UI_ACT_LEFT))
       *on = false;
     if (mp_ui_took(ui, MP_UI_ACT_RIGHT))
@@ -194,7 +194,7 @@ bool mp_ui_nav_row(mp_ui *ui, const char *key, const char *label, const char *va
   bool lit = mp_ui__row_begin(ui, key, &props);
   bool opened = false;
   if (!props.disabled) {
-    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Open");
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, props.accept ? props.accept : "Open");
     opened = mp_ui_took(ui, MP_UI_ACT_ACCEPT);
   }
   bool *info = mp_ui__row_info(ui, &props);
@@ -219,7 +219,8 @@ bool mp_ui_button(mp_ui *ui, const char *key, const char *label, const mp_ui_row
   uint8_t ink = props.disabled ? MP_UI_C_FG_MUTED : lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG;
   bool pressed = false;
   MP_UI_ROW(ui, key, .h = MP_UI_FIXED(MP_UI_SZ_ROW_SETTING), .px = MP_UI_SP_8, .align = MP_UI_ALIGN_CENTER,
-            .justify = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE,
+            .justify = MP_UI_ALIGN_CENTER, .focus = props.disabled ? 0 : MP_UI_FOCUSABLE,
+            .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE,
             .border = MP_UI_B_1, .border_color = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BORDER, .fg = ink,
             .type = MP_UI_T_SM, .transition = MP_UI__FOCUS_SPRING) {
     if (!props.disabled) {

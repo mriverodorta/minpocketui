@@ -26,7 +26,13 @@ typedef struct mp_ui_row_props {
   uint32_t size;          /* sizeof(mp_ui_row_props); 0 is accepted for literals */
   const char *info;       /* text of the Info dialog (Y); NULL = no Info */
   const char *value_text; /* slider: text after the track; NULL = a percentage */
-  bool disabled;          /* shown, focusable, but does not change */
+  /* Shown dimmed and does not change. 2.10.0 (MP_UI_FEATURE_SKIP_DISABLED): never focused either: Up/Down go past it
+   * to the next enabled element, and a focused row that becomes disabled hands focus to the nearest enabled one. Its
+   * info can no longer be opened: say why it is disabled on the screen. (Before 2.10.0 it was focusable.) */
+  bool disabled;
+  /* 2.10.0 (MP_UI_FEATURE_ROW_ACCEPT): Accept's legend on a switch, slider, select or nav row ("Next" on a row that
+   * moves on); NULL = the row's own word (Toggle, Change, Open). */
+  const char *accept;
 } mp_ui_row_props;
 
 typedef struct mp_ui_choice {
@@ -472,6 +478,9 @@ typedef void (*mp_ui_list_row_fn)(mp_ui *ui, unsigned index, void *user);
 /* Declares the list's own further actions for the focused row with mp_ui_handles()/mp_ui_took(): the list element is
  * the one open (X to mark, Y for actions...). */
 typedef void (*mp_ui_list_actions_fn)(mp_ui *ui, unsigned focused, void *user);
+/* 2.10.0 (MP_UI_FEATURE_SKIP_DISABLED): whether row or tile index can be focused, with the row or cell callback's
+ * user; called for any index, also outside the view. */
+typedef bool (*mp_ui_enabled_fn)(unsigned index, void *user);
 
 /* Which buttons move a list by a page (the rows that fit). */
 typedef enum mp_ui_list_pages {
@@ -494,6 +503,10 @@ typedef struct mp_ui_list_props {
   bool scroll_titles;                   /* Left/Right scroll the focused row's ListItem title two characters at a
                                          * time, as far as its end, in place of moving focus; it starts over when
                                          * focus moves to another row or leaves the list */
+  /* 2.10.0 (MP_UI_FEATURE_SKIP_DISABLED): rows it returns false for are never focused: Up/Down and pages go past
+   * them, *focused is moved off them (to the next enabled row, else the one before), and Accept is not taken there;
+   * a list with no enabled row is not focusable. NULL = every row can be focused (ListItem's disabled only dims). */
+  mp_ui_enabled_fn enabled;
 } mp_ui_list_props;
 
 /* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the row
@@ -571,6 +584,73 @@ typedef struct mp_ui_step_dots_props {
 /* props may be NULL (nothing drawn: steps with no dots). The engine wakes only while the bar slides or, in busy mode
  * without reduced motion, once per step. */
 MP_UI_API void mp_ui_step_dots(mp_ui *ui, const char *key, const mp_ui_step_dots_props *props);
+
+/* ---- Choice cards (2.10.0, MP_UI_FEATURE_CHOICE_CARDS): a centred row of 2 to 4 square cards for a choice a screen
+ * asks once (where to run, install or not). Each card: a picture or icon, a title (MD), up to two lines (SM, info
+ * colour) and a tag (SM, "Recommended"). The focused card is the light block (focus colours); the others are the
+ * surface colour; a disabled card is dimmed and never focused. Left/Right move between enabled cards and stop at the
+ * ends; Up/Down leave the row by the engine's spatial focus; Accept on a card returns true. ---- */
+typedef struct mp_ui_choice_card {
+  const mp_ui_image *image;         /* over the title, at its size times the UI scale; NULL = icon or nothing */
+  const mp_ui_image *image_focused; /* drawn in place of image on the focused card (a dark variant); NULL = image */
+  uint16_t icon;                    /* mp_ui_icon_id, used when image is NULL; 0 = none */
+  const char *title;                /* one line, ellipsis */
+  const char *lines[2];             /* NULL = none */
+  const char *tag;                  /* NULL = none */
+  bool disabled;
+} mp_ui_choice_card;
+
+typedef struct mp_ui_choice_cards_props {
+  uint32_t size;      /* sizeof(mp_ui_choice_cards_props); 0 is accepted for literals */
+  const char *accept; /* Accept's legend on a card; NULL = "Choose" */
+  uint16_t edge;      /* a card's side in logical pixels; 0 = the largest square (at most 400) the row fits */
+} mp_ui_choice_cards_props;
+
+/* count is 1 to 4 (more are not shown). *focused is the focused card, kept on an enabled one (the screen keeps it
+ * between visits). Returns true on the declaration where Accept was taken on card *focused. props may be NULL. */
+MP_UI_API bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice_card *cards, unsigned count,
+                                  unsigned *focused, const mp_ui_choice_cards_props *props);
+
+/* ---- Step page (2.10.0, MP_UI_FEATURE_STEP_PAGE): a full-screen page of a short sequence (a first-run wizard, an
+ * installer): an optional header (icon and title), a centred column (logo, title, busy dots, picture, lines, status),
+ * an optional body the screen declares between begin and end (a list, rows, choice cards), and a footer with the step
+ * dots on the left and the legend bar on the right. The page is focusable and a focus group that wraps Up/Down; while
+ * it holds focus itself and its body has something focusable, focus moves into the body. Accept, Back and Info are
+ * handled on the page when their legend is set, so a body element that takes the action itself wins. ---- */
+typedef struct mp_ui_step_line {
+  const char *text;
+  uint8_t type; /* MP_UI_T_SM, MP_UI_T_MD or MP_UI_T_2XL; 0 = MD */
+  uint8_t tone; /* colour role (MP_UI_C_FG, _INFO, _SUCCESS, _DANGER, _FG_MUTED); 0 = FG */
+} mp_ui_step_line;
+
+typedef struct mp_ui_step_page_props {
+  uint32_t size;                  /* sizeof(mp_ui_step_page_props); 0 is accepted for literals */
+  const char *title;              /* LG: in the header when it has an icon, else centred in the column */
+  uint16_t icon;                  /* header icon (mp_ui_icon_id), info colour; 0 = none */
+  const mp_ui_image *icon_image;  /* header icon as a picture, in place of icon; NULL = none */
+  const mp_ui_image *logo;        /* top of the column; not shown with a body */
+  bool busy;                      /* busy step dots under the title */
+  const mp_ui_image *picture;     /* in the column, at its size times the UI scale; NULL = none */
+  const mp_ui_step_line *lines;   /* centred, in order */
+  uint8_t line_count;             /* at most 8 */
+  const char *status;             /* last in the column, small and subtle; NULL = none */
+  bool body;                      /* the screen declares a body: the column fits at the top and the body takes the
+                                   * rest; false = the column is centred on the page */
+  uint8_t steps, step;            /* footer step dots: count and current; steps 0 = none */
+  const char *accept, *back, *info; /* legends of the actions the page takes; NULL = not taken */
+} mp_ui_step_page_props;
+
+typedef enum mp_ui_step_event {
+  MP_UI_STEP_NONE = 0,
+  MP_UI_STEP_ACCEPT,
+  MP_UI_STEP_BACK,
+  MP_UI_STEP_INFO,
+} mp_ui_step_event;
+
+/* Opens the page; the body (if props->body) follows; mp_ui_step_page_end() closes it and declares the footer.
+ * Returns the action the page took on this declaration. props may be NULL (an empty page). */
+MP_UI_API mp_ui_step_event mp_ui_step_page_begin(mp_ui *ui, const char *key, const mp_ui_step_page_props *props);
+MP_UI_API void mp_ui_step_page_end(mp_ui *ui);
 
 /* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
  * lit cell's colour). */
@@ -667,6 +747,7 @@ typedef struct mp_ui_grid_props {
   const mp_ui_empty_state_props *empty; /* shown when count is 0; NULL = nothing */
   mp_ui_grid_view *view;                /* written on each declaration; NULL = not wanted */
   uint8_t layout;                       /* 2.0.0-pre.8: mp_ui_grid_layout; 0 = pages */
+  mp_ui_enabled_fn enabled;             /* 2.10.0: as mp_ui_list_props.enabled, for tiles; moves skip them */
 } mp_ui_grid_props;
 
 /* *focused is kept in range (0 when count is 0). Returns true on the declaration where Accept was taken on the tile
@@ -1054,6 +1135,10 @@ MP_UI_API bool mp_ui_media_list(mp_ui *ui, const char *key, unsigned count, unsi
   MP_UI__BLOCK_END(mp_ui_page_begin((ui), (key), &(mp_ui_page_props){.size = sizeof(mp_ui_page_props), __VA_ARGS__},  \
                                     (back_to)),                                                                        \
                    mp_ui_page_end(ui))
+#define MP_UI_STEP_PAGE(ui, key, event, ...)                                                                           \
+  MP_UI__BLOCK_END((event) = mp_ui_step_page_begin(                                                                    \
+                       (ui), (key), &(mp_ui_step_page_props){.size = sizeof(mp_ui_step_page_props), __VA_ARGS__}),      \
+                   mp_ui_step_page_end(ui))
 
 MP_UI_END_DECLS
 

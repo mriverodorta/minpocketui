@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
-/* Button (2.5.0, MP_UI_FEATURE_BUTTON): Accept presses the focused one once, a disabled one never answers, and it is
+/* Button (2.5.0, MP_UI_FEATURE_BUTTON): Accept presses the focused one once, a disabled one never answers (nor takes focus, 2.10.0), and it is
  * as wide as its label, not as the box it stands in. */
 #include <minpocket/ui/ui.h>
 
@@ -56,8 +56,11 @@ int main(void) {
   mp_ui_invalidate(ui); /* the host changed what it declares */
   mp_ui_step(ui, declare, NULL, now += 33333);
   focus_off = false;
+  /* 2.10.0 (MP_UI_FEATURE_SKIP_DISABLED): a disabled button cannot take focus, so the request is refused and Accept
+   * still goes to the focused one; the disabled one never answers */
+  CHECK(mp_ui_focused(ui) == go);
   press(ui, &now);
-  CHECK(pressed == 1 && !refused);
+  CHECK(pressed == 2 && !refused);
   mp_ui_destroy(ui);
   return 0;
 }

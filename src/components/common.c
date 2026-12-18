@@ -44,7 +44,8 @@ bool mp_ui__row_begin(mp_ui *ui, const char *key, const mp_ui_row_props *props) 
   uint8_t ink = props->disabled ? MP_UI_C_FG_MUTED : (lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG);
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SETTING), .px = MP_UI_SP_2,
-                .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE, .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BG,
+                .align = MP_UI_ALIGN_CENTER, .focus = props->disabled ? 0 : MP_UI_FOCUSABLE, /* 2.10.0: skipped */
+                .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_BG,
                 .fg = ink, .type = MP_UI_T_SM, .transition = MP_UI__FOCUS_SPRING));
   return lit;
 }

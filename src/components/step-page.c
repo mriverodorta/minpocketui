@@ -1,0 +1,154 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* Step page (2.10.0, MP_UI_FEATURE_STEP_PAGE): a full-screen page of a short sequence: header, a centred column, the
+ * screen's body, and a footer with the step dots and the legend bar (proposal 0017). */
+#include "components-internal.h"
+
+#include <string.h>
+
+#define MAX_LINES 8
+
+typedef struct page_state {
+  bool body_focus; /* the body held something focusable on the last declaration */
+  bool refocus;    /* focus the page itself on the next declaration (its body lost what it could focus) */
+} page_state;
+
+/* The page being declared (begin to end); pages do not nest. */
+typedef struct page_frame {
+  mp_ui *ui;
+  mp_ui_id page, body;
+  page_state *st;
+  uint8_t steps, step;
+} page_frame;
+static page_frame current;
+
+static uint8_t line_type(uint8_t type) {
+  return type == MP_UI_T_SM || type == MP_UI_T_2XL ? type : MP_UI_T_MD;
+}
+
+mp_ui_step_event mp_ui_step_page_begin(mp_ui *ui, const char *key, const mp_ui_step_page_props *props_in) {
+  if (!ui || !key)
+    return MP_UI_STEP_NONE;
+  mp_ui_step_page_props p = {0};
+  if (props_in)
+    memcpy(&p, props_in, props_in->size && props_in->size < sizeof(p) ? props_in->size : sizeof(p));
+  mp_ui_id page = mp_ui_id_of(ui, key, 0);
+  bool created = false;
+  page_state *st = mp_ui__state_get(ui, mp_ui__hash_bytes(page, "step-page", 9), sizeof(page_state), &created);
+  static page_state spare;
+  if (!st) {
+    spare = (page_state){0};
+    st = &spare;
+  }
+  bool header = p.icon || p.icon_image;
+  mp_ui_step_event event = MP_UI_STEP_NONE;
+
+  /* The page holds focus only while its body has nothing focusable (a wrapping page must not land on itself). */
+  mp_ui_open(ui, key, 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+                .type = MP_UI_T_MD,
+                .focus = MP_UI_FOCUS_GROUP | MP_UI_FOCUS_WRAP | (st->body_focus ? 0 : MP_UI_FOCUSABLE)));
+  if (p.back)
+    mp_ui_handles(ui, MP_UI_ACT_BACK, p.back);
+  if (p.info)
+    mp_ui_handles(ui, MP_UI_ACT_INFO, p.info);
+  if (p.accept)
+    mp_ui_handles(ui, MP_UI_ACT_ACCEPT, p.accept);
+  if (p.back && mp_ui_took(ui, MP_UI_ACT_BACK))
+    event = MP_UI_STEP_BACK;
+  if (p.info && mp_ui_took(ui, MP_UI_ACT_INFO))
+    event = MP_UI_STEP_INFO;
+  if (p.accept && mp_ui_took(ui, MP_UI_ACT_ACCEPT))
+    event = MP_UI_STEP_ACCEPT;
+  if (created || (st->refocus && !st->body_focus)) {
+    st->refocus = false;
+    mp_ui_focus(ui, page);
+  }
+
+  mp_ui_open(ui, "body", 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = header ? MP_UI_SP_12 : MP_UI_SP_0,
+                .pt = header ? MP_UI_SP_10 : MP_UI_SP_0, .gap = MP_UI_SP_3));
+  mp_ui_id body = mp_ui_last_id(ui);
+  if (header) {
+    MP_UI_ROW(ui, "header", .w = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER, .gap = MP_UI_SP_3) {
+      if (p.icon_image)
+        mp_ui_image_element(ui, "icon", p.icon_image, MP_UI_FIT_CONTAIN, NULL);
+      else
+        mp_ui_icon(ui, "icon", p.icon, ST(.w = MP_UI_PX(40), .h = MP_UI_PX(40), .fg = MP_UI_C_INFO, .icon_fit = 1));
+      if (p.title && *p.title)
+        mp_ui_text(ui, "title", p.title,
+                   ST(.type = MP_UI_T_LG, .fg = MP_UI_C_INFO, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
+    }
+  }
+  /* The column: logo, title (no header), busy dots, picture, lines, status. */
+  MP_UI_COL(ui, "column", .w = MP_UI_GROW(1), .h = p.body ? MP_UI_FIT : MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER,
+            .justify = MP_UI_ALIGN_CENTER, .gap = MP_UI_SP_4, .py = p.body ? MP_UI_SP_4 : MP_UI_SP_0) {
+    if (p.logo && !p.body)
+      mp_ui_image_element(ui, "logo", p.logo, MP_UI_FIT_CONTAIN, NULL);
+    if (p.title && *p.title && !header)
+      mp_ui_text(ui, "title", p.title, ST(.type = MP_UI_T_LG, .text_align = MP_UI_TEXT_CENTER));
+    if (p.busy)
+      mp_ui_step_dots(ui, "busy", &(mp_ui_step_dots_props){.size = sizeof(mp_ui_step_dots_props),
+                                                          .mode = MP_UI_STEP_DOTS_BUSY});
+    if (p.picture)
+      mp_ui_image_element(ui, "picture", p.picture, MP_UI_FIT_CONTAIN, NULL);
+    unsigned lines = p.lines ? (p.line_count < MAX_LINES ? p.line_count : MAX_LINES) : 0;
+    for (unsigned i = 0; i < lines; ++i) {
+      const mp_ui_step_line *l = &p.lines[i];
+      if (!l->text || !*l->text)
+        continue;
+      mp_ui_open(ui, "line", i, ST(.w = MP_UI_FIT));
+      mp_ui_text(ui, "text", l->text,
+                 ST(.type = line_type(l->type), .fg = l->tone ? l->tone : MP_UI_C_FG, .text_align = MP_UI_TEXT_CENTER));
+      mp_ui_close(ui);
+    }
+    if (p.status && *p.status)
+      mp_ui_text(ui, "status", p.status, ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_SUBTLE));
+  }
+  current = (page_frame){ui, page, body, st, p.steps, p.step};
+  return event;
+}
+
+/* Whether a node under the body (in the page's layer) can hold focus. */
+static bool body_focusable(mp_ui *ui, mp_ui_id body) {
+  int32_t b = mp_ui__find_node(ui, body);
+  if (b < 0)
+    return false;
+  for (int32_t i = b + 1; i < ui->node_count; ++i) { /* descendants follow their ancestor */
+    int32_t a = ui->nodes[i].parent;
+    while (a >= 0 && a != b)
+      a = ui->nodes[a].parent;
+    if (a != b)
+      break;
+    if ((ui->nodes[i].style.focus & MP_UI_FOCUSABLE) && !mp_ui__in_layer(ui, i))
+      return true;
+  }
+  return false;
+}
+
+void mp_ui_step_page_end(mp_ui *ui) {
+  if (!ui || current.ui != ui)
+    return;
+  page_frame f = current;
+  current.ui = NULL;
+  bool focus_body = body_focusable(ui, f.body);
+  mp_ui_close(ui); /* body */
+  MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_12, .pb = MP_UI_SP_8, .align = MP_UI_ALIGN_CENTER) {
+    if (f.steps)
+      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.size = sizeof(mp_ui_step_dots_props),
+                                                           .mode = MP_UI_STEP_DOTS_STEPS, .count = f.steps,
+                                                           .current = f.step});
+    mp_ui_spacer(ui, "space");
+    mp_ui_legend_bar(ui, "legend", NULL);
+  }
+  mp_ui_close(ui); /* page */
+  /* Focus on the page itself moves into a body that now has something to focus (a list that appears after a scan);
+   * a body that lost it hands focus back to the page. */
+  if (focus_body && mp_ui_focused(ui) == f.page)
+    mp_ui_focus(ui, f.body);
+  if (focus_body != f.st->body_focus) {
+    f.st->body_focus = focus_body;
+    f.st->refocus = !focus_body;
+    ui->declare_changed = true; /* declare again: the page's own focusability changes */
+  }
+}

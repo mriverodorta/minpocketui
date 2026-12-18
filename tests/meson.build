@@ -21,6 +21,9 @@ test('search', executable('test-search', 'test-search.c', dependencies: minpocke
 test('focus-wrap', executable('test-focus-wrap', 'test-focus-wrap.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('progress-view', executable('test-progress-view', 'test-progress-view.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('step-dots', executable('test-step-dots', 'test-step-dots.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('skip-disabled', executable('test-skip-disabled', 'test-skip-disabled.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('choice-cards', executable('test-choice-cards', 'test-choice-cards.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('step-page', executable('test-step-page', 'test-step-page.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpocket_ui_dep), suite: 'unit')
@@ -49,7 +52,7 @@ if build_static and host_system == 'linux'
 endif
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12', 'progress-running', 'progress-done', 'progress-failed', 'search-typing', 'search-results', 'search-empty', 'step-dots']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12', 'progress-running', 'progress-done', 'progress-failed', 'search-typing', 'search-results', 'search-empty', 'step-dots', 'step-page-rows', 'step-page-cards', 'step-page-centred']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')
@@ -84,9 +87,10 @@ if get_option('examples')
   test('search-headless', search_example,
     args: ['--headless', meson.current_build_dir() / 'search.ppm', '--type', 't', '--matches',
            '--actions', 'menu,down,down,menu,menu,accept'], suite: 'smoke')
-  # The steps example: Start from the loading page, Next twice, Back once: Date and time is the step shown.
+  # The steps example: Start, Join the first network, Down from the switch past the disabled Date and Time rows to
+  # Next, Next, then Back: Date and time is the step shown.
   test('steps-headless', steps_example,
-    args: ['--headless', meson.current_build_dir() / 'steps.ppm', '--actions', 'accept,accept,accept,back'],
+    args: ['--headless', meson.current_build_dir() / 'steps.ppm', '--actions', 'accept,accept,down,accept,back'],
     suite: 'smoke')
   test('settings-headless', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings.ppm',

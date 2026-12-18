@@ -63,7 +63,8 @@ or its dialog has focus. `mp_ui_row_props`:
 |---|---|
 | `info` | Description shown by Info (Y) in an info dialog; without it the row has no Info legend |
 | `value_text` | Text shown instead of the computed value (slider) |
-| `disabled` | Shown muted; takes no actions |
+| `disabled` | Shown muted; takes no actions. 2.10.0: never focused (see below) |
+| `accept` | 2.10.0: Accept's legend in place of the row's own word (`"Next"` on a nav row that moves on); NULL = the word in the table below |
 
 | Call | Control | Actions |
 |---|---|---|
@@ -72,6 +73,13 @@ or its dialog has focus. `mp_ui_row_props`:
 | `mp_ui_switch_row(ui, key, label, &on, props)` | switch | Accept "Toggle"; Left off, Right on |
 | `mp_ui_nav_row(ui, key, label, value, props)` | optional value and `>` | Accept "Open"; returns `true` once when opened |
 | `mp_ui_value_row(ui, key, label, value, props)` | read-only value | Info only |
+
+**Disabled items are skipped (2.10.0, `MP_UI_FEATURE_SKIP_DISABLED`, proposal 0016).** A disabled row, field or button
+is not focusable: Up/Down go past it to the next enabled element, a focus request on it is refused, and when the
+focused one becomes disabled focus moves to the nearest enabled element in its focus group (after it first, then
+before it) instead of the first element of the screen. A disabled row's Info can no longer be opened, so say on the
+screen why it is disabled. Before 2.10.0 a disabled row was focusable. Lists and grids learn which rows or tiles are
+disabled from `props.enabled` (below); `mp_ui_list_item_props.disabled` only dims.
 
 ## Button (2.5.0)
 
@@ -124,8 +132,61 @@ the bar slides to the new dot over the base duration, eased out, or jumps with r
 three dots and the lit one moves 1-2-3 every 400 ms; it says only that something is working, and with reduced motion
 the middle dot stays lit. Sizes come from the space scale (dot `sp_3`, gap `sp_4`, bar `sp_3 + sp_1.5`). The dots are
 never focusable and take no buttons; the engine wakes only while the bar slides or for the next busy step. The host
-places them: in the footer row left of the legend bar, or centred under a title. The steps example
-(`examples/steps`) is a first-run sequence with both modes.
+places them: in the footer row left of the legend bar, or centred under a title. The step page (2.10.0) places both
+for a wizard.
+
+## Choice cards (2.10.0)
+
+```c
+static const mp_ui_choice_card where[] = {
+    {.icon = MP_UI_ICON_SD_CARD, .title = "Run from card", .lines = {"Stay on the SD card", "Device unchanged"},
+     .tag = "Recommended"},
+    {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Copy to the device", "Backup first"},
+     .tag = "Coming soon", .disabled = true}};
+if (mp_ui_choice_cards(ui, "where", where, 2, &model->where, NULL))
+  choose(model, model->where);
+```
+
+A centred row of 2 to 4 square cards for a choice a screen asks once (proposal 0017). A card has a picture
+(`image`, with `image_focused` drawn instead on the focused card) or an `icon` (48 pixels), a title at `md`, up to two
+lines at `sm` in the info colour and a tag at `sm` (each one line with an ellipsis). The focused card is the light block
+(focus colours, all its text in the focus foreground); the others are the surface colour; a disabled card has its
+text in the subtle colour and is never focused. The row is one focusable element that keeps `*focused`, as the List:
+Left/Right move between the enabled cards and stop at the ends, Up/Down are the engine's spatial move, Accept
+(legend `props.accept`, default "Choose") returns `true`. The side is `props.edge`, or the largest square that fits the
+room the row is given (at most 400): two cards at 960x720 are 400 pixels. More than four choices belong in a list.
+
+## Step page (2.10.0)
+
+```c
+mp_ui_step_event ev;
+MP_UI_STEP_PAGE(ui, "where", ev, .title = "Where to run", .icon = MP_UI_ICON_GAMEPAD, .body = true, .steps = 4,
+                .step = 3, .back = "Back") {
+  if (mp_ui_choice_cards(ui, "cards", where, 2, &model->where, NULL))
+    next(model);
+}
+if (ev == MP_UI_STEP_BACK)
+  previous(model);
+```
+
+A full-screen page of a short sequence (a first-run wizard, an installer; proposal 0017), the same layout for every
+page:
+
+- a header when `icon` or `icon_image` is set: the icon (40 pixels, info colour, or the picture at its size) and the
+  title at `lg` in the info colour;
+- a centred column: `logo` (not with a body), the title when there is no header, busy step dots (`busy`), `picture`,
+  `lines` (each with a `type` of `sm`, `md` or `2xl` and a colour role `tone`), and `status` (small, subtle);
+- with `body`, whatever the screen declares between begin and end (a List, settings rows, choice cards) under the
+  column, which then fits at the top; without it the column is centred on the page;
+- a footer with step dots (`steps`, `step`) on the left and the legend bar on the right.
+
+`mp_ui_step_page_begin()` returns the action the page took: Accept, Back and Info are taken on the page when their
+legend is set, so a body element that takes an action itself (a list row with its own Accept, a card) wins and the rest
+reach the page. The page is a focus group that wraps Up/Down (`MP_UI_FOCUS_WRAP`). It holds focus itself while its
+body has nothing focusable; when something appears there (a network list after a scan) focus moves into it, and when
+it goes focus comes back to the page. Give each page its own key, so a new page starts on its own first item.
+`mp_ui_page` stays the Settings page (header and scrolling rows); a long task's `mp_ui_progress_view` can be a step
+page's body. The steps example (`examples/steps`) is the first-run sequence built with it.
 
 ## Dialogs
 
@@ -424,6 +485,9 @@ draws a 2-pixel scrollbar when not every row fits.
 - The list lays itself out once before it declares rows: on its very first frame it is empty for one step and asks
   to be declared again at once.
 - With `count` 0 the list shows `empty`, an EmptyState, in its place.
+- 2.10.0: `enabled(index, user)` (with the row callback's `user`) says which rows can be focused. Up/Down and pages
+  go past the others, `*focused` is moved off one (to the next enabled row, else the one before), and Accept is never
+  taken there; with no enabled row the list is not focusable. Without it every row can be focused.
 
 `mp_ui_menu_dialog()` shows a list of commands (Places, Actions) in the choice dialog's look. It opens on the choice
 whose value is `*value` (the first one when none matches) and returns `true` for every pick, also of the choice it
@@ -515,6 +579,8 @@ at the ends the direction is left to the screen. The page scrolls by whole rows 
 page and the picture box in output pixels, the size to decode thumbnails at. A GridTile is a picture over its
 caption in a recessed box with a pixel shadow; the focused tile grows by a few pixels and is framed in the focus
 colour. While `image` is NULL the box stays empty; `failed` shows "Cannot open". The `gallery` golden shows it.
+2.10.0: `props.enabled` works as the List's; moves go past tiles it refuses (Left/Right that find none are left to
+the screen).
 
 Pictures decoded from JPEG files are XRGB (alpha byte 0): set `mp_ui_image.opaque` (2.0.0-pre.7) and the renderer
 draws every pixel opaque.

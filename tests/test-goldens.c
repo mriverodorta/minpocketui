@@ -258,6 +258,56 @@ static void scene_step_dots(mp_ui *ui, void *user) {
   }
 }
 
+/* 2.10.0 (proposal 0017): the step page with settings rows (two disabled, skipped; the last row's A legend "Next"),
+ * with choice cards (the second disabled), and centred with no body. */
+static void scene_step_page_rows(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_step_line lines[] = {{"Getting the time from the network", MP_UI_T_SM, 0}};
+  mp_ui_step_event ev;
+  MP_UI_STEP_PAGE(ui, "page", ev, .title = "Date & time", .icon = MP_UI_ICON_GLOBE, .busy = true, .lines = lines,
+                  .line_count = 1, .body = true, .steps = 4, .step = 1, .back = "Back") {
+    MP_UI_COL(ui, "rows", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      bool on = true;
+      mp_ui_id first = mp_ui_id_of(ui, "auto", 0);
+      mp_ui_switch_row(ui, "auto", "Set time automatically", &on, NULL);
+      const mp_ui_row_props off = {.size = sizeof off, .disabled = true};
+      mp_ui_nav_row(ui, "date", "Date", "2026-12-17", &off);
+      mp_ui_nav_row(ui, "time", "Time", "10:04 PM", &off);
+      mp_ui_id next = mp_ui_id_of(ui, "next", 0);
+      mp_ui_nav_row(ui, "next", "Next", NULL, &(mp_ui_row_props){.size = sizeof(mp_ui_row_props), .accept = "Next"});
+      if (mp_ui_focused(ui) == first) /* show the Next row focused, with its own legend */
+        mp_ui_focus(ui, next);
+    }
+  }
+  (void)ev;
+}
+
+static unsigned step_card = 0;
+static void scene_step_page_cards(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_choice_card cards[] = {
+      {.icon = MP_UI_ICON_SD_CARD, .title = "Run from card", .lines = {"Stay on the SD card", "Device unchanged"},
+       .tag = "Recommended"},
+      {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Copy to the device", "Backup first"},
+       .tag = "Coming soon", .disabled = true}};
+  mp_ui_step_event ev;
+  MP_UI_STEP_PAGE(ui, "page", ev, .title = "Where to run", .icon = MP_UI_ICON_GAMEPAD, .body = true, .steps = 4,
+                  .step = 3, .back = "Back") {
+    mp_ui_choice_cards(ui, "cards", cards, 2, &step_card, NULL);
+  }
+  (void)ev;
+}
+
+static void scene_step_page_centred(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_step_line lines[] = {{"No update available", MP_UI_T_MD, 0},
+                                          {"MinPocket is up to date", MP_UI_T_SM, MP_UI_C_INFO}};
+  mp_ui_step_event ev;
+  MP_UI_STEP_PAGE(ui, "page", ev, .title = "Updates", .icon = MP_UI_ICON_DOWNLOAD, .lines = lines, .line_count = 2,
+                  .status = "Checked just now", .steps = 4, .step = 2, .accept = "Next", .back = "Back") {}
+  (void)ev;
+}
+
 /* 2.7.0: the search screen (proposal 0013) at 720x480 under the 1 MiB limit: search-typing with the floating keyboard
  * over the results, search-results with the second row focused, its matches drawn, and search-empty. */
 static uint32_t search_thumb_px[64 * 64], search_back_px[160 * 90];
@@ -902,7 +952,10 @@ static const struct {
               {"search-typing", scene_search_typing, 720, 480},
               {"search-results", scene_search_results, 720, 480},
               {"search-empty", scene_search_empty, 720, 480},
-              {"step-dots", scene_step_dots, 480, 240}};
+              {"step-dots", scene_step_dots, 480, 240},
+              {"step-page-rows", scene_step_page_rows, 720, 480},
+              {"step-page-cards", scene_step_page_cards, 720, 480},
+              {"step-page-centred", scene_step_page_centred, 720, 480}};
 
 /* 2.8.0: the scene again with images composed as a host would (MP_UI_EXTERNAL_* with levels): the theme background,
  * then per level its pictures and fills (drawn here with the software primitives) and its UI. Returns the pixels that

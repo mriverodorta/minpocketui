@@ -180,3 +180,10 @@ MINPOCKET_UI_2.9 {
   global:
     mp_ui_step_dots;
 } MINPOCKET_UI_2.8;
+
+MINPOCKET_UI_2.10 {
+  global:
+    mp_ui_choice_cards;
+    mp_ui_step_page_begin;
+    mp_ui_step_page_end;
+} MINPOCKET_UI_2.9;

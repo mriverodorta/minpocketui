@@ -3,6 +3,23 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.10.0 (unreleased)
+
+Adds (`MP_UI_FEATURE_SKIP_DISABLED` 43, `MP_UI_FEATURE_CHOICE_CARDS` 44, `MP_UI_FEATURE_STEP_PAGE` 45,
+`MP_UI_FEATURE_ROW_ACCEPT` 46, symbol node `MINPOCKET_UI_2.10`), with one change of meaning the owner accepted.
+
+- Changed meaning: a disabled row, field or button is no longer focusable. Up/Down go past it, a focus request on it
+  is refused, and when the focused element becomes disabled focus moves to the nearest enabled one in its focus group
+  (proposal 0016). Its Info can no longer be opened.
+- `mp_ui_list_props.enabled` and `mp_ui_grid_props.enabled` (`mp_ui_enabled_fn`): rows or tiles that cannot be
+  focused; moves and pages pass them and Accept is never taken there.
+- `mp_ui_row_props.accept`: Accept's legend of a switch, slider, select or nav row ("Next").
+- Choice cards: `mp_ui_choice_cards()`, a row of 2 to 4 square cards for a one-time choice (proposal 0017).
+- Step page: `mp_ui_step_page_begin()`/`mp_ui_step_page_end()` and `MP_UI_STEP_PAGE`, the page of a short sequence:
+  header, centred column, the screen's body, step dots and legends (proposal 0017).
+- Example `examples/steps` rebuilt on them; unit tests `skip-disabled`, `choice-cards`, `step-page`; goldens
+  `step-page-rows`, `step-page-cards`, `step-page-centred`.
+
 ## 2.9.0 (2026-12-17)
 
 Adds only (`MP_UI_FEATURE_STEP_DOTS` 42, symbol node `MINPOCKET_UI_2.9`).

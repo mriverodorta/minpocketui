@@ -65,6 +65,10 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_SEARCH = 40,              /* 2.7.0: mp_ui_keyboard, mp_ui_search_input, mp_ui_media_list; icons */
   MP_UI_FEATURE_LEVELS = 41,              /* 2.8.0: mp_ui_set_external, levels, mp_ui_render_level, placement */
   MP_UI_FEATURE_STEP_DOTS = 42,           /* 2.9.0: mp_ui_step_dots() */
+  MP_UI_FEATURE_SKIP_DISABLED = 43,       /* 2.10.0: disabled rows are not focused; list/grid props enabled */
+  MP_UI_FEATURE_CHOICE_CARDS = 44,        /* 2.10.0: mp_ui_choice_cards() */
+  MP_UI_FEATURE_STEP_PAGE = 45,           /* 2.10.0: mp_ui_step_page_begin/end() */
+  MP_UI_FEATURE_ROW_ACCEPT = 46,          /* 2.10.0: mp_ui_row_props.accept */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

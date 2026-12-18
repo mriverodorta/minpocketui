@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.11.0 (unreleased)
+## 2.11.0 (2026-12-18)
 
 Adds (`MP_UI_FEATURE_LAYOUT_CHECK` 47, symbol node `MINPOCKET_UI_2.11`) and fixes layouts that could leave the screen.
 

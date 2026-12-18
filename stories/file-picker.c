@@ -37,10 +37,13 @@ MP_STORY(mp_ui_file_picker, files, 960, 720, "Choosing a game: three folders, fo
   static const char *const places[] = {"Primary storage", "Games card"};
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
     behind(ui);
-    mp_ui_file_picker(ui, "picker", &open, &focused,
-                      &(mp_ui_picker_props){.size = sizeof(mp_ui_picker_props), .title = "Choose a game",
-                                            .location = "Games card / Roms", .count = 8, .entry = entry,
-                                            .can_go_up = true, .places = places, .place_count = 2, .place = &place});
+    mp_ui_picker_event event = mp_ui_file_picker(
+        ui, "picker", &open, &focused,
+        &(mp_ui_picker_props){.size = sizeof(mp_ui_picker_props), .title = "Choose a game",
+                              .location = "Games card / Roms", .count = 8, .entry = entry, .can_go_up = true,
+                              .places = places, .place_count = 2, .place = &place});
+    if (mp_story_event("picker", (int)event, "enter|up|place|chosen|chosen folder|cancelled"))
+      mp_story_action("picker", "at entry %u, place %u", focused, place);
   }
 }
 

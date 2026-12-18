@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 Maikel Dorta */
 #include "story-run.h"
 
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,7 @@ void mp_story__settle(mp_story_ctx *c) {
 
 int mp_story__open(mp_story_ctx *c, const mp_story *story) {
   memset(c, 0, sizeof *c);
+  mp_story__actions_clear();
   c->story = story;
   c->now = 1000000;
   c->ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = story->width, .height = story->height});
@@ -258,4 +260,67 @@ int mp_story__args_json(char *out, size_t size) {
   }
   ok = ok && add(out, size, &at, "]", false);
   return ok ? 0 : -1;
+}
+
+/* ---- results (story.h) ---- */
+
+void (*mp_story__on_action)(const char *name, const char *detail);
+static mp_story_result results[MP_STORY_MAX_ACTIONS];
+static unsigned result_count;
+
+void mp_story__actions_clear(void) {
+  result_count = 0;
+}
+
+unsigned mp_story__actions(const mp_story_result **first) {
+  *first = results;
+  return result_count;
+}
+
+static void report(const char *name, const char *detail) {
+  if (result_count == MP_STORY_MAX_ACTIONS) { /* keep the latest */
+    memmove(results, results + 1, sizeof results - sizeof results[0]);
+    --result_count;
+  }
+  mp_story_result *r = &results[result_count++];
+  snprintf(r->name, sizeof r->name, "%s", name ? name : "");
+  snprintf(r->detail, sizeof r->detail, "%s", detail ? detail : "");
+  if (mp_story__on_action)
+    mp_story__on_action(r->name, r->detail);
+}
+
+void mp_story_action(const char *name, const char *format, ...) {
+  char detail[80] = "";
+  if (format) {
+    va_list list;
+    va_start(list, format);
+    vsnprintf(detail, sizeof detail, format, list);
+    va_end(list);
+  }
+  report(name, detail);
+}
+
+bool mp_story_took(const char *name, bool result) {
+  if (result)
+    report(name, "");
+  return result;
+}
+
+int mp_story_event(const char *name, int event, const char *labels) {
+  if (event <= 0)
+    return event;
+  char label[32];
+  const char *p = labels ? labels : "";
+  for (int i = 1; i < event && p; ++i) {
+    p = strchr(p, '|');
+    p = p ? p + 1 : NULL;
+  }
+  if (p && *p) {
+    const char *end = strchr(p, '|');
+    size_t len = end ? (size_t)(end - p) : strlen(p);
+    snprintf(label, sizeof label, "%.*s", (int)(len < sizeof label ? len : sizeof label - 1), p);
+  } else
+    snprintf(label, sizeof label, "%d", event);
+  report(name, label);
+  return event;
 }

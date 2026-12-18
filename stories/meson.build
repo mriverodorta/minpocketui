@@ -49,8 +49,9 @@ test('stories-lint', py,
 
 # 2.16.0: the stories as a browser module for the live Storybook (stories/wasm-host.c), on WebAssembly only.
 if host_system == 'emscripten'
-  executable('mp-ui-stories-web', 'wasm-host.c', 'story-run.c', story_index, story_files,
-    include_directories: include_directories('.'),
+  # src (and its generated token header): the press log reads the engine's routing state (wasm-host.c).
+  executable('mp-ui-stories-web', 'wasm-host.c', 'story-run.c', story_index, story_files, default_tokens_h,
+    include_directories: [include_directories('.'), src_inc],
     dependencies: [minpocket_ui_dep],
     link_args: ['-sMODULARIZE=1', '-sEXPORT_ES6=1', '-sEXPORT_NAME=createStories', '-sENVIRONMENT=web,node',
                 '-sALLOW_MEMORY_GROWTH=1', '-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8',

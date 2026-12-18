@@ -61,6 +61,17 @@ bool mp_story_bool(const char *name, bool fallback);
 int mp_story_int(const char *name, int fallback, int min, int max);
 int mp_story_choice(const char *name, int fallback, const char *options);
 
+/* Results (2.16.0): what a component reported, shown in the live Storybook's Actions panel and listed under "actions"
+ * in mp-ui-stories render. mp_story_took reports name when result is true; mp_story_event reports name and the label
+ * of a nonzero event (labels for 1, 2, ... separated by '|'); both return their value, so they wrap the call:
+ *
+ *   mp_story_took("restart: pressed", mp_ui_button(ui, "restart", "Restart now", NULL));
+ *   mp_story_event("power", mp_ui_action_dialog(ui, "power", &open, &props), "accept|alternate|back");
+ */
+void mp_story_action(const char *name, const char *format, ...) __attribute__((format(printf, 2, 3)));
+bool mp_story_took(const char *name, bool result);
+int mp_story_event(const char *name, int event, const char *labels);
+
 typedef struct mp_story {
   const char *component;
   const char *name;

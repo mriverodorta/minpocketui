@@ -50,8 +50,9 @@ MP_STORY(mp_ui_confirm_dialog, default, 960, 720, "Cancel and an accept button o
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_confirm_dialog(ui, "confirm", &open, "Format memory card?",
-                         "Everything on the card will be erased. This cannot be undone.", "Format");
+    if (mp_ui_confirm_dialog(ui, "confirm", &open, "Format memory card?",
+                             "Everything on the card will be erased. This cannot be undone.", "Format"))
+      mp_story_action("confirm", "accepted");
   }
 }
 
@@ -92,7 +93,8 @@ MP_STORY(mp_ui_choice_dialog, default, 960, 720, "A choice dialog opened on the 
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_choice_dialog(ui, "choice", &open, "Screen off", &value, screen_off, 5);
+    if (mp_ui_choice_dialog(ui, "choice", &open, "Screen off", &value, screen_off, 5))
+      mp_story_action("choice", "changed to %d", value);
   }
 }
 
@@ -155,7 +157,8 @@ MP_STORY(mp_ui_menu_dialog, actions, 960, 720, "A menu of commands: it opens on 
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_menu_dialog(ui, "menu", &open, "Screenshot", &picked, commands, 4);
+    if (mp_ui_menu_dialog(ui, "menu", &open, "Screenshot", &picked, commands, 4))
+      mp_story_action("menu", "picked %s", commands[picked].label);
   }
 }
 
@@ -182,10 +185,12 @@ MP_STORY(mp_ui_action_dialog, power, 960, 720, "The power dialog: an accept, an 
   MP_UI_COL(ui, "screen", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
-    mp_ui_action_dialog(ui, "power", &open,
-                        &(mp_ui_action_dialog_props){.size = sizeof(mp_ui_action_dialog_props), .title = "Power",
-                                                     .message = "Choose a power action.", .accept = "Power off",
-                                                     .alternate = "Restart", .back = "Cancel"});
+    int choice = mp_ui_action_dialog(
+        ui, "power", &open,
+        &(mp_ui_action_dialog_props){.size = sizeof(mp_ui_action_dialog_props), .title = "Power",
+                                     .message = "Choose a power action.", .accept = "Power off",
+                                     .alternate = "Restart", .back = "Cancel"});
+    mp_story_event("power", choice, "power off|restart|cancel");
   }
 }
 
@@ -224,7 +229,8 @@ MP_STORY(mp_ui_text_dialog, rename, 960, 720, "The keyboard on its own to rename
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_text_dialog(ui, "rename", &open, "Rename screenshot", name, sizeof(name), NULL);
+    if (mp_ui_text_dialog(ui, "rename", &open, "Rename screenshot", name, sizeof(name), NULL))
+      mp_story_action("rename", "saved as %s", name);
   }
 }
 

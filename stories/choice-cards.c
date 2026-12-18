@@ -24,7 +24,9 @@ MP_STORY(mp_ui_choice_cards, second_focused, 960, 480, "Two cards with the secon
       {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Copy to the device", "Back up first"}}};
   static unsigned focused;
   MP_STORY_FRAME(ui) {
-    mp_ui_choice_cards(ui, "cards", cards, 2, &focused, &(mp_ui_choice_cards_props){.size = sizeof(mp_ui_choice_cards_props), .accept = "Install"});
+    if (mp_ui_choice_cards(ui, "cards", cards, 2, &focused,
+                           &(mp_ui_choice_cards_props){.size = sizeof(mp_ui_choice_cards_props), .accept = "Install"}))
+      mp_story_action("cards", "accepted card %u", focused);
   }
 }
 MP_STORY_SCRIPT(mp_ui_choice_cards, second_focused) { mp_story_press(story, MP_UI_ACT_RIGHT); }

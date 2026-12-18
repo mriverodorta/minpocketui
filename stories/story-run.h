@@ -31,4 +31,15 @@ int mp_story__set_arg(const char *name, const char *value);
 /* The inputs the story asked for, as a JSON array, into out (0, or -1 when it does not fit). */
 int mp_story__args_json(char *out, size_t size);
 
+/* Results (story.h): the last MP_STORY_MAX_ACTIONS reported since the story opened, oldest first, and a hook the
+ * browser host sets to see each one as it comes. */
+enum { MP_STORY_MAX_ACTIONS = 32 };
+typedef struct mp_story_result {
+  char name[48];
+  char detail[80];
+} mp_story_result;
+extern void (*mp_story__on_action)(const char *name, const char *detail);
+void mp_story__actions_clear(void);
+unsigned mp_story__actions(const mp_story_result **first); /* count; *first is the oldest */
+
 #endif

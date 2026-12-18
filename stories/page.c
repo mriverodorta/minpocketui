@@ -12,9 +12,12 @@ MP_STORY(mp_ui_page_begin, display, 960, 720, "The Display page: header, rows in
   MP_UI_COL(ui, "screen", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pb = MP_UI_SP_4) {
       MP_UI_PAGE(ui, "page", 0, .title = "Display", .icon = MP_UI_ICON_MONITOR) {
-        mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 5, 100, 5, NULL);
-        mp_ui_select_row(ui, "refresh", "Refresh rate", &refresh, refresh_rates, 2, NULL);
-        mp_ui_switch_row(ui, "dim", "Dim before screen off", &dim, NULL);
+        if (mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 5, 100, 5, NULL))
+          mp_story_action("brightness", "changed to %d", brightness);
+        if (mp_ui_select_row(ui, "refresh", "Refresh rate", &refresh, refresh_rates, 2, NULL))
+          mp_story_action("refresh", "changed to %d Hz", refresh);
+        if (mp_ui_switch_row(ui, "dim", "Dim before screen off", &dim, NULL))
+          mp_story_action("dim", "changed to %s", dim ? "on" : "off");
         mp_ui_value_row(ui, "panel", "Panel", "Built-in screen", NULL);
       }
     }

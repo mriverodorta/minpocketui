@@ -19,8 +19,9 @@ static void game_row(mp_ui *ui, unsigned index, void *user) {
 MP_STORY(mp_ui_list, default, 960, 360, "Six game rows; the first is focused and Accept opens it") {
   static unsigned focused;
   MP_STORY_FRAME(ui) {
-    mp_ui_list(ui, "games", 6, &focused, game_row, NULL,
-               &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Open"});
+    if (mp_ui_list(ui, "games", 6, &focused, game_row, NULL,
+                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Open"}))
+      mp_story_action("games", "accepted row %u", focused);
   }
 }
 

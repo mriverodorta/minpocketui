@@ -11,8 +11,10 @@ static const mp_ui_choice screen_off[] = {{"30 seconds", 30}, {"1 minute", 60}, 
 MP_STORY(mp_ui_slider_row, focused, 960, 200, "A slider row holding focus, followed by one that does not: track and percentage") {
   static int brightness = 70, volume = 5;
   MP_STORY_FRAME(ui) {
-    mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 5, 100, 5, NULL);
-    mp_ui_slider_row(ui, "volume", "Master volume", &volume, 0, 100, 5, NULL);
+    if (mp_ui_slider_row(ui, "brightness", "Brightness", &brightness, 5, 100, 5, NULL))
+      mp_story_action("brightness", "changed to %d", brightness);
+    if (mp_ui_slider_row(ui, "volume", "Master volume", &volume, 0, 100, 5, NULL))
+      mp_story_action("volume", "changed to %d", volume);
   }
 }
 
@@ -57,8 +59,10 @@ MP_STORY(mp_ui_select_row, focused, 960, 200, "A select row holding focus and on
   static int screen = 60, rate = 120;
   static const mp_ui_choice rates[] = {{"60 Hz", 60}, {"120 Hz", 120}};
   MP_STORY_FRAME(ui) {
-    mp_ui_select_row(ui, "screen-off", "Screen off", &screen, screen_off, 5, NULL);
-    mp_ui_select_row(ui, "refresh", "Refresh rate", &rate, rates, 2, NULL);
+    if (mp_ui_select_row(ui, "screen-off", "Screen off", &screen, screen_off, 5, NULL))
+      mp_story_action("screen-off", "changed to %d", screen);
+    if (mp_ui_select_row(ui, "refresh", "Refresh rate", &rate, rates, 2, NULL))
+      mp_story_action("refresh", "changed to %d", rate);
   }
 }
 
@@ -103,8 +107,10 @@ MP_STORY_SCRIPT(mp_ui_select_row, dialog) {
 MP_STORY(mp_ui_switch_row, on_off, 960, 200, "A switch that is on (focused) and one that is off") {
   static bool wifi = true, airplane = false;
   MP_STORY_FRAME(ui) {
-    mp_ui_switch_row(ui, "wifi", "Wi-Fi", &wifi, NULL);
-    mp_ui_switch_row(ui, "airplane", "Airplane mode", &airplane, NULL);
+    if (mp_ui_switch_row(ui, "wifi", "Wi-Fi", &wifi, NULL))
+      mp_story_action("wifi", "changed to %s", wifi ? "on" : "off");
+    if (mp_ui_switch_row(ui, "airplane", "Airplane mode", &airplane, NULL))
+      mp_story_action("airplane", "changed to %s", airplane ? "on" : "off");
   }
 }
 
@@ -130,8 +136,10 @@ MP_STORY(mp_ui_switch_row, accept_legend, 960, 200, "A custom Accept legend (pro
 
 MP_STORY(mp_ui_nav_row, with_value, 960, 200, "Nav rows with a value and a chevron: one focused, one not") {
   MP_STORY_FRAME(ui) {
-    mp_ui_nav_row(ui, "network", "Connected network", "Home-5G", NULL);
-    mp_ui_nav_row(ui, "storage", "Memory card", "58.2 GB free", NULL);
+    if (mp_ui_nav_row(ui, "network", "Connected network", "Home-5G", NULL))
+      mp_story_action("network", "opened");
+    if (mp_ui_nav_row(ui, "storage", "Memory card", "58.2 GB free", NULL))
+      mp_story_action("storage", "opened");
   }
 }
 

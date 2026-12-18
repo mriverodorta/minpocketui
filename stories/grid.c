@@ -31,8 +31,9 @@ static void shot_cell(mp_ui *ui, unsigned index, void *user) {
 MP_STORY(mp_ui_grid, default, 960, 720, "Twelve picture tiles in four columns and three rows; the first is focused") {
   static unsigned focused;
   MP_STORY_FRAME(ui) {
-    mp_ui_grid(ui, "shots", 12, &focused, shot_cell, NULL,
-               &(mp_ui_grid_props){.size = sizeof(mp_ui_grid_props), .accept = "View"});
+    if (mp_ui_grid(ui, "shots", 12, &focused, shot_cell, NULL,
+                   &(mp_ui_grid_props){.size = sizeof(mp_ui_grid_props), .accept = "View"}))
+      mp_story_action("shots", "accepted tile %u", focused);
   }
 }
 

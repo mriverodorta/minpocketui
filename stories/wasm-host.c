@@ -12,15 +12,25 @@
  *   story_input(action, down, now_ms)  a button (mp_ui_action) pressed or released
  *   story_settle()                runs the open story until it is idle in its own time, as a script's press does (the
  *                                 page's frozen-time mode); the page's clock then goes on from there
- *   story_set_arg(name, value)    sets one of the story's inputs (story.h; the Storybook controls) and declares
- *                                 the story again at its next step; 0, or -1
+ *   story_set_arg(name, value)    sets one of the story's inputs (story.h; the Storybook controls): before
+ *                                 story_open it applies from the first frame, as mp-ui-stories render NAME=VALUE;
+ *                                 after it, the story is declared again at its next step. 0, or -1
+ *                                 One module instance runs one story: the inputs and the story's static state start
+ *                                 fresh only in a new instance.
  *   story_args()                  JSON of the inputs the open story asks for
  *   story_frame()                 RGBA bytes of the frame (width x height x 4), repainted when something changed
  *   story_frame_changed()         1 when the last story_frame() repainted anything
  *   story_issues()                JSON of the layout check and the engine error
  *
+ * Events go to Module.onStoryEvent(kind, name, detail) when the page sets it: "result" for what the story reports
+ * (story.h results), "press" for every button pressed, with what took it: the element the engine routed the press
+ * to and its legend, else where focus moved, else nothing. That reads the engine's routing state (src/internal.h):
+ * this host links the library statically and is built with it, so it needs no public API for it.
+ *
  * Times are doubles in milliseconds, so no 64-bit integer crosses into JavaScript. */
 #include "story-run.h"
+
+#include "internal.h"
 
 #include <emscripten/emscripten.h>
 #include <stdio.h>
@@ -67,6 +77,79 @@ static void put(size_t *at, const char *text) {
   *at += n > 0 && (size_t)n < sizeof json - *at ? (size_t)n : 0;
 }
 
+EM_JS(void, js_story_event, (const char *kind, const char *name, const char *detail), {
+  if (Module.onStoryEvent)
+    Module.onStoryEvent(UTF8ToString(kind), UTF8ToString(name), UTF8ToString(detail));
+});
+
+/* While a press is stepped its results wait, so the log reads press first, then what it caused. */
+static bool holding;
+
+static void on_result(const char *name, const char *detail) {
+  if (!holding)
+    js_story_event("result", name, detail);
+}
+
+static void release_results(void) {
+  const mp_story_result *first;
+  unsigned n = mp_story__actions(&first);
+  for (unsigned i = 0; i < n; ++i)
+    js_story_event("result", first[i].name, first[i].detail);
+  holding = false;
+}
+
+/* "frame/list/row#3": the element's keys from below the story's own root. */
+static void path_of(const mp_ui *ui, int32_t i, char *out, size_t size) {
+  const char *parts[24];
+  char numbers[24][12];
+  int count = 0;
+  for (int32_t k = i; k >= 0 && count < 24; k = ui->nodes[k].parent) {
+    if (ui->nodes[k].parent < 0)
+      break; /* the story's root box */
+    parts[count] = ui->nodes[k].key[0] ? ui->nodes[k].key : "?";
+    numbers[count][0] = '\0';
+    if (ui->nodes[k].index)
+      snprintf(numbers[count], sizeof numbers[count], "#%u", (unsigned)ui->nodes[k].index);
+    ++count;
+  }
+  size_t at = 0;
+  out[0] = '\0';
+  for (int j = count - 1; j >= 0 && at + 1 < size; --j) {
+    int n = snprintf(out + at, size - at, "%s%.*s%s", j == count - 1 ? "" : "/", 19, parts[j], numbers[j]);
+    at += n > 0 ? (size_t)n : 0;
+  }
+}
+
+static const char *const button_names[MP_UI_ACT_COUNT_] = {
+    "", "Up", "Down", "Left", "Right", "Accept", "Back", "Y", "X", "Start", "L1", "R1", "Select", "L2", "R2"};
+
+/* After a press was stepped: what took it. */
+static void log_press(int action, mp_ui_id focus_before) {
+  mp_ui *ui = live.ui;
+  char path[160], detail[240];
+  int32_t node = mp_ui__find_node(ui, ui->deliver_to);
+  if (ui->deliver_to && node >= 0) {
+    const char *legend = NULL;
+    for (int h = 0; h < ui->handler_count; ++h)
+      if (ui->handlers[h].node == node && ui->handlers[h].action == action)
+        legend = ui->handlers[h].legend;
+    path_of(ui, node, path, sizeof path);
+    snprintf(detail, sizeof detail, "taken by %s%s%s%s", path, legend ? " (\"" : "", legend ? legend : "",
+             legend ? "\")" : "");
+  } else if (ui->deliver_to) { /* taken by an element that is gone now (a dialog that closed) */
+    int32_t focus = mp_ui__find_node(ui, mp_ui_focused(ui));
+    if (focus >= 0)
+      path_of(ui, focus, path, sizeof path);
+    snprintf(detail, sizeof detail, "taken by an element that closed%s%s", focus >= 0 ? "; focus back on " : "",
+             focus >= 0 ? path : "");
+  } else if (mp_ui_focused(ui) != focus_before && mp_ui__find_node(ui, mp_ui_focused(ui)) >= 0) {
+    path_of(ui, mp_ui__find_node(ui, mp_ui_focused(ui)), path, sizeof path);
+    snprintf(detail, sizeof detail, "focus moved to %s", path);
+  } else
+    snprintf(detail, sizeof detail, "not taken");
+  js_story_event("press", button_names[action], detail);
+}
+
 EMSCRIPTEN_KEEPALIVE int story_count(void) {
   return (int)mp_story_count;
 }
@@ -100,9 +183,10 @@ static void close_story(void) {
 EMSCRIPTEN_KEEPALIVE int story_open(const char *id) {
   close_story();
   const mp_story *s = id ? mp_story__find(id) : NULL;
-  mp_story__args_clear();
+  mp_story__on_action = NULL; /* what the story reports while it settles and runs its script stays out of the log */
   if (!s || mp_story__open(&live, s) != 0)
     return -1;
+  mp_story__on_action = on_result;
   opened = true;
   start_us = live.now;
   start_ms = -1;
@@ -134,9 +218,10 @@ EMSCRIPTEN_KEEPALIVE double story_step(double now_ms) {
 }
 
 EMSCRIPTEN_KEEPALIVE int story_set_arg(const char *name, const char *value) {
-  if (!opened || !name || !value || mp_story__set_arg(name, value) != 0)
+  if (!name || !value || mp_story__set_arg(name, value) != 0)
     return -1;
-  mp_ui_invalidate(live.ui);
+  if (opened)
+    mp_ui_invalidate(live.ui);
   return 0;
 }
 
@@ -153,8 +238,15 @@ EMSCRIPTEN_KEEPALIVE void story_input(int action, int down, double now_ms) {
   if (!opened || action <= MP_UI_ACT_NONE || action >= MP_UI_ACT_COUNT_)
     return;
   live.now = engine_time(now_ms);
+  mp_ui_id focus_before = mp_ui_focused(live.ui);
+  live.ui->deliver_to = 0;
+  mp_story__actions_clear(); /* the page's log keeps what was reported; the list holds this press's results */
+  holding = true;
   mp_ui_input(live.ui, (mp_ui_action)action, down != 0, live.now);
   mp_ui_step(live.ui, mp_story__declare, (void *)live.story, live.now);
+  if (down)
+    log_press(action, focus_before);
+  release_results();
 }
 
 EMSCRIPTEN_KEEPALIVE const uint8_t *story_frame(void) {

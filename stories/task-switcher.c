@@ -15,7 +15,9 @@ MP_STORY(mp_ui_task_switcher, three_tasks, 960, 720, "Three tasks: the first sel
       {.title = "Library scraper", .status = "45%", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_STOPPABLE},
       {.title = "Settings", .flags = MP_UI_TASK_CLOSABLE}};
   MP_STORY_FRAME(ui) {
-    mp_ui_task_switcher(ui, "tasks", &open, &selected, tasks, 3, SWITCHER_PROPS);
+    if (mp_story_event("tasks", mp_ui_task_switcher(ui, "tasks", &open, &selected, tasks, 3, SWITCHER_PROPS),
+                       "switch|close|stop|force close|back"))
+      mp_story_action("tasks", "on %s", tasks[selected].title);
   }
 }
 

@@ -19,6 +19,13 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   renders a story with some set, and the browser module gains `story_set_arg()` and `story_args()`. 18 stories
   ask for 43 inputs (texts, switches, numbers and choices of 13 components). The HUD story shows the HUD again
   when its kind or value changes, as the system does. `docs/STORIES.md` documents them.
+- Story results (live Storybook, milestone 4): `mp_story_action`, `mp_story_took` and `mp_story_event` in
+  `stories/story.h` report what a component returned; `mp-ui-stories render` lists them under `"actions"`. 18
+  interactive stories of 17 components report theirs (rows, list, grid, choice cards, dialogs, keyboard, file
+  picker, task switcher). The browser module sends them, and every button press with what took it (the element and
+  its legend, else where focus moved), to `Module.onStoryEvent`; it reads the engine's routing state from
+  `src/internal.h`, which only that statically linked module does. Inputs set before `story_open` apply from the
+  first frame, as in `render NAME=VALUE`.
 - `tools/mpui_stories.py`: `render_draft` and `try_files` compile `stories/story-run.c` with the runner again (the
   MCP draft and try tools broke when the driver moved out of `runner.c`).
 - The stories browser module gains `story_settle()` (run the open story until idle, as a script's press does) for the

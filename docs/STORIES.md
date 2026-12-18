@@ -67,6 +67,21 @@ declaration (a status bar's items, image pixels) must still outlive it: keep it 
 `mp-ui-stories args` lists every story's inputs as JSON, and `render ID OUT.ppm NAME=VALUE...` renders a story with
 some set, with the usual layout check, which is the quick way to try the longest text a control allows.
 
+### Results (2.16.0)
+
+A story reports what its component returned, the way a screen uses it, and the live Storybook shows it in the
+Actions panel next to every button press and what took it:
+
+```c
+if (mp_ui_list(ui, "games", 6, &focused, game_row, NULL, &(mp_ui_list_props){.accept = "Open"}))
+  mp_story_action("games", "accepted row %u", focused);
+mp_story_event("power", mp_ui_action_dialog(ui, "power", &open, &props), "power off|restart|cancel");
+```
+
+`mp_story_action(name, format, ...)` reports a result, `mp_story_took(name, result)` reports name when result is
+true and `mp_story_event(name, event, "a|b|c")` the label of a nonzero event; the last two return their value.
+`mp-ui-stories render` lists what a story reported while it settled and ran its script under `"actions"`.
+
 ## Running them
 
 ```sh

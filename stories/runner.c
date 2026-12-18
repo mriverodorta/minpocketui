@@ -6,6 +6,7 @@
  *   mp-ui-stories render ID OUT.ppm [NAME=VALUE...]  renders one story (ID = component/name), its inputs set
  *                                          (story.h); JSON: its layout issues
  *   mp-ui-stories args                     JSON: the inputs each story asks for (Storybook controls)
+ * The render results also list what the story reported (story.h results) under "actions".
  *   mp-ui-stories render-all DIR           every story to DIR/<component>--<name>.ppm; JSON: all results
  *   mp-ui-stories check [ID...]            renders them (all by default); exit 1 when one has a layout issue or an
  *                                          engine error
@@ -112,6 +113,21 @@ static void json_story(const mp_story *s) {
   printf(", \"line\": %d}", s->line);
 }
 
+/* What the story reported (story.h results), from opening to its picture. */
+static void json_actions(void) {
+  const mp_story_result *first;
+  unsigned n = mp_story__actions(&first);
+  fputs(", \"actions\": [", stdout);
+  for (unsigned i = 0; i < n; ++i) {
+    fputs(i ? ", [" : "[", stdout);
+    json_string(first[i].name);
+    fputs(", ", stdout);
+    json_string(first[i].detail);
+    putchar(']');
+  }
+  putchar(']');
+}
+
 static void json_result(const mp_story *s, const result *r, int status) {
   printf("{\"id\": \"%s/%s\", \"ok\": %s, \"engine_error\": %d, \"issue_count\": %d, \"issues\": [", s->component,
          s->name, status == 0 && !r->error && !r->issue_count ? "true" : "false", r->error, r->issue_count);
@@ -122,7 +138,9 @@ static void json_result(const mp_story *s, const result *r, int status) {
     printf(", \"box\": [%d, %d, %d, %d], \"room\": [%d, %d, %d, %d]}", x->box.x, x->box.y, x->box.w, x->box.h,
            x->room.x, x->room.y, x->room.w, x->room.h);
   }
-  fputs("]}", stdout);
+  putchar(']');
+  json_actions();
+  putchar('}');
 }
 
 static int check(const mp_story *s) {

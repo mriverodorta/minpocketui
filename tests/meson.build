@@ -149,3 +149,11 @@ python3 = find_program('python3', required: false)
 if python3.found()
   test('lint', python3, args: files('test-lint.py'), suite: 'unit')
 endif
+
+# 2.18.0 loading stub (docs/STUB.md): a program linked with libminpocket-ui-stub.a calls the real library through it,
+# and a function called too early, or missing from an older library, aborts naming itself.
+if build_stub
+  stub_fake = shared_library('stub-fake', 'stub-fake.c', install: false)
+  test('stub', executable('test-stub', 'test-stub.c', dependencies: minpocket_ui_stub_dep),
+    args: [libminpocket_ui.full_path(), stub_fake.full_path()], depends: [libminpocket_ui, stub_fake], suite: 'unit')
+endif

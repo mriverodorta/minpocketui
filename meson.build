@@ -141,6 +141,31 @@ if build_static
     install: true)
 endif
 
+# The loading stub (2.18.0, docs/STUB.md): every exported function as a jump through a table that
+# mp_ui_stub_load() fills from libminpocket-ui.so.2 opened with dlopen(), generated from the version map, so programs
+# call mp_ui_* directly and still load UI 2 on first use. ELF Linux on x86_64 and aarch64.
+build_stub = host_system == 'linux' and host_machine.cpu_family() in ['x86_64', 'aarch64']
+if build_stub
+  stub_c = custom_target('mp-ui-stub.c',
+    input: files('src/libminpocket-ui.map'), output: 'mp-ui-stub.c',
+    depend_files: files('tools/mpui-stub.py', 'tools/abi-check.py'),
+    command: [py, files('tools/mpui-stub.py'), '@INPUT@', '@OUTPUT@'])
+  dl_dep = cc.find_library('dl', required: false)
+  thread_dep = dependency('threads')
+  libminpocket_ui_stub = static_library('minpocket-ui-stub', stub_c, 'src/stub/stub.c',
+    include_directories: [public_inc, include_directories('src/stub')],
+    dependencies: [dl_dep, thread_dep],
+    install: true)
+  minpocket_ui_stub_dep = declare_dependency(link_with: libminpocket_ui_stub,
+    include_directories: public_inc, sources: version_h, dependencies: [dl_dep, thread_dep])
+  import('pkgconfig').generate(libminpocket_ui_stub,
+    name: 'minpocket-ui-stub',
+    description: 'MinPocket UI loading stub: call mp_ui_* directly, load libminpocket-ui.so.2 on first use',
+    url: 'https://github.com/mriverodorta/minpocketui',
+    libraries: dl_dep.found() ? ['-ldl', '-pthread'] : ['-pthread'],
+    version: full_version)
+endif
+
 minpocket_ui_dep = declare_dependency(link_with: libminpocket_ui,
   include_directories: public_inc, sources: version_h)
 meson.override_dependency('minpocket-ui', minpocket_ui_dep)

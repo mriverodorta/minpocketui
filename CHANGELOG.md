@@ -5,6 +5,11 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
 ## Unreleased
 
+- Loading stub (`libminpocket-ui-stub.a`, `<minpocket/ui/stub.h>`, pkg-config `minpocket-ui-stub`, docs/STUB.md;
+  T165 phase 5): generated from the symbol map by `tools/mpui-stub.py`, it lets a program call `mp_ui_*` directly
+  while `libminpocket-ui.so.2` is opened only on first use (`mp_ui_stub_load()`), replacing hand-written `dlsym`
+  tables. A function called too early or missing from an older library aborts naming itself; the archive carries a
+  `.note.dlopen` note naming the library. Linux on x86_64 and aarch64. The shared library and its ABI are unchanged.
 - Page templates (`templates/`, T165 phase 3): twelve documented starting files built only from UI 2 components
   (settings page, list screen, list with details, picture grid, search, wizard step, task progress, message page,
   choice page, two panes, about page, Home). Each has a model, one view function and stories of its usual state and

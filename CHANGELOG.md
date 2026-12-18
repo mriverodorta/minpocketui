@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## Unreleased
+## 2.16.0 (2026-12-18)
 
 - WebAssembly build (live Storybook, milestone 1): `cross/wasm32-emscripten.ini` builds the library as a static
   archive with Emscripten, and `tools/wasm/build.sh` runs that build in a pinned Docker image (Emscripten 7.0.5).

@@ -604,7 +604,10 @@ MP_UI_API void mp_ui_step_dots(mp_ui *ui, const char *key, const mp_ui_step_dots
  * asks once (where to run, install or not). Each card: a picture or icon, a title (MD), up to two lines (SM, info
  * colour) and a tag (SM, "Recommended"). The focused card is the light block (focus colours); the others are the
  * surface colour; a disabled card is dimmed and never focused. Left/Right move between enabled cards and stop at the
- * ends; Up/Down leave the row by the engine's spatial focus; Accept on a card returns true. ---- */
+ * ends; Up/Down leave the row by the engine's spatial focus; Accept on a card returns true.
+ * Short texts only (owner, 2.17.0): at 960x720 a title fits 15 / 9 / 6 characters and a line or tag 21 / 12 / 8 with
+ * 2 / 3 / 4 cards; longer ones end in "...". Write texts that fit the count; a choice that needs more words belongs
+ * in a list. ---- */
 typedef struct mp_ui_choice_card {
   const mp_ui_image *image;         /* over the title, at its size times the UI scale; NULL = icon or nothing */
   const mp_ui_image *image_focused; /* drawn in place of image on the focused card (a dark variant); NULL = image */

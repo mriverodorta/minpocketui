@@ -158,6 +158,17 @@ width equally (a gap between) and are as tall as their content; `props.edge` > 0
 (2.10.0 measured a square side from the last layout, which in a scrolling body kept the frame before's size.) More
 than four choices belong in a list.
 
+Short texts only (owner, 2.17.0). Every text is one line that ends in dots when it is longer, and with four cards
+the dots come early ("Run...", "Ins..."), which reads badly. Write texts that fit the number of cards; a choice that
+needs more words belongs in a list. Measured in a step page's body at 960x720 (Monogram is monospaced: 24 px a
+character at `md`, 18 at `sm`):
+
+| Cards | Title (`md`) | Line or tag (`sm`) |
+|---|---|---|
+| 2 | 15 characters | 21 characters |
+| 3 | 9 characters | 12 characters |
+| 4 | 6 characters | 8 characters |
+
 ## Step page (2.10.0)
 
 ```c

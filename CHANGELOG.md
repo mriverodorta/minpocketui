@@ -3,6 +3,13 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- Page templates (`templates/`, T165 phase 3): twelve documented starting files built only from UI 2 components
+  (settings page, list screen, list with details, picture grid, search, wizard step, task progress, message page,
+  choice page, two panes, about page, Home). Each has a model, one view function and stories of its usual state and
+  worst case, which run in the stories check, the lint and the Storybook. No library change.
+
 ## 2.17.0 (2026-12-18)
 
 - Text with a line limit no longer loses its last words silently: the shelf card caption, the keyboard's error, the

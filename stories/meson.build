@@ -32,6 +32,22 @@ story_files = files(
   'text-field.c',
   'toasts.c',
 )
+# Page templates (templates/README.md): starting files a screen copies; each one's usual state and worst case are
+# stories here, so they pass the layout check and the lint like every story.
+story_files += files(
+  '../templates/about-page.c',
+  '../templates/choice-page.c',
+  '../templates/home-screen.c',
+  '../templates/list-details.c',
+  '../templates/list-screen.c',
+  '../templates/message-page.c',
+  '../templates/picture-grid.c',
+  '../templates/search.c',
+  '../templates/settings-page.c',
+  '../templates/task-progress.c',
+  '../templates/two-panes.c',
+  '../templates/wizard-step.c',
+)
 story_index = custom_target('story-index',
   input: story_files, output: 'story-index.c',
   command: [py, files('../tools/gen-stories.py'), '@OUTPUT@', '@INPUT@'])

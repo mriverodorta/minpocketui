@@ -57,6 +57,7 @@ mp_ui *mp_ui_create(const mp_ui_config *config) {
   ui->height = c.height;
   ui->scale = scale;
   ui->theme = c.theme ? c.theme : mp_ui_theme_default();
+  ui->layout_check = mp_ui__layout_check_mode(getenv("MP_UI_LAYOUT_CHECK"));
   ui->node_capacity = max_elements;
   ui->nodes = calloc((size_t)max_elements, sizeof(*ui->nodes));
   ui->frame_text_capacity = text_bytes;
@@ -183,6 +184,13 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
   n->id = id;
   n->parent = parent;
   n->first = n->last = n->next = -1;
+  if (key) {
+    size_t k = strlen(key);
+    if (k >= sizeof(n->key))
+      k = sizeof(n->key) - 1;
+    memcpy(n->key, key, k);
+  }
+  n->index = index;
   n->kind = kind;
   copy_sized(&n->style, sizeof(n->style), style, style ? style->size : 0, STYLE_BASE_SIZE);
   /* Inherited text props. */

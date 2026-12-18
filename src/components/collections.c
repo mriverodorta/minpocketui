@@ -635,6 +635,14 @@ bool mp_ui_grid(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
       rows = (unsigned)((box.h / scale + gap_px + cell_h + gap_px - 1) / (cell_h + gap_px)) + 1;
     }
   } else if (boxed) {
+    /* 2.11.0: the width from the grid's own box less the scrollbar when there is more than a page. The cells box
+     * was measured before the scrollbar was there, so tiles sized from it pushed the grid out by the scrollbar. */
+    mp_ui_rect whole;
+    if (mp_ui_element_box(ui, id, &whole) == 0 && whole.w > 0) {
+      box.w = whole.w;
+      if (count > columns * rows)
+        box.w -= (2 + mp_ui__space_px(ui, MP_UI_SP_4) / scale) * scale;
+    }
     cell_w = (box.w / scale - gap_px * (int)(columns - 1)) / (int)columns;
     cell_h = (box.h / scale - gap_px * (int)(rows - 1)) / (int)rows;
     int caption = mp_ui__face_cell(mp_ui__face_of(ui), mp_ui__type_scale(ui, MP_UI_T_SM), NULL) / scale;

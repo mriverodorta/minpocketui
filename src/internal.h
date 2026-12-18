@@ -58,7 +58,16 @@ typedef struct mp_ui__node {
   mp_ui_canvas_props canvas; /* MP_UI__NODE_CANVAS */
   mp_ui__picture picture;    /* MP_UI__NODE_IMAGE declared by mp_ui_picture() */
   uint8_t placement;         /* 2.8.0: mp_ui_placement */
+  /* 2.11.0: the key and index it was declared with (the key cut to 19 bytes), for the layout check's paths */
+  char key[20];
+  uint32_t index;
 } mp_ui__node;
+
+/* 2.11.0 (check.c): the MP_UI_LAYOUT_CHECK mode of a value (NULL, "" or "0" off; "abort" 2; anything else 1), and
+ * the check after a layout: logs the issues to stderr when they change, and aborts in mode 2 when there are any. */
+uint8_t mp_ui__layout_check_mode(const char *value);
+void mp_ui__layout_check_after(mp_ui *ui);
+const char *mp_ui__layout_issue_name(uint8_t kind);
 
 /* A legend declared with mp_ui_handles(). */
 typedef struct mp_ui__handler {
@@ -194,6 +203,9 @@ typedef struct mp_layout mp_layout;
 
 struct mp_ui {
   int width, height, scale; /* logical size and scale */
+  /* 2.11.0: MP_UI_LAYOUT_CHECK (0 off, 1 log, 2 log and abort) and the issues last logged (a hash, to log changes) */
+  uint8_t layout_check;
+  uint32_t layout_check_hash;
   const mp_ui_theme *theme;
   /* 2.1.0 glyph sources (glyphs.h): face.glyph == NULL = built-in Monogram, icons.icon == NULL = built-in icons.
    * glyph_serial counts mp_ui_set_text_face/mp_ui_set_icon_source calls; it is in the hash of every text and icon

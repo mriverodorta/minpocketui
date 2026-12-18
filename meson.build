@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-only
 # Copyright (C) 2026 Maikel Dorta
 project('minpocket-ui', 'c',
-  version: '2.10.0',
+  version: '2.11.0',
   license: 'LGPL-2.1-only',
   license_files: ['LICENSE'],
   meson_version: '>= 1.3.0',
@@ -76,7 +76,7 @@ root_inc = include_directories('.')
 m_dep = cc.find_library('m', required: false)
 core_lib = static_library('mp-ui-core',
   'src/core/canvas.c', 'src/core/text.c', 'src/core/ppm.c',
-  'src/theme.c', 'src/style.c', 'src/engine.c', 'src/render.c', 'src/hud.c', 'src/clock.c',
+  'src/theme.c', 'src/style.c', 'src/engine.c', 'src/check.c', 'src/render.c', 'src/hud.c', 'src/clock.c',
   'src/input.c', 'src/motion.c', 'src/icons.c',
   'src/components/common.c', 'src/components/page.c', 'src/components/rows.c', 'src/components/dialogs.c',
   'src/components/legend.c', 'src/components/toasts.c',

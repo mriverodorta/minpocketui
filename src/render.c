@@ -1192,6 +1192,8 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
     ui->stats.declares = ui->declares;
     ui->stats.elements = (uint32_t)ui->node_count;
   }
+  if (laid_out && ui->layout_check)
+    mp_ui__layout_check_after(ui);
   if (laid_out) {
     ui->stats.layout_us = (uint32_t)layout_us;
     ui->stats.diff_us = (uint32_t)diff_us;

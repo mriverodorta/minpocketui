@@ -191,6 +191,33 @@ MP_UI_API mp_ui_id mp_ui_id_child(mp_ui_id parent, const char *key, unsigned ind
  * found, -1 otherwise. */
 MP_UI_API int mp_ui_element_box(const mp_ui *ui, mp_ui_id id, mp_ui_rect *out);
 
+/* ---- Layout check (2.11.0, MP_UI_FEATURE_LAYOUT_CHECK): what the last layout put where it does not fit ---- */
+typedef enum mp_ui_layout_issue_kind {
+  /* The element sticks out of its parent, which draws a box (a fill, border or picture) and neither clips nor
+   * scrolls: a row wider than its card, content past the edge of its panel. */
+  MP_UI_LAYOUT_OUTSIDE_PARENT = 1,
+  /* The visible part of the element (inside every clipping or scrolling ancestor) leaves the output: a footer
+   * pushed off the screen. Only the outermost such element is reported. */
+  MP_UI_LAYOUT_OUTSIDE_SCREEN,
+  /* The element covers an earlier sibling in the flow (room is that sibling): content run into a footer. */
+  MP_UI_LAYOUT_OVERLAP,
+} mp_ui_layout_issue_kind;
+
+typedef struct mp_ui_layout_issue {
+  uint32_t size;    /* set by mp_ui_layout_issues() */
+  uint8_t kind;     /* mp_ui_layout_issue_kind */
+  mp_ui_id id;
+  mp_ui_rect box;   /* what the element shows, in output pixels: its box when it draws one, the letters of a text,
+                     * otherwise what its children show (empty boxes and spacers are never reported) */
+  mp_ui_rect room;  /* the parent's box, the output, or the covered sibling */
+  char path[96];    /* keys from the root, "page/body/rows/r5" (index after '#' when not 0); cut with "..." */
+} mp_ui_layout_issue;
+
+/* Checks the last layout. Writes at most max issues to out (may be NULL with max 0) and returns how many there are.
+ * With the environment variable MP_UI_LAYOUT_CHECK set (to "1", or "abort" to abort after logging), every step that
+ * lays out logs the issues to stderr when they change ("mp-ui layout: ..."), for tests and on the device. */
+MP_UI_API int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max);
+
 /* Engine error from the last step: 0, or a positive errno-style value
  * (ENOSPC: element/text capacity, EINVAL: unbalanced open/close or a
  * duplicate key). The frame still renders what was valid. */

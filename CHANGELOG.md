@@ -3,6 +3,25 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.11.0 (unreleased)
+
+Adds (`MP_UI_FEATURE_LAYOUT_CHECK` 47, symbol node `MINPOCKET_UI_2.11`) and fixes layouts that could leave the screen.
+
+- Layout check: `mp_ui_layout_issues()` reports elements outside the screen, outside a parent box or over a sibling;
+  `MP_UI_LAYOUT_CHECK=1|abort|dump` logs them to stderr on every layout. Golden scenes and example runs fail on any.
+- Step page fixed frame: header at the top, footer at the bottom, the body one scrolling region between them that keeps
+  focus in view. 2.10.0 let a long body push the footer off the screen (the first-run wizard's Date and time step).
+- `mp_ui_step_page_props.lines_beside` (appended): the first lines side by side (a clock and its date); line types
+  `lg` and `xl` accepted.
+- Choice cards are flexible by default: they share the row's width and are as tall as their content (`edge` > 0 still
+  gives squares). 2.10.0 sized squares from the last layout, which overflowed in a scrolling body.
+- Grid: its tiles are sized from the grid's width less the scrollbar; they pushed the grid out by the scrollbar width
+  when there was more than a page.
+- Tests: unit test `layout-check` (the step page's worst case at 960x720, every row walked with the footer fixed and
+  no issue), golden `step-page-worst`; scenes resized where they were too small for their content (two-pane,
+  gallery, viewer and step pages 720x480, progress 640x420, row 192x136) and bottom room under the search scene's
+  and example's legend bar, whose glyphs were cut by the screen edge.
+
 ## 2.10.0 (2026-12-17)
 
 Adds (`MP_UI_FEATURE_SKIP_DISABLED` 43, `MP_UI_FEATURE_CHOICE_CARDS` 44, `MP_UI_FEATURE_STEP_PAGE` 45,

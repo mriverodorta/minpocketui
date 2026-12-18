@@ -8,7 +8,6 @@
 #include <string.h>
 
 #define MAX_CARDS 4
-#define MAX_EDGE 400
 
 static bool enabled(const mp_ui_choice_card *cards, unsigned i) { return !cards[i].disabled; }
 
@@ -51,30 +50,15 @@ bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice_card *car
   for (unsigned i = 0; i < count; ++i)
     any |= enabled(cards, i);
 
-  /* The side: the given one, or the largest square that fits the row's last layout (at most MAX_EDGE). */
+  /* 2.11.0: flexible by default: the cards share the row's width (a gap between) and are as tall as their content;
+   * props.edge > 0 still gives squares of that side. 2.10.0 measured a square side from the last layout, which in a
+   * scrolling body kept the size of the frame before and overflowed. */
   mp_ui_id id = mp_ui_id_of(ui, key, 0);
-  int gap = mp_ui_theme_space(ui->theme, MP_UI_SP_10);
   int edge = p.edge;
-  if (!edge) {
-    mp_ui_rect box;
-    int scale = ui->scale > 0 ? ui->scale : 1;
-    edge = MAX_EDGE;
-    if (count && mp_ui_element_box(ui, id, &box) == 0 && box.w > 0 && box.h > 0) {
-      int w = (box.w / scale - gap * (int)(count - 1)) / (int)count, h = box.h / scale;
-      edge = w < edge ? w : edge;
-      edge = h < edge ? h : edge;
-    } else if (count) {
-      mp_ui__wake_at(ui, ui->now_us + 1); /* not laid out yet: declare again at the measured size */
-    }
-    if (edge < 1)
-      edge = 1;
-  }
-
   bool accepted = false;
   mp_ui_open(ui, key, 0,
-             ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_10,
-                .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER, .focus = any ? MP_UI_FOCUSABLE : 0,
-                .clip = 1)); /* its box is the room it is given, not the cards' size (the edge is measured from it) */
+             ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .gap = MP_UI_SP_10, .align = MP_UI_ALIGN_START,
+                .justify = MP_UI_ALIGN_CENTER, .focus = any ? MP_UI_FOCUSABLE : 0));
   bool lit = any && mp_ui_has_focus(ui, id, true);
   if (any) {
     mp_ui_handles(ui, MP_UI_ACT_LEFT, NULL);
@@ -94,7 +78,8 @@ bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice_card *car
     uint8_t fg = on ? MP_UI_C_FOCUS_FG : c->disabled ? MP_UI_C_FG_SUBTLE : MP_UI_C_FG;
     uint8_t sub = on ? MP_UI_C_FOCUS_FG : c->disabled ? MP_UI_C_FG_SUBTLE : MP_UI_C_INFO;
     mp_ui_open(ui, "card", i,
-               ST(.dir = MP_UI_DIR_COL, .w = MP_UI_PX(edge), .h = MP_UI_PX(edge), .align = MP_UI_ALIGN_CENTER,
+               ST(.dir = MP_UI_DIR_COL, .w = edge ? MP_UI_PX(edge) : MP_UI_GROW(1), .h = edge ? MP_UI_PX(edge) : MP_UI_FIT,
+                  .align = MP_UI_ALIGN_CENTER,
                   .justify = MP_UI_ALIGN_CENTER, .gap = MP_UI_SP_3, .p = MP_UI_SP_4,
                   .bg = on ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE, .fg = fg, .transition = MP_UI__FOCUS_SPRING));
     const mp_ui_image *image = on && c->image_focused ? c->image_focused : c->image;

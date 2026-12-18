@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
-/* Choice cards (2.10.0, MP_UI_FEATURE_CHOICE_CARDS, proposal 0017): square cards of the largest side that fits (at
- * most 400), Left/Right between enabled cards without wrapping, Accept on the focused card, a disabled card never
+/* Choice cards (2.10.0, MP_UI_FEATURE_CHOICE_CARDS, proposal 0017): flexible cards (2.11.0) that share the row's
+ * width equally and are as tall as their content, Left/Right between enabled cards without wrapping, Accept on the focused card, a disabled card never
  * focused, a row with no enabled card not focusable, and the focused card drawn as the light block. */
 #include <minpocket/ui/ui.h>
 
@@ -62,10 +62,11 @@ int main(void) {
   for (int i = 0; i < 3; ++i)
     step(ui, &now);
   CHECK(mp_ui_focused(ui) == row);
-  /* two cards in 960 - 2 x 48: the 400 cap; squares */
+  /* two cards share the width (one gap between), the same size, side by side, inside the screen */
   mp_ui_rect a, b;
   CHECK(card_box(ui, 0, &a) == 0 && card_box(ui, 1, &b) == 0);
-  CHECK(a.w == 400 && a.h == 400 && b.w == 400 && b.x > a.x + a.w);
+  CHECK(a.w == b.w && a.h == b.h && a.w > 400 && a.h > 100 && b.x > a.x + a.w && b.x + b.w <= 960);
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
   /* the focused card is the light block, the disabled one the surface */
   const mp_ui_theme *theme = mp_ui_theme_default();
   CHECK(pixel_at(ui, a.x + 4, a.y + 4) == (mp_ui_theme_color(theme, MP_UI_C_FOCUS_BG) & 0xffffffu));
@@ -82,7 +83,8 @@ int main(void) {
   mp_ui_invalidate(ui);
   step(ui, &now);
   step(ui, &now);
-  CHECK(card_box(ui, 0, &a) == 0 && a.w < 400 && a.w == a.h && a.w >= 250);
+  CHECK(card_box(ui, 0, &a) == 0 && card_box(ui, 2, &b) == 0 && a.w == b.w && a.w >= 250 && b.x + b.w <= 960);
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
   press(ui, MP_UI_ACT_RIGHT, &now);
   CHECK(at == 2);
   press(ui, MP_UI_ACT_RIGHT, &now);

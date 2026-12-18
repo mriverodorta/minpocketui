@@ -115,7 +115,7 @@ static void actions(mp_ui *ui, unsigned focused, void *user) {
 
 static void declare(mp_ui *ui, void *user) {
   model *m = user;
-  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pb = MP_UI_SP_2, .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
     MP_UI_ROW(ui, "header", .w = MP_UI_GROW(1), .h = MP_UI_PX(52), .pl = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER) {
       mp_ui_text(ui, "title", "Search", &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_MD});
     }

@@ -187,3 +187,8 @@ MINPOCKET_UI_2.10 {
     mp_ui_step_page_begin;
     mp_ui_step_page_end;
 } MINPOCKET_UI_2.9;
+
+MINPOCKET_UI_2.11 {
+  global:
+    mp_ui_layout_issues;
+} MINPOCKET_UI_2.10;

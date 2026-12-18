@@ -603,7 +603,7 @@ typedef struct mp_ui_choice_card {
 typedef struct mp_ui_choice_cards_props {
   uint32_t size;      /* sizeof(mp_ui_choice_cards_props); 0 is accepted for literals */
   const char *accept; /* Accept's legend on a card; NULL = "Choose" */
-  uint16_t edge;      /* a card's side in logical pixels; 0 = the largest square (at most 400) the row fits */
+  uint16_t edge;      /* a card's side in logical pixels (squares); 0 = flexible (2.11.0): the cards share the row's width and are as tall as their content */
 } mp_ui_choice_cards_props;
 
 /* count is 1 to 4 (more are not shown). *focused is the focused card, kept on an enabled one (the screen keeps it
@@ -619,7 +619,7 @@ MP_UI_API bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice
  * handled on the page when their legend is set, so a body element that takes the action itself wins. ---- */
 typedef struct mp_ui_step_line {
   const char *text;
-  uint8_t type; /* MP_UI_T_SM, MP_UI_T_MD or MP_UI_T_2XL; 0 = MD */
+  uint8_t type; /* MP_UI_T_SM, _MD, _LG, _XL or _2XL (LG and XL since 2.11.0); 0 = MD */
   uint8_t tone; /* colour role (MP_UI_C_FG, _INFO, _SUCCESS, _DANGER, _FG_MUTED); 0 = FG */
 } mp_ui_step_line;
 
@@ -634,10 +634,14 @@ typedef struct mp_ui_step_page_props {
   const mp_ui_step_line *lines;   /* centred, in order */
   uint8_t line_count;             /* at most 8 */
   const char *status;             /* last in the column, small and subtle; NULL = none */
-  bool body;                      /* the screen declares a body: the column fits at the top and the body takes the
-                                   * rest; false = the column is centred on the page */
+  bool body;                      /* the screen declares a body: the column fits at the top and the body, a scrolling
+                                   * region (2.11.0), takes the rest down to the footer; false = the column is centred
+                                   * on the page. Keep the column short with a body (it is cut, never pushes the footer) */
   uint8_t steps, step;            /* footer step dots: count and current; steps 0 = none */
   const char *accept, *back, *info; /* legends of the actions the page takes; NULL = not taken */
+  /* 2.11.0 (MP_UI_FEATURE_LAYOUT_CHECK): the first lines_beside lines sit side by side in one centred row, on a
+   * common baseline (a clock and its date); 0 or 1 = every line on its own row */
+  uint8_t lines_beside;
 } mp_ui_step_page_props;
 
 typedef enum mp_ui_step_event {

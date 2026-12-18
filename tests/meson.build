@@ -24,6 +24,7 @@ test('step-dots', executable('test-step-dots', 'test-step-dots.c', dependencies:
 test('skip-disabled', executable('test-skip-disabled', 'test-skip-disabled.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('choice-cards', executable('test-choice-cards', 'test-choice-cards.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('step-page', executable('test-step-page', 'test-step-page.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('layout-check', executable('test-layout-check', 'test-layout-check.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpocket_ui_dep), suite: 'unit')
@@ -52,7 +53,7 @@ if build_static and host_system == 'linux'
 endif
 
 test_goldens = executable('test-goldens', 'test-goldens.c', dependencies: [minpocket_ui_dep, core_dep])
-foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12', 'progress-running', 'progress-done', 'progress-failed', 'search-typing', 'search-results', 'search-empty', 'step-dots', 'step-page-rows', 'step-page-cards', 'step-page-centred']
+foreach scene : ['box', 'row', 'col', 'stack', 'text', 'image', 'settings', 'dialog', 'toasts', 'level-hud', 'status-bar', 'status-glyphs', 'status-meters', 'setting-rows', 'power', 'switcher', 'collections', 'two-pane', 'gallery', 'viewer', 'gallery-flow', 'drawer', 'gallery-flow-empty', 'drawer-compact', 'canvas', 'picker', 'screen-tone', 'home', 'home-drawer', 'home-shortcuts', 'datetime-date', 'datetime-time', 'datetime-time12', 'progress-running', 'progress-done', 'progress-failed', 'search-typing', 'search-results', 'search-empty', 'step-dots', 'step-page-rows', 'step-page-cards', 'step-page-centred', 'step-page-worst']
   test('golden-' + scene, test_goldens,
     args: [scene, files('golden' / scene + '.ppm'), meson.current_build_dir() / scene + '.actual.ppm'],
     suite: 'golden')
@@ -74,41 +75,43 @@ test('golden-synthetic',
   suite: 'golden')
 
 if get_option('examples')
+  # 2.11.0: every example run aborts on a layout issue (anything off the screen, out of its box or over a sibling).
+  layout_env = ['MP_UI_LAYOUT_CHECK=abort']
   # The picker example browses this source tree: tests/golden -> Up -> choose the first file in tests.
   test('picker-headless', picker_example,
     args: [meson.project_source_root() / 'tests', '--headless', meson.current_build_dir() / 'picker.ppm',
-           '--actions', 'accept,back,down,accept'], suite: 'smoke')
+           '--actions', 'accept,back,down,accept'], suite: 'smoke', env: layout_env)
   # The markup previewer on the synthetic fixture theme: Accept opens the focused game, then a few moves.
   test('markup-preview-headless', markup_example,
     args: [markup_fixture, '--headless', meson.current_build_dir() / 'markup-preview.ppm',
-           '--actions', 'accept,down,back,right'], suite: 'smoke')
+           '--actions', 'accept,down,back,right'], suite: 'smoke', env: layout_env)
   # The search example: "t" typed, Start to the results, Down twice, Start back to the keyboard and Start again,
   # then A plays the third match ("The Lost Tower" by the example's matcher).
   test('search-headless', search_example,
     args: ['--headless', meson.current_build_dir() / 'search.ppm', '--type', 't', '--matches',
-           '--actions', 'menu,down,down,menu,menu,accept'], suite: 'smoke')
+           '--actions', 'menu,down,down,menu,menu,accept'], suite: 'smoke', env: layout_env)
   # The steps example: Start, Join the first network, Down from the switch past the disabled Date and Time rows to
   # Next, Next, then Back: Date and time is the step shown.
   test('steps-headless', steps_example,
     args: ['--headless', meson.current_build_dir() / 'steps.ppm', '--actions', 'accept,accept,down,accept,back'],
-    suite: 'smoke')
+    suite: 'smoke', env: layout_env)
   test('settings-headless', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings.ppm',
-           '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke')
+           '--actions', 'accept,right,down,accept,up,accept,down,down,info'], suite: 'smoke', env: layout_env)
   test('settings-headless-270', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-270.ppm', '--orientation', '270',
-           '--actions', 'accept,down,info'], suite: 'smoke')
+           '--actions', 'accept,down,info'], suite: 'smoke', env: layout_env)
   test('settings-headless-keyboard', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-keyboard.ppm',
-           '--actions', 'accept,down,down,down,down,accept,accept,r2,secondary,select'], suite: 'smoke')
+           '--actions', 'accept,down,down,down,down,accept,accept,r2,secondary,select'], suite: 'smoke', env: layout_env)
   test('settings-headless-datetime', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-datetime.ppm',
-           '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,accept,down,right,down'], suite: 'smoke')
+           '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,accept,down,right,down'], suite: 'smoke', env: layout_env)
   test('settings-headless-progress', settings_example,
     args: ['--headless', meson.current_build_dir() / 'settings-progress.ppm',
-           '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,down,down,down,accept'], suite: 'smoke')
+           '--actions', 'down,down,down,down,down,down,down,down,down,down,down,accept,down,down,down,down,accept'], suite: 'smoke', env: layout_env)
   test('hello-headless', hello,
-    args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke')
+    args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke', env: layout_env)
 endif
 
 test('abi', py, args: [files('../tools/abi-check.py'), 'check',

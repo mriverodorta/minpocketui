@@ -147,14 +147,16 @@ if (mp_ui_choice_cards(ui, "where", where, 2, &model->where, NULL))
   choose(model, model->where);
 ```
 
-A centred row of 2 to 4 square cards for a choice a screen asks once (proposal 0017). A card has a picture
+A centred row of 2 to 4 cards for a choice a screen asks once (proposal 0017). A card has a picture
 (`image`, with `image_focused` drawn instead on the focused card) or an `icon` (48 pixels), a title at `md`, up to two
 lines at `sm` in the info colour and a tag at `sm` (each one line with an ellipsis). The focused card is the light block
 (focus colours, all its text in the focus foreground); the others are the surface colour; a disabled card has its
 text in the subtle colour and is never focused. The row is one focusable element that keeps `*focused`, as the List:
 Left/Right move between the enabled cards and stop at the ends, Up/Down are the engine's spatial move, Accept
-(legend `props.accept`, default "Choose") returns `true`. The side is `props.edge`, or the largest square that fits the
-room the row is given (at most 400): two cards at 960x720 are 400 pixels. More than four choices belong in a list.
+(legend `props.accept`, default "Choose") returns `true`. Since 2.11.0 the cards are flexible: they share the row's
+width equally (a gap between) and are as tall as their content; `props.edge` > 0 still gives squares of that side.
+(2.10.0 measured a square side from the last layout, which in a scrolling body kept the frame before's size.) More
+than four choices belong in a list.
 
 ## Step page (2.10.0)
 
@@ -175,10 +177,18 @@ page:
 - a header when `icon` or `icon_image` is set: the icon (40 pixels, info colour, or the picture at its size) and the
   title at `lg` in the info colour;
 - a centred column: `logo` (not with a body), the title when there is no header, busy step dots (`busy`), `picture`,
-  `lines` (each with a `type` of `sm`, `md` or `2xl` and a colour role `tone`), and `status` (small, subtle);
+  `lines` (each with a `type` of `sm`, `md`, `lg`, `xl` or `2xl` and a colour role `tone`; the first `lines_beside`
+  of them side by side in one row, as a clock and its date, since 2.11.0), and `status` (small, subtle);
 - with `body`, whatever the screen declares between begin and end (a List, settings rows, choice cards) under the
-  column, which then fits at the top; without it the column is centred on the page;
+  column; without it the column is centred on the page;
 - a footer with step dots (`steps`, `step`) on the left and the legend bar on the right.
+
+Since 2.11.0 the page is a fixed frame: the header stays at the top and the footer at the bottom, and the column and
+the body share the space between them, which clips, so nothing can push the footer or leave the screen. The body is
+one scrolling region (`MP_UI_SCROLL_Y`, with its scrollbar) that takes all the height left under the column and keeps
+the focused element in view: any number of rows fit. Keep the column short when there is a body (a picture and two
+lines at most); a column taller than the space is cut, never pushed. (2.10.0 let a long body grow the page past the
+screen and took the footer with it.)
 
 `mp_ui_step_page_begin()` returns the action the page took: Accept, Back and Info are taken on the page when their
 legend is set, so a body element that takes an action itself (a list row with its own Accept, a card) wins and the rest
@@ -187,6 +197,30 @@ body has nothing focusable; when something appears there (a network list after a
 it goes focus comes back to the page. Give each page its own key, so a new page starts on its own first item.
 `mp_ui_page` stays the Settings page (header and scrolling rows); a long task's `mp_ui_progress_view` can be a step
 page's body. The steps example (`examples/steps`) is the first-run sequence built with it.
+
+## Layout check (2.11.0)
+
+```c
+mp_ui_layout_issue issues[8];
+int n = mp_ui_layout_issues(ui, issues, 8); /* after a step: 0 = everything fits */
+```
+
+`mp_ui_layout_issues()` reads the last layout and returns how many elements do not fit (writing the first `max`):
+
+- `MP_UI_LAYOUT_OUTSIDE_SCREEN`: what an element shows (inside every clipping or scrolling ancestor) leaves the
+  output, such as a footer pushed off the screen; only the outermost such element is reported;
+- `MP_UI_LAYOUT_OUTSIDE_PARENT`: it sticks out of a parent that draws a box (fill, border, picture) and neither clips
+  nor scrolls;
+- `MP_UI_LAYOUT_OVERLAP`: it covers an earlier sibling in the flow (content run into a footer).
+
+"What it shows" is its box when it draws one, the letters of a text (not the line spacing above and below them), or
+else what its children show; empty boxes and spacers never count, nor does content scrolled or clipped out of sight,
+nor elements placed by position, in a stack or in a layer over another. Each issue has the element's path of keys
+from the root (`page/middle/body/r5`, an index after `#`). With the environment variable `MP_UI_LAYOUT_CHECK=1` every
+step that lays out logs the issues to stderr when they change (`mp-ui layout: ...`, or `mp-ui layout: ok`);
+`MP_UI_LAYOUT_CHECK=abort` aborts after logging, for tests and for checking every state of an OS screen on the
+device; `MP_UI_LAYOUT_CHECK=dump` also logs every element with its box. The golden scenes and the example runs of the
+test suite fail on any issue.
 
 ## Dialogs
 

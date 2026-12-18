@@ -203,7 +203,7 @@ static void datetime_scene(mp_ui *ui, uint8_t mode, bool hour12) {
                                                   .min = {2026, 12, 1, 0, 0}, .max = {2099, 12, 31, 23, 59}});
   }
 }
-/* 2.5.0: the progress view (proposal 0011) running, done and failed, with a 32x32 picture; 640x400. */
+/* 2.5.0: the progress view (proposal 0011) running, done and failed, with a 32x32 picture; 640x420 (2.11.0: 400 was 2 px short of the running view). */
 static uint32_t mark_pixels[32 * 32];
 static void progress_scene(uint8_t state, mp_ui *ui) {
   static mp_ui_image mark;
@@ -282,14 +282,40 @@ static void scene_step_page_rows(mp_ui *ui, void *user) {
   (void)ev;
 }
 
+/* 2.11.0: the step page's worst case on the 960x720 screen: header, clock and date side by side, busy dots, a note,
+ * and more rows than fit, the last one focused: the body scrolls it into view and the footer stays at the bottom. */
+static void scene_step_page_worst(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_step_line lines[] = {{"10:42 PM", MP_UI_T_MD, MP_UI_C_FG},
+                                          {"2026-12-17", MP_UI_T_MD, MP_UI_C_INFO},
+                                          {"Not connected: turn this off to set the time by hand", MP_UI_T_SM,
+                                           MP_UI_C_FG_MUTED}};
+  mp_ui_step_event ev;
+  MP_UI_STEP_PAGE(ui, "page", ev, .title = "Date & time", .icon = MP_UI_ICON_GLOBE, .busy = true, .lines = lines,
+                  .line_count = 3, .lines_beside = 2, .body = true, .steps = 4, .step = 1, .back = "Back") {
+    bool on = false;
+    mp_ui_id first = mp_ui_id_of(ui, "auto", 0);
+    mp_ui_switch_row(ui, "auto", "Set time automatically", &on, NULL);
+    static const char *const names[] = {"Date", "Time", "Timezone", "Clock display", "Region", "Format", "First day",
+                                        "Week numbers"};
+    for (unsigned i = 0; i < 8; ++i)
+      mp_ui_nav_row(ui, names[i], names[i], "a value", NULL);
+    mp_ui_id next = mp_ui_id_of(ui, "next", 0);
+    mp_ui_nav_row(ui, "next", "Next", NULL, &(mp_ui_row_props){.size = sizeof(mp_ui_row_props), .accept = "Next"});
+    if (mp_ui_focused(ui) == first)
+      mp_ui_focus(ui, next);
+  }
+  (void)ev;
+}
+
 static unsigned step_card = 0;
 static void scene_step_page_cards(mp_ui *ui, void *user) {
   (void)user;
+  /* one line each: the 720x480 scene is shorter than the device's 960x720, where the wizard's two lines fit */
   static const mp_ui_choice_card cards[] = {
-      {.icon = MP_UI_ICON_SD_CARD, .title = "Run from card", .lines = {"Stay on the SD card", "Device unchanged"},
-       .tag = "Recommended"},
-      {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Copy to the device", "Backup first"},
-       .tag = "Coming soon", .disabled = true}};
+      {.icon = MP_UI_ICON_SD_CARD, .title = "Run from card", .lines = {"Device unchanged"}, .tag = "Recommended"},
+      {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Backup first"}, .tag = "Coming soon",
+       .disabled = true}};
   mp_ui_step_event ev;
   MP_UI_STEP_PAGE(ui, "page", ev, .title = "Where to run", .icon = MP_UI_ICON_GAMEPAD, .body = true, .steps = 4,
                   .step = 3, .back = "Back") {
@@ -348,7 +374,8 @@ static void search_scene(mp_ui *ui, bool typing, unsigned count) {
     shown = typing;
     once = true;
   }
-  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+  /* pb: the legend's glyphs hang below its bar; without room under it they were cut by the edge (2.11.0 check) */
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pb = MP_UI_SP_2, .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
     MP_UI_COL(ui, "top", .w = MP_UI_GROW(1), .px = MP_UI_SP_6, .pt = MP_UI_SP_3, .pb = MP_UI_SP_2) {
       mp_ui_search_input(ui, "input", count ? "t" : "",
                          &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = typing,
@@ -926,7 +953,7 @@ static const struct {
   const char *name;
   mp_ui_declare_fn declare;
   int width, height;
-} scenes[] = {{"box", scene_box, 192, 128},        {"row", scene_row, 192, 128},
+} scenes[] = {{"box", scene_box, 192, 128},        {"row", scene_row, 192, 136},
               {"col", scene_col, 192, 128},        {"stack", scene_stack, 192, 128},
               {"text", scene_text, 192, 176},      {"image", scene_image, 192, 128},
               {"settings", scene_settings, 720, 448}, {"dialog", scene_dialog, 640, 400},
@@ -935,8 +962,8 @@ static const struct {
               {"status-meters", scene_status_meters, 960, 70},
               {"setting-rows", scene_setting_rows, 640, 360},
               {"power", scene_power, 640, 400},     {"switcher", scene_switcher, 800, 300},
-              {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 640, 480},
-              {"gallery", scene_gallery, 640, 480}, {"viewer", scene_viewer, 640, 480},
+              {"collections", scene_collections, 720, 448}, {"two-pane", scene_two_pane, 720, 480},
+              {"gallery", scene_gallery, 720, 480}, {"viewer", scene_viewer, 720, 480},
               {"gallery-flow", scene_gallery_flow, 640, 480}, {"drawer", scene_drawer, 640, 480},
               {"gallery-flow-empty", scene_gallery_flow_empty, 640, 480},
               {"drawer-compact", scene_drawer_compact, 640, 480}, {"canvas", scene_canvas, 240, 200},
@@ -946,15 +973,15 @@ static const struct {
               {"markup-menu", scene_markup, 640, 480},
               {"datetime-date", scene_datetime_date, 720, 360}, {"datetime-time", scene_datetime_time, 720, 360},
               {"datetime-time12", scene_datetime_time12, 720, 360},
-              {"progress-running", scene_progress_running, 640, 400},
-              {"progress-done", scene_progress_done, 640, 400},
-              {"progress-failed", scene_progress_failed, 640, 400},
+              {"progress-running", scene_progress_running, 640, 420},
+              {"progress-done", scene_progress_done, 640, 420},
+              {"progress-failed", scene_progress_failed, 640, 420},
               {"search-typing", scene_search_typing, 720, 480},
               {"search-results", scene_search_results, 720, 480},
               {"search-empty", scene_search_empty, 720, 480},
               {"step-dots", scene_step_dots, 480, 240},
               {"step-page-rows", scene_step_page_rows, 720, 480},
-              {"step-page-cards", scene_step_page_cards, 720, 480},
+              {"step-page-worst", scene_step_page_worst, 720, 480}, {"step-page-cards", scene_step_page_cards, 720, 480},
               {"step-page-centred", scene_step_page_centred, 720, 480}};
 
 /* 2.8.0: the scene again with images composed as a host would (MP_UI_EXTERNAL_* with levels): the theme background,
@@ -1074,6 +1101,17 @@ int main(int argc, char **argv) {
     fprintf(stderr, "scene %s: engine error %d\n", argv[1], mp_ui_last_error(ui));
     return 1;
   }
+  /* 2.11.0: no scene may put anything outside its parent or the output (the layout check) */
+  mp_ui_layout_issue issues[8];
+  int issue_count = mp_ui_layout_issues(ui, issues, 8);
+  for (int i = 0; i < issue_count && i < 8; ++i)
+    fprintf(stderr, "scene %s: layout: %s %s box %d,%d %dx%d in %d,%d %dx%d\n", argv[1],
+            issues[i].kind == MP_UI_LAYOUT_OUTSIDE_PARENT   ? "outside-parent"
+            : issues[i].kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
+                                                            : "overlap",
+            issues[i].path,
+            issues[i].box.x, issues[i].box.y, issues[i].box.w, issues[i].box.h, issues[i].room.x, issues[i].room.y,
+            issues[i].room.w, issues[i].room.h);
   mp_ui_target target = {.size = sizeof(mp_ui_target), .pixels = actual.pixels, .width = W, .height = H,
                          .stride = W, .age = 0};
   if (mp_ui_render(ui, &target, NULL, 0) != 1)
@@ -1112,5 +1150,5 @@ int main(int argc, char **argv) {
   }
   mp_ui__canvas_free(&golden);
   mp_ui__canvas_free(&actual);
-  return diff == 0 ? 0 : 1;
+  return diff == 0 && issue_count == 0 ? 0 : 1;
 }

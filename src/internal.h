@@ -206,6 +206,13 @@ struct mp_ui {
   /* 2.11.0: MP_UI_LAYOUT_CHECK (0 off, 1 log, 2 log and abort) and the issues last logged (a hash, to log changes) */
   uint8_t layout_check;
   uint32_t layout_check_hash;
+  /* 2.11.0: boxes a declaration sized its content from (a list's rows that fit): when the layout it makes gives one a
+   * different height, the step declares again at once. Reset at each declaration pass. */
+  struct {
+    mp_ui_id id;
+    int h;
+  } watches[16];
+  uint8_t watch_count;
   const mp_ui_theme *theme;
   /* 2.1.0 glyph sources (glyphs.h): face.glyph == NULL = built-in Monogram, icons.icon == NULL = built-in icons.
    * glyph_serial counts mp_ui_set_text_face/mp_ui_set_icon_source calls; it is in the hash of every text and icon
@@ -344,6 +351,7 @@ mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
 
 /* Declares again at at_us (absolute, step time) at the latest. Only inside a declaration. */
 void mp_ui__wake_at(mp_ui *ui, uint64_t at_us);
+void mp_ui__watch_height(mp_ui *ui, mp_ui_id id, int h);
 /* components/toasts.c: frees the toast queues (engine destroy). */
 void mp_ui__toasts_free(mp_ui *ui);
 /* components/backdrop.c: frees backdrop copies not declared for a while (after each declaration), or all of them

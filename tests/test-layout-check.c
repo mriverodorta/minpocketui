@@ -21,6 +21,15 @@ enum { ROWS = 12 };
 static int scene;
 static mp_ui_id row_id[ROWS];
 
+static bool keys = true;
+static unsigned zone_focus = 12;
+static void zone_row(mp_ui *ui, unsigned index, void *user) {
+  (void)user;
+  mp_ui_list_item(ui, &(mp_ui_list_item_props){.size = sizeof(mp_ui_list_item_props),
+                                               .title = "America/Argentina/Buenos_Aires",
+                                               .detail = index == 12 ? "Current" : NULL});
+}
+
 static void declare(mp_ui *ui, void *user) {
   (void)user;
   if (scene == 0) {
@@ -49,6 +58,22 @@ static void declare(mp_ui *ui, void *user) {
                                                   .bg = MP_UI_C_FG}),
               mp_ui_close(ui);
       }
+    }
+  } else if (scene == 3) { /* a search list under a field: the legend comes back when the keyboard closes */
+    MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .gap = MP_UI_SP_3,
+              .pb = MP_UI_SP_8) {
+      MP_UI_ROW(ui, "header", .w = MP_UI_GROW(1), .h = MP_UI_PX(52)) {}
+      MP_UI_ROW(ui, "field", .w = MP_UI_GROW(1), .px = MP_UI_SP_6) {
+        mp_ui_search_input(ui, "input", "",
+                           &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = keys,
+                                                       .count = 400});
+      }
+      MP_UI_COL(ui, "box", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .px = MP_UI_SP_6) {
+        mp_ui_list(ui, "zones", 400, &zone_focus, zone_row, NULL,
+                   &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Choose"});
+      }
+      if (!keys)
+        mp_ui_legend_bar(ui, "legend", NULL);
     }
   } else { /* rows past the screen push a footer off it */
     MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
@@ -140,6 +165,29 @@ int main(void) {
   n = mp_ui_layout_issues(ui, list, 4);
   CHECK(n == 1 && list[0].kind == MP_UI_LAYOUT_OUTSIDE_SCREEN && !strcmp(list[0].path, "root"));
   CHECK(mp_ui_layout_issues(ui, NULL, 0) == 1);
+  mp_ui_destroy(ui);
+
+  /* a list shrinks to the room left when a legend comes back under it, its focused row whole (2.11.0) */
+  scene = 3;
+  ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  for (int i = 0; i < 4; ++i)
+    step(ui, &now);
+  CHECK(issues(ui, "keyboard") == 0);
+  keys = false;
+  mp_ui_invalidate(ui);
+  for (int i = 0; i < 4; ++i)
+    step(ui, &now);
+  CHECK(issues(ui, "results") == 0);
+  mp_ui_id box = mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "box", 0);
+  mp_ui_id rows = mp_ui_id_child(mp_ui_id_child(box, "zones", 0), "rows", 0);
+  mp_ui_rect area, here, legend;
+  CHECK(mp_ui_element_box(ui, rows, &area) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(rows, "row", zone_focus), &here) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "legend", 0), &legend) == 0);
+  if (!(here.y >= area.y && here.y + here.h <= area.y + area.h))
+    fprintf(stderr, "focused row y %d h %d, rows y %d h %d\n", here.y, here.h, area.y, area.h);
+  CHECK(here.y >= area.y && here.y + here.h <= area.y + area.h);
+  CHECK(area.y + area.h <= legend.y && legend.y + legend.h <= 720);
   mp_ui_destroy(ui);
   puts("layout-check ok");
   return 0;

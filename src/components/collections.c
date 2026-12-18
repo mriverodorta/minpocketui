@@ -45,10 +45,11 @@ typedef struct list_state {
   uint16_t skip;  /* characters the focused row's title is scrolled by (scroll_titles) */
 } list_state;
 
-static unsigned rows_that_fit(const mp_ui *ui, mp_ui_id rows_id, int row_px, int gap_px) {
+static unsigned rows_that_fit(mp_ui *ui, mp_ui_id rows_id, int row_px, int gap_px) {
   mp_ui_rect box;
   if (mp_ui_element_box(ui, rows_id, &box) != 0 || box.h <= 0)
     return 0;
+  mp_ui__watch_height(ui, rows_id, box.h); /* 2.11.0: counted again at once when the layout resizes the rows */
   int h = box.h / (ui->scale > 0 ? ui->scale : 1);
   int n = (h + gap_px) / (row_px + gap_px);
   return n > 0 ? (unsigned)n : 1;
@@ -105,9 +106,8 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
   if (row_px < 1)
     row_px = 1;
 
-  /* Rows that fit, from the last layout. The rows are not clipped (a clipped box would not fit them to its width), so
-   * before the list has been laid out once it declares none and asks to be declared again right away: the first
-   * frame shows the list empty for one step. */
+  /* Rows that fit, from the last layout. Before the list has been laid out once it declares none and asks to be
+   * declared again right away; when a layout resizes the rows, they are counted again within the same step. */
   unsigned fit = rows_that_fit(ui, rows_id, row_px, gap_px);
   bool measured = fit > 0;
   if (!measured) {
@@ -189,7 +189,11 @@ bool mp_ui_list(mp_ui *ui, const char *key, unsigned count, unsigned *focused, m
     st->first = first; /* before the first layout the window is not known yet: keep the stored one */
   unsigned last = !measured ? first : first + fit < count ? first + fit : count;
 
-  mp_ui_open(ui, "rows", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = p.gap));
+  /* 2.11.0: the rows clip, so the list shrinks to the room it is given; the rows that fit are counted again from the
+   * new height. Before, the rows of the last frame held the list at its old height when the room shrank (a legend
+   * that came back under a search list pushed it 15 px past the screen). */
+  mp_ui_open(ui, "rows", 0,
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = p.gap, .clip = 1));
   if (!count && p.empty) {
     mp_ui_empty_state(ui, "empty", p.empty);
   } else if (row) {

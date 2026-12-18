@@ -17,8 +17,11 @@ Adds (`MP_UI_FEATURE_LAYOUT_CHECK` 47, symbol node `MINPOCKET_UI_2.11`) and fixe
   gives squares). 2.10.0 sized squares from the last layout, which overflowed in a scrolling body.
 - Grid: its tiles are sized from the grid's width less the scrollbar; they pushed the grid out by the scrollbar width
   when there was more than a page.
+- List: its rows clip, so the list shrinks to the room it is given, and it counts the rows that fit again within the
+  same step when a layout resizes it. A list under a search field kept its old height when the legend came back as the
+  keyboard closed, 15 px past the screen, with the focused row cut off (the first-run wizard's timezone chooser).
 - Tests: unit test `layout-check` (the step page's worst case at 960x720, every row walked with the footer fixed and
-  no issue), golden `step-page-worst`; scenes resized where they were too small for their content (two-pane,
+  no issue; a search list whose legend comes back keeps its focused row whole), golden `step-page-worst`; scenes resized where they were too small for their content (two-pane,
   gallery, viewer and step pages 720x480, progress 640x420, row 192x136) and bottom room under the search scene's
   and example's legend bar, whose glyphs were cut by the screen edge.
 

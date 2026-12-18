@@ -1065,6 +1065,25 @@ static bool scroll_fixup(mp_ui *ui) {
 
 /* ---- Frame step ---- */
 
+void mp_ui__watch_height(mp_ui *ui, mp_ui_id id, int h) {
+  if (ui->watch_count < sizeof ui->watches / sizeof ui->watches[0]) {
+    ui->watches[ui->watch_count].id = id;
+    ui->watches[ui->watch_count].h = h;
+    ui->watch_count++;
+  }
+}
+
+/* 2.11.0: a watched box the last layout gave another height asks for a declaration within this step. */
+static void watch_check(mp_ui *ui) {
+  for (unsigned i = 0; i < ui->watch_count; ++i) {
+    mp_ui_rect box;
+    if (mp_layout__element_box(ui->layout, ui->watches[i].id, &box) == 0 && box.h != ui->watches[i].h) {
+      mp_ui__wake_at(ui, ui->now_us + 1);
+      return;
+    }
+  }
+}
+
 void mp_ui__wake_at(mp_ui *ui, uint64_t at_us) {
   if (at_us && (!ui->wake_us || at_us < ui->wake_us))
     ui->wake_us = at_us;
@@ -1083,6 +1102,7 @@ static void run_declare(mp_ui *ui, mp_ui_declare_fn declare, void *user) {
     ui->last_node = -1;
     ui->declare_changed = false;
     ui->animating_declare = false;
+    ui->watch_count = 0;
     ui->declaring = true;
     declare(ui, user);
     ui->declaring = false;
@@ -1178,6 +1198,8 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
   /* 2.0.0-pre.23: a declaration that needs a box of the layout it just made (a shelf's width, an outside frame's
    * size on their first layout) asks to run again at once; do that within this step (twice at most), so the step
    * never returns a frame laid out without those boxes (a host that renders each step showed an empty shelf). */
+  if (laid_out)
+    watch_check(ui);
   for (int again = 0; again < 2 && declare && ui->wake_us && ui->wake_us <= now_us + 1; ++again) {
     ui->wake_us = 0;
     uint64_t t0 = mp_ui__now_us();
@@ -1186,6 +1208,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
     declared = true;
     layout_and_diff(ui, damage, &layout_us, &diff_us);
     laid_out = true;
+    watch_check(ui);
   }
   if (declared) {
     ui->stats.declare_us = (uint32_t)declare_us;

@@ -25,6 +25,7 @@ test('skip-disabled', executable('test-skip-disabled', 'test-skip-disabled.c', d
 test('choice-cards', executable('test-choice-cards', 'test-choice-cards.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('step-page', executable('test-step-page', 'test-step-page.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('layout-check', executable('test-layout-check', 'test-layout-check.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('id-churn', executable('test-id-churn', 'test-id-churn.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpocket_ui_dep), suite: 'unit')
@@ -134,4 +135,10 @@ if get_option('examples') and sdl_dep.found()
     env: ['SDL_VIDEODRIVER=dummy'], suite: 'smoke')
   test('settings-sdl-dummy', settings_example, args: ['--frames', '3'],
     env: ['SDL_VIDEODRIVER=dummy'], suite: 'smoke')
+endif
+
+# mpui-lint (tools/mpui-lint.py): every rule fires on tests/lint/bad.c and nothing on good.c
+python3 = find_program('python3', required: false)
+if python3.found()
+  test('lint', python3, args: files('test-lint.py'), suite: 'unit')
 endif

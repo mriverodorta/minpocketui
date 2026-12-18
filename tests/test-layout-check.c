@@ -3,7 +3,8 @@
 /* Layout check (2.11.0, MP_UI_FEATURE_LAYOUT_CHECK) and the step page's fixed frame: the worst case of a step page
  * (header, clock and date side by side, busy dots, status, twelve rows) keeps its footer fixed at the bottom of the
  * 960x720 screen while focus walks every row, each focused row in view and no layout issue at any step; and the check
- * reports content pushed out of a box, off the screen, or over a sibling. */
+ * reports content pushed out of a box, off the screen, or over a sibling; a list in a scrolling body keeps to the
+ * body's room when a hint appears above it (2.12.0). */
 #include <minpocket/ui/ui.h>
 
 #include <stdio.h>
@@ -75,6 +76,18 @@ static void declare(mp_ui *ui, void *user) {
       if (!keys)
         mp_ui_legend_bar(ui, "legend", NULL);
     }
+  } else if (scene == 4) { /* 2.12.0: a list in the step page's scrolling body, an error appears above it */
+    static const mp_ui_step_line error[] = {
+        {"Could not join the network: the password was not accepted by the access point after several tries; check "
+         "it and try again please now",
+         MP_UI_T_MD, MP_UI_C_DANGER}};
+    mp_ui_step_event ev;
+    MP_UI_STEP_PAGE(ui, "page", ev, .title = "Wi-Fi", .icon = MP_UI_ICON_WIFI, .lines = error,
+                    .line_count = keys ? 0 : 1, .body = true, .steps = 4, .step = 0, .back = "Back") {
+      mp_ui_list(ui, "networks", 48, &zone_focus, zone_row, NULL,
+                 &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Select"});
+    }
+    (void)ev;
   } else { /* rows past the screen push a footer off it */
     MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
       for (unsigned i = 0; i < 20; ++i)
@@ -188,6 +201,27 @@ int main(void) {
     fprintf(stderr, "focused row y %d h %d, rows y %d h %d\n", here.y, here.h, area.y, area.h);
   CHECK(here.y >= area.y && here.y + here.h <= area.y + area.h);
   CHECK(area.y + area.h <= legend.y && legend.y + legend.h <= 720);
+  mp_ui_destroy(ui);
+  /* a list in a scrolling body counts the rows that fit the body, not its own box: when an error appears above it,
+   * its rows end inside the body, the focused row whole (2.12.0; a scrolling parent never compresses the list) */
+  scene = 4;
+  keys = true;
+  zone_focus = 0;
+  ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  for (int i = 0; i < 4; ++i)
+    step(ui, &now);
+  keys = false;
+  mp_ui_invalidate(ui);
+  step(ui, &now);
+  page = mp_ui_id_of(ui, "page", 0);
+  body = mp_ui_id_child(mp_ui_id_child(page, "middle", 0), "body", 0);
+  mp_ui_rect list_box;
+  CHECK(mp_ui_element_box(ui, body, &bod) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(body, "networks", 0), &list_box) == 0);
+  if (list_box.y < bod.y || list_box.y + list_box.h > bod.y + bod.h)
+    fprintf(stderr, "list y %d h %d, body y %d h %d\n", list_box.y, list_box.h, bod.y, bod.h);
+  CHECK(list_box.y >= bod.y && list_box.y + list_box.h <= bod.y + bod.h);
+  CHECK(issues(ui, "error") == 0);
   mp_ui_destroy(ui);
   puts("layout-check ok");
   return 0;

@@ -1073,11 +1073,31 @@ void mp_ui__watch_height(mp_ui *ui, mp_ui_id id, int h) {
   }
 }
 
-/* 2.11.0: a watched box the last layout gave another height asks for a declaration within this step. */
+/* 2.12.0: the height an element has room for. A parent that scrolls (or clips) on Y never compresses its children
+ * (Clay), so an element that sizes itself from its own box, such as a list counting the rows that fit, would keep the
+ * height of what it declared last even when the room shrinks (a hint appears above it): the box less the part of the
+ * nearest Y-scrolling ancestor's content that runs past its viewport. -1 = no box. */
+int mp_ui__room_height(mp_ui *ui, mp_ui_id id) {
+  mp_ui_rect box;
+  if (mp_layout__element_box(ui->layout, id, &box) != 0)
+    return -1;
+  /* while declaring, the element may not be declared yet: its ancestors are the elements open now */
+  int32_t a = mp_ui__find_node(ui, id);
+  if (a < 0)
+    a = ui->open_depth ? ui->open_stack[ui->open_depth - 1] : -1;
+  while (a >= 0 && !ui->nodes[a].style.scroll)
+    a = ui->nodes[a].parent;
+  const mp_ui__scroll *st = a >= 0 ? mp_ui__scroll_state(ui, ui->nodes[a].id) : NULL;
+  if (!st || st->max <= 0)
+    return box.h;
+  return box.h > st->max ? box.h - st->max : 0; /* max: how far the content ran past the viewport (scroll_fixup) */
+}
+
+/* 2.11.0: a watched box the last layout gave another height (2.12.0: another room height) asks for a declaration
+ * within this step. */
 static void watch_check(mp_ui *ui) {
   for (unsigned i = 0; i < ui->watch_count; ++i) {
-    mp_ui_rect box;
-    if (mp_layout__element_box(ui->layout, ui->watches[i].id, &box) == 0 && box.h != ui->watches[i].h) {
+    if (mp_ui__room_height(ui, ui->watches[i].id) != ui->watches[i].h) {
       mp_ui__wake_at(ui, ui->now_us + 1);
       return;
     }

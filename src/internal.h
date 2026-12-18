@@ -352,6 +352,8 @@ mp_ui__scroll *mp_ui__scroll_state(mp_ui *ui, mp_ui_id id);
 /* Declares again at at_us (absolute, step time) at the latest. Only inside a declaration. */
 void mp_ui__wake_at(mp_ui *ui, uint64_t at_us);
 void mp_ui__watch_height(mp_ui *ui, mp_ui_id id, int h);
+/* 2.12.0: the element's height less what its nearest Y-scrolling ancestor's content runs past the viewport. */
+int mp_ui__room_height(mp_ui *ui, mp_ui_id id);
 /* components/toasts.c: frees the toast queues (engine destroy). */
 void mp_ui__toasts_free(mp_ui *ui);
 /* components/backdrop.c: frees backdrop copies not declared for a while (after each declaration), or all of them

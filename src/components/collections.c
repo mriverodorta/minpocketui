@@ -46,11 +46,14 @@ typedef struct list_state {
 } list_state;
 
 static unsigned rows_that_fit(mp_ui *ui, mp_ui_id rows_id, int row_px, int gap_px) {
+  /* 2.12.0: the room the rows have, not their box: in a scrolling body the list is never compressed (a hint that
+   * appears above it would leave the last rows under the footer) */
   mp_ui_rect box;
   if (mp_ui_element_box(ui, rows_id, &box) != 0 || box.h <= 0)
-    return 0;
-  mp_ui__watch_height(ui, rows_id, box.h); /* 2.11.0: counted again at once when the layout resizes the rows */
-  int h = box.h / (ui->scale > 0 ? ui->scale : 1);
+    return 0; /* not laid out yet */
+  const int room = mp_ui__room_height(ui, rows_id);
+  mp_ui__watch_height(ui, rows_id, room); /* 2.11.0: counted again at once when the layout resizes the rows */
+  int h = room / (ui->scale > 0 ? ui->scale : 1);
   int n = (h + gap_px) / (row_px + gap_px);
   return n > 0 ? (unsigned)n : 1;
 }

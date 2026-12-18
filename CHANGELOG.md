@@ -3,6 +3,26 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.12.0 (2026-12-18)
+
+Fixes and a lint; no API change (no feature or symbol node).
+
+- `tools/mpui-lint.py` (`docs/LINT.md`): checks C screen code against the UI 2 rules, like Biome for JavaScript.
+  Eight numbered rules with a fix each (last id after a component, colour literals, pixel sizes, absolute positions,
+  hand-painted widgets, dlsym tables, positional style fields, bad suppressions), suppressions that must give a reason,
+  a JSON config and output, and an exit status for builds. `meson test` runs its own check (`lint`). The examples
+  pass; the search example's header takes the header size token and its spacer became padding.
+- Layout: elements left the layout once Clay's element map was full. Clay kept every element id it had ever seen and,
+  past its capacity, left new elements out without an error, so their boxes could not be found: focus, scrolling and
+  the layout check stopped working for them. Long lists walked row by row and screens whose pages get new ids filled it:
+  the OS screen harness lost the first-run wizard's boxes after 18 pages that included the 48-network list and the
+  313-zone chooser. The map now keeps only the ids the last layout declared (minpocket-clay `e8f1a03`).
+- List: in a scrolling body it counts the rows that fit the body's room, not its own box. A scrolling parent never
+  compresses its children, so a list that had room for nine rows kept them when an error appeared above it, the last
+  rows under the footer (the first-run wizard's Wi-Fi page after a failed join).
+- Tests: `id-churn` (a 3000-row list walked to its end and 64 page changes; every box still found), `layout-check`
+  scene 4 (a list in a step page body when an error appears above it), `lint`.
+
 ## 2.11.0 (2026-12-18)
 
 Adds (`MP_UI_FEATURE_LAYOUT_CHECK` 47, symbol node `MINPOCKET_UI_2.11`) and fixes layouts that could leave the screen.

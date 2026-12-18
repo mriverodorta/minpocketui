@@ -94,8 +94,10 @@ static void media_row(mp_ui *ui, unsigned index, mp_ui_media_row *row, void *use
 static void media_declare(mp_ui *ui, void *user) {
   (void)user;
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
+    /* mpui-lint: allow MPUI003 -- benchmark tiles of a fixed size, so frame times compare across runs */
     MP_UI_COL(ui, "top", .w = MP_UI_GROW(1), .h = MP_UI_PX(126)) {}
     mp_ui_media_list(ui, "results", MEDIA_ROWS, &media_focus, media_row, NULL, NULL);
+    /* mpui-lint: allow MPUI003 -- benchmark tiles of a fixed size, so frame times compare across runs */
     MP_UI_COL(ui, "bottom", .w = MP_UI_GROW(1), .h = MP_UI_PX(48)) {}
   }
 }

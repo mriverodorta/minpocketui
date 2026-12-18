@@ -4,7 +4,7 @@
 zlib/libpng licence (`LICENSE.md`, which must stay with this file).
 
 `clay.h` here is copied unchanged from the MinPocket fork,
-[mriverodorta/minpocket-clay](https://github.com/mriverodorta/minpocket-clay), branch `minpocket`, commit `8c225b5`:
+[mriverodorta/minpocket-clay](https://github.com/mriverodorta/minpocket-clay), branch `minpocket`, commit `e8f1a03`:
 Clay v0.14 plus MinPocket's changes, one commit each, listed in the fork's `MINPOCKET.md`. The file is marked as
 modified in its header (zlib licence, clause 2). Do not edit it here: change the fork, then copy the file again and
 update the commit above.

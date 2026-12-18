@@ -4160,11 +4160,45 @@ void Clay_UpdateScrollContainers(bool enableDragScrolling, Clay_Vector2 scrollDe
     }
 }
 
+// MinPocket: the element map keeps only the ids the last layout declared. Upstream keeps every id it has ever seen and,
+// once the map is full, leaves new elements out of it without an error, so Clay_GetElementData() no longer finds them:
+// a list walked through thousands of rows, or a screen whose pages get new ids, fills it. Each item's debug data was
+// added with it at the same index, so both arrays are compacted together and the buckets are linked again.
+void Clay__CompactHashMap(Clay_Context *context) {
+    Clay__LayoutElementHashMapItemArray *items = &context->layoutElementsHashMapInternal;
+    int32_t kept = 0;
+    for (int32_t i = 0; i < items->length; ++i) {
+        Clay_LayoutElementHashMapItem item = items->internalArray[i];
+        if (item.generation < context->generation) {
+            continue;
+        }
+        if (kept != i) {
+            context->debugElementData.internalArray[kept] = *item.debugData;
+        }
+        item.debugData = &context->debugElementData.internalArray[kept];
+        items->internalArray[kept++] = item;
+    }
+    if (kept == items->length) {
+        return;
+    }
+    items->length = kept;
+    context->debugElementData.length = kept;
+    for (int32_t i = 0; i < context->layoutElementsHashMap.capacity; ++i) {
+        context->layoutElementsHashMap.internalArray[i] = -1;
+    }
+    for (int32_t i = 0; i < kept; ++i) {
+        uint32_t bucket = items->internalArray[i].elementId.id % context->layoutElementsHashMap.capacity;
+        items->internalArray[i].nextIndex = context->layoutElementsHashMap.internalArray[bucket];
+        context->layoutElementsHashMap.internalArray[bucket] = i;
+    }
+}
+
 CLAY_WASM_EXPORT("Clay_BeginLayout")
 void Clay_BeginLayout(void) {
     Clay_Context* context = Clay_GetCurrentContext();
     Clay__InitializeEphemeralMemory(context);
     context->generation++;
+    Clay__CompactHashMap(context); // MinPocket: ids the last layout did not declare leave the map
     context->dynamicElementIndex = 0;
     // Set up the root container that covers the entire window
     Clay_Dimensions rootDimensions = {context->layoutDimensions.width, context->layoutDimensions.height};

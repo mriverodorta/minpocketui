@@ -161,21 +161,26 @@ static void declare(mp_ui *ui, void *user) {
                                                    .mask = m->mask ? MP_UI_MASK_CURVE : MP_UI_MASK_NONE,
                                                    .mask_left = 25, .mask_inset = 4});
     MP_UI_ROW(ui, "body", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
       MP_UI_BOX(ui, "railRoom", .w = MP_UI_PX(RAIL_W), .h = MP_UI_PX(1)) {}
       MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_10, .gap = MP_UI_SP_0) {
+        /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
         MP_UI_ROW(ui, "status", .w = MP_UI_GROW(1), .h = MP_UI_PX(48), .justify = MP_UI_ALIGN_END,
                   .align = MP_UI_ALIGN_CENTER, .pr = MP_UI_SP_2, .gap = MP_UI_SP_4) {
           mp_ui_text(ui, "battery", "100%", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG));
           mp_ui_text(ui, "clock", "15:09", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG));
         }
+        /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
         MP_UI_COL(ui, "details", .w = MP_UI_PCT(90), .h = MP_UI_PX(352), .justify = MP_UI_ALIGN_END,
                   .gap = MP_UI_SP_1, .cache = m->cache) {
           mp_ui_text(ui, "title", m->title[m->focus], ST(.type = MP_UI_T_XL, .lines = 2, .w = MP_UI_GROW(1)));
           mp_ui_text(ui, "meta", m->meta[m->focus], ST(.type = MP_UI_T_XS, .lines = 1, .fg = MP_UI_C_ACCENT));
           mp_ui_text(ui, "about", m->about[m->focus],
                      ST(.type = MP_UI_T_XS, .lines = 4, .w = MP_UI_PCT(85), .fg = MP_UI_C_FG_MUTED));
+          /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
           MP_UI_BOX(ui, "below", .h = MP_UI_PX(36)) {}
         }
+        /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
         MP_UI_ROW(ui, "shelfArea", .w = MP_UI_PX(SHELF_W)) {
           m->shelf = mp_ui_id_of(ui, "games", 0);
           unsigned before = m->focus;
@@ -189,8 +194,10 @@ static void declare(mp_ui *ui, void *user) {
         MP_UI_BOX(ui, "heading", .pt = MP_UI_SP_6, .pb = MP_UI_SP_3) {
           mp_ui_text(ui, "label", "Recently added", ST(.type = MP_UI_T_SM));
         }
+        /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
         MP_UI_ROW(ui, "consoles", .w = MP_UI_PX(SHELF_W), .h = MP_UI_GROW(1), .gap = MP_UI_SP_6, .clip = 1,
                   .cache = m->cache) {
+          /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
           for (unsigned i = 0; i < CONSOLES; ++i)
             MP_UI__BLOCK(ui, mp_ui_open(ui, "console", i, ST(.w = MP_UI_PX(CARD_W), .h = MP_UI_PX(CARD_H)))) {
               mp_ui_picture(ui, "picture",
@@ -205,6 +212,7 @@ static void declare(mp_ui *ui, void *user) {
               .justify = MP_UI_ALIGN_END, .p = MP_UI_SP_4) {
       MP_UI_ROW(ui, "legend", .gap = MP_UI_SP_2, .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_GLASS) {
         mp_ui_text(ui, "button", "R2", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG_MUTED));
+        /* mpui-lint: allow MPUI003 -- a prototype of Home sized to its fixed shelf art; Home itself is declared in markup */
         /* style.icon_fit (2.0.0-pre.20): the 24-pixel icon scaled to the legend text's height */
         mp_ui_icon(ui, "play", MP_UI_ICON_PLAY,
                    ST(.fg = MP_UI_C_FG_MUTED, .w = MP_UI_PX(18), .h = MP_UI_PX(18), .icon_fit = 1));

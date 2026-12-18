@@ -3,6 +3,29 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.13.0 (2026-12-18)
+
+Adds (`MP_UI_FEATURE_STEP_ICON` 48, `MP_UI_FEATURE_ICON_TEXT` 49, symbol node `MINPOCKET_UI_2.13`) and a lint rule.
+
+- Icon beside text: an icon next to a line of text is as tall as the text's capitals and centred on them (its box 6/5
+  of the capitals, in a box of the line's height). `mp_ui_icon_text()` is the pair as a component; the step page and
+  Settings page headers, the rail, list rows, Home's navigation and search tags follow the rule, and the layout check
+  reports a pair that does not (`MP_UI_LAYOUT_ICON_TEXT`). Before, a centred row centred the icon on the text's line,
+  about 2.5 pixels above the capitals at `lg`, and header icons had a fixed 40 pixels. Rail and Home navigation icons
+  grow by a pixel at `sm`; the golden images of those screens changed.
+- Icons: `MP_UI_ICON_CLOCK`, MinPocket's own clock on the Pixelarticons grid (`icons/clock.svg`), for date and time.
+  An icon source (the OS icon families) supplies its own clock for it.
+- Step page: `picture_icon` and `picture_tone` (appended to `mp_ui_step_page_props`) draw a UI 2 icon as the column's
+  picture, 192 pixels square (8 times the icon grid) in a colour role: a done check in the success colour, without
+  a hand-made picture. `picture` still takes an image.
+- Lint: MPUI009 `hand-drawn-art` finds pictures drawn by hand: an opaque colour written into pixels outside a style
+  (`0xffRRGGBB`, `alpha << 24 | 0xRRGGBB`) and pixel art spelled out in rows of `.` and `#`. The two example stand-ins
+  for content (a markup tile, a system logo) carry a suppression.
+- Examples: the steps example's Date and time page takes the clock and its Updates page the check.
+- Tests: `icon-text` (the pair at five type sizes, and a hand-sized icon the check reports); `step-page` checks a page
+  with an icon picture (192 pixels, between the title and the lines, no layout
+  issue) and the clock's size; `lint` covers MPUI009.
+
 ## 2.12.0 (2026-12-18)
 
 Fixes and a lint; no API change (no feature or symbol node).

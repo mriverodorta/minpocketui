@@ -259,12 +259,12 @@ void mp_ui_list_item(mp_ui *ui, const mp_ui_list_item_props *props_in) {
   mp_ui_open(ui, "lead", 0, ST(.w = MP_UI_PX(6), .h = MP_UI_PX(1)));
   mp_ui_close(ui);
   if (p.selected)
-    mp_ui_icon(ui, "check", MP_UI_ICON_CHECK, ST(.fg = MP_UI_C_SUCCESS));
+    mp_ui__icon_beside(ui, "check", MP_UI_ICON_CHECK, MP_UI_T_SM, MP_UI_C_SUCCESS); /* 2.13.0: the title's capitals */
   else if (p.image)
     mp_ui_image_element(ui, "image", p.image, MP_UI_FIT_CONTAIN,
                         ST(.w = MP_UI_FIXED(MP_UI_SZ_ICON_SM), .h = MP_UI_FIXED(MP_UI_SZ_ICON_SM)));
   else if (p.icon)
-    mp_ui_icon(ui, "icon", p.icon, ST(.fg = icon_ink));
+    mp_ui__icon_beside(ui, "icon", p.icon, MP_UI_T_SM, icon_ink);
   const char *title = p.title ? p.title : "";
   unsigned title_skip = p.title_skip;
   if (ui->list_skip) {

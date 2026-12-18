@@ -192,3 +192,8 @@ MINPOCKET_UI_2.11 {
   global:
     mp_ui_layout_issues;
 } MINPOCKET_UI_2.10;
+
+MINPOCKET_UI_2.13 {
+  global:
+    mp_ui_icon_text;
+} MINPOCKET_UI_2.11;

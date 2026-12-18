@@ -70,6 +70,8 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_STEP_PAGE = 45,           /* 2.10.0: mp_ui_step_page_begin/end() */
   MP_UI_FEATURE_ROW_ACCEPT = 46,          /* 2.10.0: mp_ui_row_props.accept */
   MP_UI_FEATURE_LAYOUT_CHECK = 47,        /* 2.11.0: mp_ui_layout_issues(), MP_UI_LAYOUT_CHECK */
+  MP_UI_FEATURE_STEP_ICON = 48,           /* 2.13.0: mp_ui_step_page_props.picture_icon; MP_UI_ICON_CLOCK */
+  MP_UI_FEATURE_ICON_TEXT = 49,           /* 2.13.0: mp_ui_icon_text(); MP_UI_LAYOUT_ICON_TEXT; headers keep it */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

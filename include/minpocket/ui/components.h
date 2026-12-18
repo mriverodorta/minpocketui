@@ -642,6 +642,11 @@ typedef struct mp_ui_step_page_props {
   /* 2.11.0 (MP_UI_FEATURE_LAYOUT_CHECK): the first lines_beside lines sit side by side in one centred row, on a
    * common baseline (a clock and its date); 0 or 1 = every line on its own row */
   uint8_t lines_beside;
+  /* 2.13.0 (MP_UI_FEATURE_STEP_ICON): a UI 2 icon as the column's picture (a done check), in place of picture: 192
+   * logical pixels square (8 times the icon grid) in colour role picture_tone (MP_UI_C_SUCCESS, _INFO, _DANGER, ...;
+   * 0 = FG); 0 = none. It follows the icon source, like every icon. */
+  uint16_t picture_icon;
+  uint8_t picture_tone;
 } mp_ui_step_page_props;
 
 typedef enum mp_ui_step_event {
@@ -655,6 +660,21 @@ typedef enum mp_ui_step_event {
  * Returns the action the page took on this declaration. props may be NULL (an empty page). */
 MP_UI_API mp_ui_step_event mp_ui_step_page_begin(mp_ui *ui, const char *key, const mp_ui_step_page_props *props);
 MP_UI_API void mp_ui_step_page_end(mp_ui *ui);
+
+/* ---- Icon beside text (2.13.0, MP_UI_FEATURE_ICON_TEXT): an icon and one line of text in a row, the icon as tall as
+ * the text's capitals and centred on them in every face (a title with its icon). Every icon beside text follows this
+ * rule; the layout check reports a pair that does not (MP_UI_LAYOUT_ICON_TEXT). ---- */
+typedef struct mp_ui_icon_text_props {
+  uint32_t size;   /* sizeof(mp_ui_icon_text_props); 0 is accepted for literals */
+  uint8_t type;    /* the text's type token; 0 = MD */
+  uint8_t fg;      /* colour role of both; 0 = inherited */
+  uint8_t icon_fg; /* colour role of the icon; 0 = fg */
+  bool grow;       /* the row takes the width it is given (the text is cut with an ellipsis); false = its own width */
+} mp_ui_icon_text_props;
+
+/* icon 0 = the text alone. props may be NULL. */
+MP_UI_API void mp_ui_icon_text(mp_ui *ui, const char *key, uint16_t icon, const char *text,
+                               const mp_ui_icon_text_props *props);
 
 /* Spinner: eight pixel cells around a square, one lit cell going round, ten steps a second. style may set fg (the
  * lit cell's colour). */

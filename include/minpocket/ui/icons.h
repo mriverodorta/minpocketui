@@ -50,6 +50,7 @@ typedef enum mp_ui_icon_id {
   MP_UI_ICON_CARTRIDGE, /* 2.7.0: MinPocket's own: a game cartridge (art not loaded) */
   MP_UI_ICON_SD_CARD,   /* 2.7.0: MinPocket's own: an SD card */
   MP_UI_ICON_HANDHELD,  /* 2.7.0: MinPocket's own: the handheld (on device) */
+  MP_UI_ICON_CLOCK,     /* 2.13.0 (MP_UI_FEATURE_STEP_ICON): MinPocket's own: a clock (date and time) */
   MP_UI_GLYPH_A = 0x100,
   MP_UI_GLYPH_B,
   MP_UI_GLYPH_X,

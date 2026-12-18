@@ -1108,6 +1108,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "scene %s: layout: %s %s box %d,%d %dx%d in %d,%d %dx%d\n", argv[1],
             issues[i].kind == MP_UI_LAYOUT_OUTSIDE_PARENT   ? "outside-parent"
             : issues[i].kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
+            : issues[i].kind == MP_UI_LAYOUT_ICON_TEXT      ? "icon-text"
                                                             : "overlap",
             issues[i].path,
             issues[i].box.x, issues[i].box.y, issues[i].box.w, issues[i].box.h, issues[i].room.x, issues[i].room.y,

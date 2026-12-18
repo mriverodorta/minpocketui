@@ -201,6 +201,10 @@ typedef enum mp_ui_layout_issue_kind {
   MP_UI_LAYOUT_OUTSIDE_SCREEN,
   /* The element covers an earlier sibling in the flow (room is that sibling): content run into a footer. */
   MP_UI_LAYOUT_OVERLAP,
+  /* 2.13.0 (MP_UI_FEATURE_ICON_TEXT): an icon (MP_UI_ICON_*) beside one line of text in a row is not as tall as the
+   * text's capitals (its box 6/5 of them: icons draw in the middle 20 of 24 pixels) or not centred on them, within a
+   * pixel; room is the capitals. mp_ui_icon_text() and the components' headers keep it. */
+  MP_UI_LAYOUT_ICON_TEXT,
 } mp_ui_layout_issue_kind;
 
 typedef struct mp_ui_layout_issue {

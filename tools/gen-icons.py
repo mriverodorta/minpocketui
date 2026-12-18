@@ -23,6 +23,7 @@ ICONS = [
     ("HEADPHONE", "headphone"), ("VOLUME_X", "volume-x"), ("DOWNLOAD", "download"), ("TASK", "clipboard-note"),
     ("WARNING", "warning-diamond"),
     ("CARTRIDGE", "@cartridge"), ("SD_CARD", "@sd-card"), ("HANDHELD", "@handheld"),
+    ("CLOCK", "@clock"),  # 2.13.0
 ]
 # "@name": MinPocket's own icon, icons/name.svg next to glyphs.txt (LGPL-2.1-only).
 # mp_ui_icon_id order from MP_UI_GLYPH_A (append only).

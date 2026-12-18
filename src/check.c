@@ -4,6 +4,7 @@
  * nor scrolls, or whose visible part leaves the output. A screen that grows past its frame (a body pushing the footer
  * down) shows up here before anyone sees it on a device. */
 #include "internal.h"
+#include "core/canvas.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +29,7 @@ static mp_ui_rect intersect(mp_ui_rect a, mp_ui_rect b) {
 const char *mp_ui__layout_issue_name(uint8_t kind) {
   return kind == MP_UI_LAYOUT_OUTSIDE_PARENT ? "outside-parent"
          : kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
+         : kind == MP_UI_LAYOUT_ICON_TEXT      ? "icon-text"
                                                : "overlap";
 }
 
@@ -95,6 +97,61 @@ static mp_ui_rect letters(const mp_ui *ui, const mp_ui__node *n, mp_ui_rect box)
     return box;
   int top = 3 * s, bottom = rows > 11 ? (rows - 11) * s : 0;
   return (mp_ui_rect){box.x, box.y + top, box.w, box.h - top - bottom};
+}
+
+/* 2.13.0: the icon an element shows, when it is an icon (MP_UI_ICON_*) or a box holding only one; -1 otherwise. */
+static int32_t icon_of(const mp_ui *ui, int32_t i) {
+  const mp_ui__node *n = &ui->nodes[i];
+  if (n->kind == MP_UI__NODE_ICON)
+    return n->icon && n->icon < MP_UI_GLYPH_A ? i : -1;
+  if (n->kind == MP_UI__NODE_BOX && n->first >= 0 && ui->nodes[n->first].next < 0 && !paints(n))
+    return icon_of(ui, n->first);
+  return -1;
+}
+
+/* 2.13.0: the capitals of a one-line text box (empty when the text is not one line in the standard line). */
+static mp_ui_rect capitals(const mp_ui *ui, const mp_ui__node *n, mp_ui_rect box) {
+  if (n->kind != MP_UI__NODE_TEXT || n->text_len <= 0 || (n->line_rows && n->line_rows != 12))
+    return (mp_ui_rect){0, 0, 0, 0};
+  int s = mp_ui__type_scale(ui, n->type), baseline = 0;
+  const mp_ui_text_face *face = mp_ui__has_face(&ui->face) && !n->builtin_glyphs ? &ui->face : NULL;
+  int cell = mp_ui__face_cell(face, s, &baseline), cap = MP_UI__CAP_ROWS * s;
+  if (box.h > cell + ui->scale)
+    return (mp_ui_rect){0, 0, 0, 0};
+  return (mp_ui_rect){box.x, box.y + baseline - cap, box.w, cap};
+}
+
+/* 2.13.0: whether an icon breaks the icon-beside-text rule against the text next to it in a row; *room = the capitals. */
+static bool icon_text_off(const mp_ui *ui, int32_t i, const mp_ui_rect *box, const bool *found, mp_ui_rect *room) {
+  const mp_ui__node *n = &ui->nodes[i];
+  int32_t p = n->parent;
+  if (p < 0 || ui->nodes[p].style.dir != MP_UI_DIR_ROW || ui->nodes[p].kind == MP_UI__NODE_STACK ||
+      n->style.position != MP_UI_POS_FLOW)
+    return false;
+  int32_t icon = icon_of(ui, i);
+  if (icon < 0 || !found[icon] || box[icon].h <= 0)
+    return false;
+  int32_t prev = -1;
+  for (int32_t k = ui->nodes[p].first; k >= 0 && k != i; k = ui->nodes[k].next)
+    prev = k;
+  const int32_t sides[2] = {n->next, prev};
+  for (int side = 0; side < 2; ++side) {
+    int32_t t = sides[side];
+    if (t < 0 || !found[t] || ui->nodes[t].style.position != MP_UI_POS_FLOW)
+      continue;
+    mp_ui_rect caps = capitals(ui, &ui->nodes[t], box[t]);
+    if (caps.h <= 0)
+      continue;
+    int edge = (caps.h * 6 + 2) / 5, tolerance = ui->scale > 0 ? ui->scale : 1;
+    int middle2 = 2 * box[icon].y + box[icon].h, caps2 = 2 * caps.y + caps.h;
+    int dh = box[icon].h - edge, dm = middle2 - caps2;
+    if (dh < -tolerance || dh > tolerance || dm < -2 * tolerance || dm > 2 * tolerance) {
+      *room = caps;
+      return true;
+    }
+    return false;
+  }
+  return false;
 }
 
 int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
@@ -173,6 +230,8 @@ int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
         }
       }
     }
+    if (!kind && icon_text_off(ui, i, box, found, &room))
+      kind = MP_UI_LAYOUT_ICON_TEXT;
     if (!inside_rect(visible, screen))
       off[i] = true;
     if (!kind)

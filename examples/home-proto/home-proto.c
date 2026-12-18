@@ -121,6 +121,7 @@ static void make_logo(mp_ui_image *im) {
   uint32_t *p = malloc(32 * 32 * 4);
   for (int i = 0; i < 32 * 32; ++i) {
     int x = i % 32, y = i / 32;
+    /* mpui-lint: allow MPUI009 -- a stand-in for a system's logo, which a real Home gets as a content picture */
     p[i] = (x > 4 && x < 28 && y > 6 && y < 28) ? 0xff5fd7ffu : 0;
   }
   *im = (mp_ui_image){.size = sizeof(mp_ui_image), .pixels = p, .width = 32, .height = 32, .generation = 1};

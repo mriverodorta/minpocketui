@@ -54,6 +54,7 @@ agents.
 | MPUI006 | hand-api-table | warn | UI 2 functions resolved by hand with `dlsym` (one finding per file, with the count) | call `mp_ui_*` directly; a generated loading stub replaces these tables |
 | MPUI007 | bad-suppression | error | a suppression without a reason or for an unknown code | `mpui-lint: allow MPUInnn -- why` |
 | MPUI008 | positional-style-field | error | a style item that is not a `.field =` designator: C gives it to whatever field comes next | name the field; an element index goes to `mp_ui_open(ui, key, index, style)` |
+| MPUI009 | hand-drawn-art | error | a picture drawn by hand: an opaque colour written into pixels outside a style (`0xffRRGGBB`, `alpha << 24 \| 0xRRGGBB`), or pixel art spelled out in rows of `.` and `#` | use a UI 2 icon or component in a theme colour (a step page's `picture_icon`, `mp_ui_icon`); ask the Minpocket-UI session for a missing icon or picture |
 
 Styles are the bodies of `(mp_ui_style){...}`, `ST(...)` and the block macros `MP_UI_COL`, `MP_UI_ROW`,
 `MP_UI_STACK` and `MP_UI_BOX` (whose first two arguments are the ui and the key). Comments and strings are ignored.

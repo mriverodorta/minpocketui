@@ -20,4 +20,8 @@ static void screen(mp_ui *ui) {
   /* MPUI008: an index where only style fields go (C sets the field after .dir to it), and a bare value */
   MP_UI_COL(ui, "page", 3, .w = MP_UI_GROW(1)) {}
   mp_ui_text(ui, "t", "a", ST(MP_UI_T_SM, .fg = MP_UI_C_FG));
+  /* MPUI009: a colour written into pixels, an icon tinted by hand, pixel art in strings */
+  pixels[0] = 0xff9ece6au;
+  pixels[1] = (alpha << 24) | 0x7aa2f7;
+  static const char *const art[] = {"..##", ".##.", "##.."};
 }

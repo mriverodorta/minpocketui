@@ -53,11 +53,14 @@ static void declare(mp_ui *ui, void *user) {
   case 0: p.title = pages[0], p.busy = true, p.accept = "Start"; break;
   case 1: p.title = pages[1], p.icon = MP_UI_ICON_WIFI, p.body = true; break;
   case 2:
-    p.title = pages[2], p.icon = MP_UI_ICON_GLOBE, p.body = true;
+    p.title = pages[2], p.icon = MP_UI_ICON_CLOCK, p.body = true;
     if (m->automatic)
       p.busy = true, p.lines = time_line, p.line_count = 1;
     break;
-  case 3: p.title = pages[3], p.icon = MP_UI_ICON_DOWNLOAD, p.lines = update_lines, p.line_count = 2, p.accept = "Next"; break;
+  case 3: /* 2.13.0: the check is a UI 2 icon, drawn large in the success colour */
+    p.title = pages[3], p.picture_icon = MP_UI_ICON_CHECK, p.picture_tone = MP_UI_C_SUCCESS, p.lines = update_lines,
+    p.line_count = 2, p.accept = "Next";
+    break;
   case 4: p.title = pages[4], p.icon = MP_UI_ICON_GAMEPAD, p.body = true; break;
   default: p.title = pages[PAGES - 1], p.lines = done_lines, p.line_count = 1; break;
   }

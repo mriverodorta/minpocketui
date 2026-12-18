@@ -25,6 +25,7 @@ test('skip-disabled', executable('test-skip-disabled', 'test-skip-disabled.c', d
 test('choice-cards', executable('test-choice-cards', 'test-choice-cards.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('step-page', executable('test-step-page', 'test-step-page.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('layout-check', executable('test-layout-check', 'test-layout-check.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('icon-text', executable('test-icon-text', 'test-icon-text.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('id-churn', executable('test-id-churn', 'test-id-churn.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('collections', executable('test-collections', 'test-collections.c', dependencies: minpocket_ui_dep), suite: 'unit')

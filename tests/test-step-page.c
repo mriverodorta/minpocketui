@@ -37,6 +37,16 @@ static void declare(mp_ui *ui, void *user) {
   events[ev]++;
 }
 
+/* 2.13.0: a page whose picture is a UI 2 icon (the done check) */
+static void declare_done(mp_ui *ui, void *user) {
+  (void)user;
+  static const mp_ui_step_line lines[] = {{"No update available", MP_UI_T_MD, 0}};
+  mp_ui_step_event ev;
+  MP_UI_STEP_PAGE(ui, "done", ev, .title = "Updates", .picture_icon = MP_UI_ICON_CHECK,
+                  .picture_tone = MP_UI_C_SUCCESS, .lines = lines, .line_count = 1, .accept = "Next") {}
+  (void)ev;
+}
+
 static void step(mp_ui *ui, uint64_t *now) {
   int64_t due = mp_ui_step(ui, declare, NULL, *now += 33333);
   for (int i = 0; i < 5 && due != MP_UI_IDLE && due < 100000; ++i)
@@ -88,6 +98,26 @@ int main(void) {
   step(ui, &now);
   CHECK(mp_ui_focused(ui) == page);
   CHECK(count_event(ui, MP_UI_ACT_ACCEPT, MP_UI_STEP_ACCEPT, &now) == 1);
+  mp_ui_destroy(ui);
+
+  /* picture_icon: 192 px square in the column, between the title and the lines, nothing off the screen */
+  CHECK(mp_ui_has(MP_UI_FEATURE_STEP_ICON));
+  int iw = 0, ih = 0;
+  CHECK(mp_ui_icon_size(MP_UI_ICON_CLOCK, &iw, &ih) == 0 && iw == 24 && ih == 24);
+  ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  CHECK(ui);
+  for (int i = 0; i < 3; ++i)
+    mp_ui_step(ui, declare_done, NULL, now += 33333);
+  mp_ui_id done = mp_ui_id_of(ui, "done", 0);
+  mp_ui_id column = mp_ui_id_child(mp_ui_id_child(done, "middle", 0), "column", 0);
+  mp_ui_rect pic = {0}, title = {0}, line = {0};
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(column, "picture", 0), &pic) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(column, "title", 0), &title) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_child(column, "line", 0), "text", 0), &line) == 0);
+  CHECK(pic.w == 192 && pic.h == 192);
+  CHECK(title.y + title.h <= pic.y && pic.y + pic.h <= line.y);
+  CHECK(pic.x + pic.w / 2 == 480);
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
   mp_ui_destroy(ui);
   return 0;
 }

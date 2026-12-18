@@ -18,5 +18,7 @@ static void screen(mp_ui *ui, const mp_ui_image *logo) {
   }
   MP_UI_COL(ui, "list", .w = MP_UI_GROW(1), .gap = MP_UI_SP_2, .scroll = MP_UI_SCROLL_Y) {}
   mp_ui_close(ui);
+  uint32_t opaque = colour | 0xff000000u, rgb = argb & 0xffffffu; /* masks are not colours */
+  (void)opaque, (void)rgb;
   (void)root;
 }

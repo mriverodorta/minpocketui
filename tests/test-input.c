@@ -362,7 +362,7 @@ static int test_icons(void) {
     CHECK(mp_ui_icon_size(id, &w, &h) == 0 && w == 24 && h == 24);
   for (uint16_t id = MP_UI_ICON_CARTRIDGE; id <= MP_UI_ICON_HANDHELD; ++id) /* 2.7.0 search icons */
     CHECK(mp_ui_icon_size(id, &w, &h) == 0 && w == 24 && h == 24);
-  CHECK(mp_ui_icon_size(MP_UI_ICON_HANDHELD + 1, &w, &h) == -1);
+  CHECK(mp_ui_icon_size(MP_UI_ICON_CLOCK + 1, &w, &h) == -1);
   CHECK(mp_ui_icon_size(9999, &w, &h) == -1);
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.width = 32, .height = 32});
   CHECK(ui);

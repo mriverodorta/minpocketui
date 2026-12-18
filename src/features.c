@@ -51,6 +51,8 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_STEP_PAGE:
   case MP_UI_FEATURE_ROW_ACCEPT:
   case MP_UI_FEATURE_LAYOUT_CHECK:
+  case MP_UI_FEATURE_STEP_ICON:
+  case MP_UI_FEATURE_ICON_TEXT:
     return true;
   default:
     return false;

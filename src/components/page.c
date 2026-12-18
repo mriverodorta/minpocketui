@@ -22,8 +22,8 @@ void mp_ui_page_begin(mp_ui *ui, const char *key, const mp_ui_page_props *props,
   }
   MP_UI_ROW(ui, "header", .w = MP_UI_GROW(1), .h = MP_UI_PX(40), .pl = MP_UI_SP_2, .gap = MP_UI_SP_5,
             .align = MP_UI_ALIGN_CENTER, .fg = MP_UI_C_FG_SUBTLE) {
-    if (p.icon)
-      mp_ui_icon(ui, "icon", p.icon, NULL);
+    if (p.icon) /* 2.13.0: as tall as the title's capitals and centred on them */
+      mp_ui__icon_beside(ui, "icon", p.icon, MP_UI_T_MD, 0);
     mp_ui_text(ui, "title", p.title ? p.title : "",
                ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   }
@@ -95,7 +95,7 @@ bool mp_ui_rail_with(mp_ui *ui, const char *key, unsigned *selected, const mp_ui
         if (created && i == *selected)
           mp_ui_focus(ui, item_id); /* first declaration: start on the selected category */
         uint8_t icon_ink = lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG;
-        mp_ui_icon(ui, "icon", items[i].icon, ST(.fg = icon_ink));
+        mp_ui__icon_beside(ui, "icon", items[i].icon, 0, icon_ink); /* 2.13.0: the labels' capitals */
         if (labels)
           mp_ui_text(ui, "label", items[i].label ? items[i].label : "", ST(.lines = 1));
         mp_ui_close(ui);

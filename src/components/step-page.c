@@ -2,6 +2,7 @@
 /* Copyright (C) 2026 Maikel Dorta */
 /* Step page (2.10.0, MP_UI_FEATURE_STEP_PAGE): a full-screen page of a short sequence: header, a centred column, the
  * screen's body, and a footer with the step dots and the legend bar (proposal 0017).
+ * 2.13.0: picture_icon, a UI 2 icon drawn large as the picture.
  * 2.11.0: a fixed frame. The header stays at the top and the footer at the bottom; the column and the body share the
  * space between them and can never push either (the middle clips), and the body is a scrolling region that keeps the
  * focused row in view. 2.10.0 let a long body grow the page past the screen, taking the footer with it. */
@@ -74,8 +75,8 @@ mp_ui_step_event mp_ui_step_page_begin(mp_ui *ui, const char *key, const mp_ui_s
               .gap = MP_UI_SP_3) {
       if (p.icon_image)
         mp_ui_image_element(ui, "icon", p.icon_image, MP_UI_FIT_CONTAIN, NULL);
-      else
-        mp_ui_icon(ui, "icon", p.icon, ST(.w = MP_UI_PX(40), .h = MP_UI_PX(40), .fg = MP_UI_C_INFO, .icon_fit = 1));
+      else /* 2.13.0: as tall as the title's capitals and centred on them */
+        mp_ui__icon_beside(ui, "icon", p.icon, MP_UI_T_LG, MP_UI_C_INFO);
       if (p.title && *p.title)
         mp_ui_text(ui, "title", p.title,
                    ST(.type = MP_UI_T_LG, .fg = MP_UI_C_INFO, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
@@ -97,7 +98,11 @@ mp_ui_step_event mp_ui_step_page_begin(mp_ui *ui, const char *key, const mp_ui_s
     if (p.busy)
       mp_ui_step_dots(ui, "busy", &(mp_ui_step_dots_props){.size = sizeof(mp_ui_step_dots_props),
                                                           .mode = MP_UI_STEP_DOTS_BUSY});
-    if (p.picture)
+    if (p.picture_icon) /* 2.13.0: 8 times the 24 px icon grid, whole pixels at every UI scale */
+      mp_ui_icon(ui, "picture", p.picture_icon,
+                 ST(.w = MP_UI_PX(192), .h = MP_UI_PX(192), .fg = p.picture_tone ? p.picture_tone : MP_UI_C_FG,
+                    .icon_fit = 1));
+    else if (p.picture)
       mp_ui_image_element(ui, "picture", p.picture, MP_UI_FIT_CONTAIN, NULL);
     unsigned lines = p.lines ? (p.line_count < MAX_LINES ? p.line_count : MAX_LINES) : 0;
     unsigned beside = p.lines_beside > 1 ? (p.lines_beside < lines ? p.lines_beside : lines) : 0;

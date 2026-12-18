@@ -28,7 +28,7 @@ int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_STEP_PAGE));
   CHECK(mp_ui_has(MP_UI_FEATURE_ROW_ACCEPT));
   CHECK(mp_ui_has(MP_UI_FEATURE_LAYOUT_CHECK));
-  CHECK(!mp_ui_has(MP_UI_FEATURE_LAYOUT_CHECK + 1));
+  CHECK(!mp_ui_has(MP_UI_FEATURE_ICON_TEXT + 1));
   CHECK(!mp_ui_has(UINT32_MAX));
   printf("minpocket-ui %s\n", mp_ui_version());
   return 0;

@@ -300,7 +300,7 @@ int mp_ui_nav_rail(mp_ui *ui, const char *key, unsigned *selected, const mp_ui_n
                     .bg = lit ? MP_UI_C_FOCUS_BG : 0, .fg = lit ? MP_UI_C_FOCUS_FG : MP_UI_C_ACCENT,
                     .transition = MP_UI__FOCUS_SPRING));
       MP_UI_ROW(ui, "iconBox", .w = MP_UI_PX(closed_w), .justify = MP_UI_ALIGN_CENTER) {
-        mp_ui_icon(ui, "icon", items[i].icon, NULL);
+        mp_ui__icon_beside(ui, "icon", items[i].icon, MP_UI_T_SM, 0); /* 2.13.0: the labels' capitals */
       }
       if (items[i].glyph && band > 0.002f)
         mp_ui_icon(ui, "glyph", items[i].glyph, ST(.fg = MP_UI_C_FG, .opacity = style_opacity(band)));

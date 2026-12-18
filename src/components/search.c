@@ -286,7 +286,7 @@ static void tag_chips(mp_ui *ui, const mp_ui_media_row *r) {
                  ST(.dir = MP_UI_DIR_ROW, .h = MP_UI_PX(TAG_H), .px = MP_UI_SP_2_5, .gap = MP_UI_SP_1_5,
                     .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_SURFACE, .fg = ink));
       if (t->icon)
-        mp_ui_icon(ui, "icon", t->icon, ST(.fg = ink));
+        mp_ui__icon_beside(ui, "icon", t->icon, MP_UI_T_SM, ink); /* 2.13.0: the label's capitals */
       mp_ui_text(ui, "label", t->label ? t->label : "", ST(.lines = 1));
       mp_ui_close(ui);
     }

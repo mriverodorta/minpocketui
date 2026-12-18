@@ -44,6 +44,10 @@ RULES = {
     "MPUI008": ("error", "positional-style-field",
                 "a style item that is not a `.field =` designator (C gives it to whatever field comes next)",
                 "name the field; an element index goes to mp_ui_open(ui, key, index, style), not to the style"),
+    "MPUI009": ("error", "hand-drawn-art",
+                "a picture drawn by hand: an opaque colour written into pixels, or pixel art spelled out in strings",
+                "use a UI 2 icon or component in a theme colour; a missing icon or picture is requested from the "
+                "Minpocket-UI session"),
     "MPUI007": ("error", "bad-suppression",
                 "an mpui-lint suppression without a reason or for an unknown rule",
                 "write `mpui-lint: allow MPUInnn -- why` with a known code and a reason"),
@@ -222,6 +226,35 @@ def check_positional(path, text, opener, start, end, found):
         found.append(Finding(path, line, col, "MPUI008", item.strip()[:40]))
 
 
+MASKS = {"000000", "ffffff"}
+
+
+def check_art(path, source, text, spans, found):
+    """MPUI009: colours put into pixels outside a style, and '.'/'#' pixel-art rows."""
+    def inside_style(offset):
+        return any(a <= offset < b for a, b in spans)
+
+    patterns = (r"\b0x[fF]{2}([0-9a-fA-F]{6})[uU]?\b",                  # an opaque 0xAARRGGBB colour
+                r"<<\s*24\s*\)?\s*\|\s*0x([0-9a-fA-F]{6})[uU]?\b")      # alpha << 24 | 0xRRGGBB
+    for pattern in patterns:
+        for m in re.finditer(pattern, text):
+            if m.group(1).lower() in MASKS or inside_style(m.start()):
+                continue
+            line, col = line_col(text, m.start())
+            found.append(Finding(path, line, col, "MPUI009", m.group(0).split("|")[-1].strip()))
+    # three or more string literals of only '.' and '#' close together: a bitmap typed by hand
+    rows = [m for m in re.finditer(r'"[.#]{3,}"', source) if text[m.start()] == '"']
+    i = 0
+    while i < len(rows):
+        j = i
+        while j + 1 < len(rows) and rows[j + 1].start() - rows[j].end() < 16:
+            j += 1
+        if j - i >= 2:
+            line, col = line_col(source, rows[i].start())
+            found.append(Finding(path, line, col, "MPUI009", "%d rows of pixel art" % (j - i + 1)))
+        i = j + 1
+
+
 def lint_file(path, display):
     with open(path, encoding="utf-8", errors="replace") as f:
         source = f.read()
@@ -236,6 +269,7 @@ def lint_file(path, display):
         seen.add((start, end))
         check_style(display, text, start, end, found)
         check_positional(display, text, m.group(0), start, end, found)
+    check_art(display, source, text, seen, found)
 
     # MPUI001: last_id() not in the statement that opens the caller's own element or the one right after it.
     for m in re.finditer(r"(?:\bmp_ui_|(?<![A-Za-z0-9_]))last_id\s*\(", text):

@@ -52,4 +52,10 @@ void mp_ui__legend(mp_ui *ui, const char *key, unsigned index, uint16_t glyph, u
 int mp_ui__edit_dialog(mp_ui *ui, const char *key, const char *title, const char *body, bool body_large,
                        const char *accept, void (*adjust)(void *user, int direction), void *user);
 
+/* 2.13.0 (icon-text.c): an icon beside one line of text of type token `type`: the line's height, and the icon's edge and
+ * top in that line, in logical pixels (as tall as the capitals, centred on them); and that icon declared in a box of
+ * the line's height (fg 0 inherits; type 0 = the type the open element passes on). */
+void mp_ui__icon_beside_metrics(const mp_ui *ui, uint8_t type, int *line, int *edge, int *top);
+void mp_ui__icon_beside(mp_ui *ui, const char *key, uint16_t icon, uint8_t type, uint8_t fg);
+
 #endif

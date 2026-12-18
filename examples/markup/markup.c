@@ -159,6 +159,7 @@ int main(int argc, char **argv) {
     return 2;
   }
   for (int i = 0; i < 64 * 48; ++i)
+    /* mpui-lint: allow MPUI009 -- a grey stand-in for the tile art the markup binds: content, not UI */
     tile_pixels[i] = 0xff808890u;
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = WIDTH, .height = HEIGHT});
   if (!ui)

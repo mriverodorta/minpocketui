@@ -174,9 +174,11 @@ if (ev == MP_UI_STEP_BACK)
 A full-screen page of a short sequence (a first-run wizard, an installer; proposal 0017), the same layout for every
 page:
 
-- a header when `icon` or `icon_image` is set: the icon (40 pixels, info colour, or the picture at its size) and the
+- a header when `icon` or `icon_image` is set: the icon (info colour, as tall as the title's capitals and centred on
+  them since 2.13.0; or the picture at its size) and the
   title at `lg` in the info colour;
-- a centred column: `logo` (not with a body), the title when there is no header, busy step dots (`busy`), `picture`,
+- a centred column: `logo` (not with a body), the title when there is no header, busy step dots (`busy`), `picture` (or, since 2.13.0,
+  `picture_icon`: a UI 2 icon drawn 192 pixels square in the colour role `picture_tone`, as a done check),
   `lines` (each with a `type` of `sm`, `md`, `lg`, `xl` or `2xl` and a colour role `tone`; the first `lines_beside`
   of them side by side in one row, as a clock and its date, since 2.11.0), and `status` (small, subtle);
 - with `body`, whatever the screen declares between begin and end (a List, settings rows, choice cards) under the
@@ -211,7 +213,9 @@ int n = mp_ui_layout_issues(ui, issues, 8); /* after a step: 0 = everything fits
   output, such as a footer pushed off the screen; only the outermost such element is reported;
 - `MP_UI_LAYOUT_OUTSIDE_PARENT`: it sticks out of a parent that draws a box (fill, border, picture) and neither clips
   nor scrolls;
-- `MP_UI_LAYOUT_OVERLAP`: it covers an earlier sibling in the flow (content run into a footer).
+- `MP_UI_LAYOUT_OVERLAP`: it covers an earlier sibling in the flow (content run into a footer);
+- `MP_UI_LAYOUT_ICON_TEXT` (2.13.0): an icon (`MP_UI_ICON_*`) beside one line of text in a row is not as tall as the
+  text's capitals or not centred on them, within a pixel (see Icon beside text).
 
 "What it shows" is its box when it draws one, the letters of a text (not the line spacing above and below them), or
 else what its children show; empty boxes and spacers never count, nor does content scrolled or clipped out of sight,
@@ -958,12 +962,28 @@ over 200 ms; the focused row is kept second from the top, with the row above it 
 the title for a fuzzy search, drawn in the accent colour only with `show_matches` (not in a heading).
 `mp-ui-bench` reports the frame time of this move ("media move").
 
+## Icon beside text (2.13.0)
+
+```c
+mp_ui_icon_text(ui, "title", MP_UI_ICON_CLOCK, "Date & time",
+                &(mp_ui_icon_text_props){.size = sizeof(mp_ui_icon_text_props), .type = MP_UI_T_LG,
+                                         .fg = MP_UI_C_INFO});
+```
+
+The rule for every icon next to a line of text: the icon is as tall as the text's capitals and sits on their middle,
+in every face and at every type size. Its box is 6/5 of the capitals, because the icons draw in the middle 20 pixels of
+their 24 pixel grid, and it is placed in a box as tall as the text's line, so a row that centres its children keeps
+both on one middle (a plain centred row would centre the icon on the line, a few pixels above the capitals). The step
+page and Settings page headers, the rail, list rows, Home's navigation and search tags follow it; a screen that puts
+an icon beside text uses `mp_ui_icon_text()`, and the layout check reports any pair that does not
+(`MP_UI_LAYOUT_ICON_TEXT`). Button glyphs in legends are not icons and keep their own size.
+
 ## Icons and glyphs
 
 `mp_ui_icon(ui, key, icon, style)` draws one of the `mp_ui_icon_id` values in the inherited `fg` colour: Pixelarticons
 (24 px) for categories and titles, and the original button glyphs (28 px) for legends: A, B, X, Y, L, R, Start, Select,
 L2, R2, (2.0.0-pre.7) Left and Right, and (2.4.0) Up and Down. 2.7.0 adds MinPocket's own cartridge, SD card and
-handheld icons. `mp_ui_action_glyph()` gives
+handheld icons, 2.13.0 a clock (`MP_UI_ICON_CLOCK`, date and time). `mp_ui_action_glyph()` gives
 the glyph for an action under the current policy.
 
 ## Text faces and icon sources (2.1.0)

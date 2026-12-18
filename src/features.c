@@ -56,6 +56,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_STATUS_AREA:
   case MP_UI_FEATURE_BATTERY_METER:
   case MP_UI_FEATURE_TEXT_CUT:
+  case MP_UI_FEATURE_SHELF_ICON:
     return true;
   default:
     return false;

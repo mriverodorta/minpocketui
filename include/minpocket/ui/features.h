@@ -75,6 +75,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_STATUS_AREA = 50,         /* 2.14.0: the MP_UI_SZ_STATUS_AREA size token */
   MP_UI_FEATURE_BATTERY_METER = 51,       /* 2.14.0: mp_ui_battery_meter() */
   MP_UI_FEATURE_TEXT_CUT = 52,            /* 2.15.0: MP_UI_LAYOUT_TEXT_CUT */
+  MP_UI_FEATURE_SHELF_ICON = 53,          /* 2.17.0: mp_ui_shelf_card_props icon, icon_tone and label */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

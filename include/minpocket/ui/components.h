@@ -1020,12 +1020,20 @@ MP_UI_API bool mp_ui_shelf(mp_ui *ui, const char *key, unsigned count, unsigned 
                            void *user, const mp_ui_shelf_props *props);
 
 /* The default card: a picture filling the card, framed in the focus colour while lit, and a caption band at its
- * bottom that fades out as the card grows. The card is a repaint boundary (style.cache). */
+ * bottom that fades out as the card grows. The card is a repaint boundary (style.cache).
+ * 2.17.0 (MP_UI_FEATURE_SHELF_ICON): a card with no picture, such as the one card of an empty Home that says where
+ * games go, can show a UI 2 icon instead: 96 logical pixels (4 times the 24 px icon grid) in colour role icon_tone,
+ * centred on the surface colour, with a short label under it that stays while the card grows (SM, one line, ends
+ * in dots). An older library ignores the fields and draws the empty picture. */
 typedef struct mp_ui_shelf_card_props {
   uint32_t size;            /* sizeof(mp_ui_shelf_card_props); 0 is accepted for literals */
   const mp_ui_image *image; /* drawn stretched over the card; NULL = none (or the host's, by handle) */
   uint32_t handle;          /* the picture's handle for mp_ui_pictures() */
   const char *caption;      /* at most two lines; NULL = none */
+  /* ---- 2.17.0 (MP_UI_FEATURE_SHELF_ICON) ---- */
+  uint16_t icon;      /* mp_ui_icon_id drawn in place of the picture; 0 = the picture */
+  uint8_t icon_tone;  /* the icon's and label's colour role (MP_UI_C_INFO, ...); 0 = MP_UI_C_INFO */
+  const char *label;  /* with icon: one short line under it ("Roms folder"); NULL = none */
 } mp_ui_shelf_card_props;
 MP_UI_API void mp_ui_shelf_card_view(mp_ui *ui, const mp_ui_shelf_card *card, const mp_ui_shelf_card_props *props);
 

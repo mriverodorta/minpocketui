@@ -105,6 +105,39 @@ MP_STORY(mp_ui_shelf_card_view, no_picture, 960, 720, "Cards whose pictures are 
              &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Play"}, &done);
 }
 
+static void help_card(mp_ui *ui, const mp_ui_shelf_card *card, void *user) {
+  const char *label = user;
+  mp_ui_shelf_card_view(ui, card,
+                        &(mp_ui_shelf_card_props){.size = sizeof(mp_ui_shelf_card_props),
+                                                  .caption = "How to add games", .icon = MP_UI_ICON_SD_CARD,
+                                                  .label = label});
+}
+
+static void help_home(mp_ui *ui, const char *label, unsigned *focused, bool *done) {
+  MP_UI_COL(ui, "content", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .pl = MP_UI_SP_12, .pb = MP_UI_SP_8,
+            .justify = MP_UI_ALIGN_END, .gap = MP_UI_SP_3) {
+    mp_ui_text(ui, "title", "No games yet", &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_XL});
+    mp_ui_shelf(ui, "help", 1, focused, help_card, (void *)label,
+                &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Open"});
+    if (!*done) {
+      mp_ui_focus(ui, mp_ui_id_of(ui, "help", 0));
+      *done = true;
+    }
+  }
+}
+
+MP_STORY(mp_ui_shelf_card_view, icon, 960, 720, "An icon and a label in place of the picture: the empty Home's one card (2.17.0)") {
+  static unsigned focused;
+  static bool done;
+  help_home(ui, "Roms folder", &focused, &done);
+}
+
+MP_STORY(mp_ui_shelf_card_view, icon_longest, 960, 720, "A label too long for the card ends in dots under the icon (2.17.0)") {
+  static unsigned focused;
+  static bool done;
+  help_home(ui, "The Roms folder at the top of the SD card", &focused, &done);
+}
+
 /* ---- NavRail ---- */
 
 static const mp_ui_nav_item rail_items[] = {{"Search", MP_UI_ICON_SEARCH, MP_UI_GLYPH_X},

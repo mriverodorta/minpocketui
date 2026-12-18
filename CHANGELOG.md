@@ -15,6 +15,9 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   takes focus; they were cut at the bottom with no way to read them. The scrollbar shows where you are.
 - The drawer is opaque: it sits on the `surface` colour instead of the 80% `glass`, through which the page's text
   showed behind its facts (owner choice). The `drawer` and `drawer-compact` goldens changed accordingly.
+- Shelf cards can show a UI 2 icon and a short label in place of the picture (`icon`, `icon_tone`, `label`, appended
+  to `mp_ui_shelf_card_props`; `MP_UI_FEATURE_SHELF_ICON`), for the empty Home's one card that says where games go
+  (owner choice). Test `shelf-icon` and stories `mp_ui_shelf_card_view/icon` and `icon_longest`.
 - Choice cards: the docs give the text lengths that fit 2, 3 and 4 cards (short texts only, owner); no code change.
 
 ## 2.16.0 (2026-12-18)

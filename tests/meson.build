@@ -35,6 +35,7 @@ test('gallery', executable('test-gallery', 'test-gallery.c', dependencies: minpo
 test('paint', executable('test-paint', 'test-paint.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('picker', executable('test-picker', 'test-picker.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('home', executable('test-home', 'test-home.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('shelf-icon', executable('test-shelf-icon', 'test-shelf-icon.c', dependencies: minpocket_ui_dep), suite: 'unit')
 markup_fixture = custom_target('markup-fixture', input: 'markup/fixture.json', output: 'markup-fixture.mpl', build_by_default: true,
   command: [py, files('../tools/mp-ui-markup.py'), '@INPUT@', '@OUTPUT@'])
 test('markup', executable('test-markup', 'test-markup.c', dependencies: minpocket_ui_dep),

@@ -29,7 +29,8 @@ int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_ROW_ACCEPT));
   CHECK(mp_ui_has(MP_UI_FEATURE_LAYOUT_CHECK));
   CHECK(mp_ui_has(MP_UI_FEATURE_TEXT_CUT)); /* 2.15.0 */
-  CHECK(!mp_ui_has(MP_UI_FEATURE_TEXT_CUT + 1));
+  CHECK(mp_ui_has(MP_UI_FEATURE_SHELF_ICON)); /* 2.17.0 */
+  CHECK(!mp_ui_has(MP_UI_FEATURE_SHELF_ICON + 1));
   CHECK(mp_ui_has(MP_UI_FEATURE_STATUS_AREA));
   CHECK(mp_ui_theme_size(mp_ui_theme_default(), MP_UI_SZ_STATUS_AREA) == 52); /* 2.14.0 */
   CHECK(!mp_ui_has(UINT32_MAX));

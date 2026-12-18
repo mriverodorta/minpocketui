@@ -877,6 +877,18 @@ mp_ui_shelf(ui, "games", lib.count, &lib.focused, game_card, &lib,
             &(mp_ui_shelf_props){.accept = "Play", .view = &view});
 ```
 
+Since 2.17.0 (`MP_UI_FEATURE_SHELF_ICON`) a card with no picture can show a UI 2 icon instead: `icon` is drawn at 96
+logical pixels (4 times the icon grid) in the colour role `icon_tone` (0 = info), centred on the surface colour, with
+an optional `label` under it at `sm`, one line ending in dots, which stays while the card grows. The empty Home uses
+it for its one card that says where games go (owner choice, sketch 4):
+
+```c
+mp_ui_shelf_card_view(ui, card, &(mp_ui_shelf_card_props){.icon = MP_UI_ICON_SD_CARD, .label = "Roms folder",
+                                                          .caption = "How to add games"});
+```
+
+A label fits 11 characters on a default 224 x 160 card (12 while it is grown).
+
 ### NavRail
 
 `mp_ui_nav_rail()` is a column of icons at the screen's left with a logo at the top. Declare it as the last child of

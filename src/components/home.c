@@ -228,10 +228,22 @@ void mp_ui_shelf_card_view(mp_ui *ui, const mp_ui_shelf_card *card, const mp_ui_
   mp_ui_open_stack(ui, "card", 0,
                    ST(.w = MP_UI_PX(card->width), .h = MP_UI_PX(card->height), .cache = MP_UI_CACHE_AUTO,
                       .border = ring ? MP_UI_B_3 : 0, .border_color = ring ? MP_UI_C_FOCUS : 0));
-  mp_ui_picture(ui, "picture",
-                &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props), .image = p.image, .handle = p.handle,
-                                       .fit = MP_UI_FIT_STRETCH},
-                ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+  if (p.icon) { /* 2.17.0: an icon and a label in place of the picture */
+    uint8_t tone = p.icon_tone ? p.icon_tone : MP_UI_C_INFO;
+    MP_UI_COL(ui, "iconArea", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE, .px = MP_UI_SP_2,
+              .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER, .gap = MP_UI_SP_2) {
+      mp_ui_icon(ui, "icon", p.icon, ST(.w = MP_UI_PX(96), .h = MP_UI_PX(96), .fg = tone, .icon_fit = 1));
+      if (p.label && *p.label)
+        mp_ui_text(ui, "label", p.label,
+                   ST(.type = MP_UI_T_SM, .fg = tone, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS,
+                      .text_align = MP_UI_TEXT_CENTER));
+    }
+  } else {
+    mp_ui_picture(ui, "picture",
+                  &(mp_ui_picture_props){.size = sizeof(mp_ui_picture_props), .image = p.image, .handle = p.handle,
+                                         .fit = MP_UI_FIT_STRETCH},
+                  ST(.w = MP_UI_GROW(1), .h = MP_UI_GROW(1)));
+  }
   float shown = 1.0f - card->grow;
   if (p.caption && *p.caption && shown > 0.002f) {
     MP_UI_COL(ui, "captionArea", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_END) {

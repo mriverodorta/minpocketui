@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## Unreleased
+## 2.14.1 (2026-12-18)
 
 - Choice dialog: a list longer than the screen (Wi-Fi's 11 priorities) no longer leaves it. The title is a fixed band
   (`heading`) above the panel, and the panel scrolls the choices; the choices keep their path (`panel/choice`), and

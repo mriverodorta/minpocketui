@@ -73,3 +73,19 @@ MP_STORY(mp_ui_progress_view, failed, 960, 720, "A failure: the message in the d
             .action = "Back to recovery"});
   }
 }
+
+MP_STORY(mp_ui_progress_view, failed_longest, 960, 720, "A failure message longer than six lines ends in dots above its button (2.17.0)") {
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+    mp_ui_progress_view(
+        ui, "progress",
+        &(mp_ui_progress_view_props){
+            .size = sizeof(mp_ui_progress_view_props), .state = MP_UI_PROGRESS_FAILED,
+            .title = "Artwork not downloaded", .subtitle = "Stopped at game 124 of 2000",
+            .message = "The connection to the artwork service was lost three times in a row while downloading. The 123 games "
+                       "already done keep their artwork and nothing else on the card was changed. Check that Wi-Fi "
+                       "is on and the network reaches the internet, then start the download again from the "
+                       "library; it continues where it stopped. If it keeps failing, the service may be busy: try "
+                       "again later today, or switch to another network that is not behind a captive portal.",
+            .action = "Back to the library"});
+  }
+}

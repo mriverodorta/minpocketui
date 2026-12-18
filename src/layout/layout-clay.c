@@ -631,11 +631,15 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
       if (text_node != node_index) {
         text_node = node_index;
         text_line = 0;
+        ui->nodes[node_index].lines_cut = false;
       } else {
         text_line++;
       }
-      if (n->style.lines > 1 && text_line >= n->style.lines)
+      if (n->style.lines > 1 && text_line >= n->style.lines) {
+        if (n->style.overflow == MP_UI_OVERFLOW_CLIP)
+          ui->nodes[node_index].lines_cut = true; /* 2.17.0: dropped without "...": the layout check reports it */
         break;
+      }
       Clay_TextRenderData *td = &rc->renderData.text;
       const mp_ui_text_face *face = mp_ui__node_face(ui, n);
       char buffer[1024];

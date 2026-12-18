@@ -263,6 +263,12 @@ int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
       kind = MP_UI_LAYOUT_TEXT_CUT;
       room = visible;
     }
+    /* 2.17.0: a text limited to style.lines lines without an ellipsis whose words went past its last line (one that
+     * asks to be clipped, .shrink or .clip, is left alone) */
+    if (!kind && n->kind == MP_UI__NODE_TEXT && n->lines_cut && !n->style.shrink && !n->style.clip) {
+      kind = MP_UI_LAYOUT_TEXT_CUT;
+      room = box[i];
+    }
     if (!inside_rect(visible, screen))
       off[i] = true;
     if (!kind)

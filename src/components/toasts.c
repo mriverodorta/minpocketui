@@ -186,7 +186,7 @@ static void declare_toast(mp_ui *ui, const toast *e) {
         mp_ui_text(ui, "text", glyph, ST(.type = MP_UI_T_SM, .fg = color, .lines = 1));
       }
     }
-    mp_ui_text(ui, "text", e->message, ST(.w = MP_UI_GROW(1), .type = MP_UI_T_XS, .fg = MP_UI_C_FG, .lines = 6));
+    mp_ui_text(ui, "text", e->message, ST(.w = MP_UI_GROW(1), .type = MP_UI_T_XS, .fg = MP_UI_C_FG, .lines = 6, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   }
   mp_ui_close(ui);
 }

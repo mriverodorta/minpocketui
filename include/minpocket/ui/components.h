@@ -569,7 +569,8 @@ typedef struct mp_ui_progress_view_props {
   const char *subtitle;     /* muted, under the title ("Version 0.1.0"); NULL = none */
   int percent;              /* RUNNING: 0-100 shows the bar and the percentage; < 0 a busy bar and no percentage */
   const char *hint;         /* RUNNING: muted, under the percentage ("Keep the device on."); NULL = none */
-  const char *message;      /* DONE and FAILED: what happened and what to do now; wraps; NULL = none */
+  const char *message;      /* DONE and FAILED: what happened and what to do now; wraps to 6 lines (2.17.0, was
+                             * 3), then ends in "..."; NULL = none */
   const char *action;       /* DONE and FAILED: the button's label; NULL = no button */
 } mp_ui_progress_view_props;
 

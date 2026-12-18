@@ -678,7 +678,7 @@ static void field_panel(mp_ui *ui, const keyboard *k, const char *title, const c
         }
       }
       if (k->error[0])
-        mp_ui_text(ui, "error", k->error, ST(.fg = MP_UI_C_DANGER, .lines = 2));
+        mp_ui_text(ui, "error", k->error, ST(.fg = MP_UI_C_DANGER, .lines = 2, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
       else if (k->notice)
         mp_ui_text(ui, "notice", k->notice, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
     }

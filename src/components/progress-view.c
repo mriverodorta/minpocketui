@@ -12,7 +12,7 @@
 
 static void centred(mp_ui *ui, const char *key, const char *text, uint8_t type, uint8_t fg, uint16_t lines) {
   if (text && *text)
-    mp_ui_text(ui, key, text, ST(.type = type, .fg = fg, .text_align = MP_UI_TEXT_CENTER, .lines = lines));
+    mp_ui_text(ui, key, text, ST(.type = type, .fg = fg, .text_align = MP_UI_TEXT_CENTER, .lines = lines, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
 }
 
 bool mp_ui_progress_view(mp_ui *ui, const char *key, const mp_ui_progress_view_props *props_in) {
@@ -54,7 +54,7 @@ bool mp_ui_progress_view(mp_ui *ui, const char *key, const mp_ui_progress_view_p
       centred(ui, "hint", p.hint, MP_UI_T_SM, MP_UI_C_FG_MUTED, 2);
     } else {
       centred(ui, "message", p.message, MP_UI_T_SM,
-              p.state == MP_UI_PROGRESS_FAILED ? MP_UI_C_DANGER : MP_UI_C_FG, 3);
+              p.state == MP_UI_PROGRESS_FAILED ? MP_UI_C_DANGER : MP_UI_C_FG, 6); /* 2.17.0: 6 lines (was 3), then "..." */
       if (p.action && *p.action) {
         mp_ui_open(ui, "space", 0, ST(.h = MP_UI_PX(8)));
         mp_ui_close(ui);

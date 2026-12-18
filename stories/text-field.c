@@ -5,6 +5,13 @@
 
 #include <string.h>
 
+static const char *check_long(void *user, const char *text) {
+  (void)user;
+  (void)text;
+  return "Use 3 to 63 letters, digits or hyphens, starting with a letter and not ending with a hyphen, as other "
+         "devices on the network must be able to find it by this name";
+}
+
 static const char *check_name(void *user, const char *text) {
   (void)user;
   return strlen(text) < 3 ? "Use at least 3 characters" : NULL;
@@ -68,6 +75,19 @@ MP_STORY(mp_ui_text_field, validation_error, 960, 720, "Start on a too-short nam
   }
 }
 MP_STORY_SCRIPT(mp_ui_text_field, validation_error) {
+  mp_story_press(story, MP_UI_ACT_ACCEPT);
+  mp_story_press(story, MP_UI_ACT_MENU);
+}
+
+MP_STORY(mp_ui_text_field, validation_error_longest, 960, 720, "A validate message longer than two lines ends in dots in the panel (2.17.0)") {
+  static char name[64] = "-pocket-";
+  MP_STORY_FRAME(ui) {
+    mp_ui_text_field(ui, "name", "Device name", name, sizeof name,
+                     &(mp_ui_text_field_props){.size = sizeof(mp_ui_text_field_props), .title = "Device name",
+                                               .validate = check_long});
+  }
+}
+MP_STORY_SCRIPT(mp_ui_text_field, validation_error_longest) {
   mp_story_press(story, MP_UI_ACT_ACCEPT);
   mp_story_press(story, MP_UI_ACT_MENU);
 }

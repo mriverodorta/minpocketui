@@ -962,6 +962,7 @@ typedef struct drawer_state {
   uint64_t since; /* when it last started to open or close */
   bool shown;     /* open, or sliding out */
   bool opening;
+  bool plain; /* 2.17.0: the content held nothing that takes focus last frame: Up and Down scroll it */
 } drawer_state;
 
 /* Ease-out cubic of the slide, 0..1, over MP_UI_DUR_DRAWER (2.0.0-pre.9; it was MP_UI_DUR_BASE). */
@@ -1022,6 +1023,16 @@ bool mp_ui_drawer_begin(mp_ui *ui, const char *key, bool *open, const mp_ui_draw
     if (mp_ui_took(ui, MP_UI_ACT_BACK) ||
         (p.toggle && p.toggle < MP_UI_ACT_COUNT_ && mp_ui_took(ui, (mp_ui_action)p.toggle)))
       *open = false;
+    /* 2.17.0: facts taller than the drawer scroll with Up and Down (no legend) two list rows at a time, when nothing
+     * in it takes focus to scroll it into view; they were cut at the bottom with no way to read them. */
+    mp_ui__scroll *sc = st->plain ? mp_ui__scroll_state(ui, mp_ui_last_id(ui)) : NULL;
+    if (*open && sc && sc->max > 0) {
+      mp_ui_handles(ui, MP_UI_ACT_UP, NULL);
+      mp_ui_handles(ui, MP_UI_ACT_DOWN, NULL);
+      int step = 2 * mp_ui_theme_size(ui->theme, MP_UI_SZ_ROW_LIST) * (ui->scale > 0 ? ui->scale : 1);
+      int offset = sc->offset + (mp_ui_took(ui, MP_UI_ACT_DOWN) ? step : mp_ui_took(ui, MP_UI_ACT_UP) ? -step : 0);
+      sc->offset = offset < 0 ? 0 : offset > sc->max ? sc->max : offset;
+    }
   }
   return true;
 }
@@ -1029,6 +1040,26 @@ bool mp_ui_drawer_begin(mp_ui *ui, const char *key, bool *open, const mp_ui_draw
 void mp_ui_drawer_end(mp_ui *ui) {
   if (!ui)
     return;
+  /* 2.17.0: whether the content holds anything that takes focus (descendants follow it), for Up and Down next frame */
+  int32_t content = ui->open_depth ? ui->open_stack[ui->open_depth - 1] : -1, drawer = content;
+  while (drawer >= 0 && !ui->nodes[drawer].style.layer)
+    drawer = ui->nodes[drawer].parent;
+  if (content >= 0 && drawer >= 0) {
+    bool plain = true;
+    for (int32_t i = content + 1; i < ui->node_count && plain; ++i) {
+      int32_t a = ui->nodes[i].parent;
+      while (a >= 0 && a != content)
+        a = ui->nodes[a].parent;
+      if (a != content)
+        break;
+      if (ui->nodes[i].style.focus & MP_UI_FOCUSABLE)
+        plain = false;
+    }
+    drawer_state *st =
+        mp_ui__state_get(ui, mp_ui__hash_bytes(ui->nodes[drawer].id, "drawer", 6), sizeof(drawer_state), NULL);
+    if (st)
+      st->plain = plain;
+  }
   mp_ui_close(ui); /* content */
   /* 2.0.0-pre.9: while it slides out the drawer no longer handles actions, so a legend bar would show the screen's
    * own legends, whose width stretched the panel and rewrapped its text. It keeps the footer's height, empty. */

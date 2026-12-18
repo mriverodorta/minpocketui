@@ -4,7 +4,8 @@
  * (header, clock and date side by side, busy dots, status, twelve rows) keeps its footer fixed at the bottom of the
  * 960x720 screen while focus walks every row, each focused row in view and no layout issue at any step; and the check
  * reports content pushed out of a box, off the screen, or over a sibling; a list in a scrolling body keeps to the
- * body's room when a hint appears above it (2.12.0). */
+ * body's room when a hint appears above it (2.12.0); text limited to a number of lines and cut without an ellipsis is
+ * cut text, and a drawer of facts taller than it scrolls with Up and Down (2.17.0). */
 #include <minpocket/ui/ui.h>
 
 #include <stdio.h>
@@ -23,6 +24,7 @@ static int scene;
 static mp_ui_id row_id[ROWS];
 
 static bool keys = true;
+static int text_mode; /* scene 5: 0 cut without an ellipsis, 1 with one, 2 clipped on purpose */
 static unsigned zone_focus = 12;
 static void zone_row(mp_ui *ui, unsigned index, void *user) {
   (void)user;
@@ -88,6 +90,24 @@ static void declare(mp_ui *ui, void *user) {
                  &(mp_ui_list_props){.size = sizeof(mp_ui_list_props), .accept = "Select"});
     }
     (void)ev;
+  } else if (scene == 5) { /* 2.17.0: a text of at most two lines holding four lines of words */
+    MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      MP_UI_COL(ui, "box", .w = MP_UI_PX(200)) {
+        mp_ui_text(ui, "t", "Words that need four lines or more in a box this narrow, so two are not enough",
+                   &(mp_ui_style){.size = sizeof(mp_ui_style), .lines = 2,
+                                  .overflow = text_mode == 1 ? MP_UI_OVERFLOW_ELLIPSIS : MP_UI_OVERFLOW_CLIP,
+                                  .clip = text_mode == 2});
+      }
+    }
+  } else if (scene == 6) { /* 2.17.0: a drawer of twenty facts, nothing in it takes focus */
+    static bool open = true;
+    MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      if (mp_ui_drawer_begin(ui, "d", &open, NULL)) {
+        for (unsigned i = 0; i < 20; ++i)
+          mp_ui_info_field(ui, "field", i, "Note", "Saved on 6 Dec 2026 at 21:14, 14 minutes played");
+        mp_ui_drawer_end(ui);
+      }
+    }
   } else { /* rows past the screen push a footer off it */
     MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
       for (unsigned i = 0; i < 20; ++i)
@@ -222,6 +242,50 @@ int main(void) {
     fprintf(stderr, "list y %d h %d, body y %d h %d\n", list_box.y, list_box.h, bod.y, bod.h);
   CHECK(list_box.y >= bod.y && list_box.y + list_box.h <= bod.y + bod.h);
   CHECK(issues(ui, "error") == 0);
+  mp_ui_destroy(ui);
+
+  /* 2.17.0: a text cut at its line limit is cut text, unless it ends in "..." or asks to be clipped */
+  scene = 5;
+  for (text_mode = 0; text_mode < 3; ++text_mode) {
+    ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+    step(ui, &now);
+    n = mp_ui_layout_issues(ui, list, 4);
+    if (text_mode == 0)
+      CHECK(n == 1 && list[0].kind == MP_UI_LAYOUT_TEXT_CUT && !strcmp(list[0].path, "root/box/t"));
+    else
+      CHECK(n == 0);
+    mp_ui_destroy(ui);
+  }
+
+  /* 2.17.0: Down scrolls the drawer's facts until the last is in view, never past it; Up goes back to the top */
+  scene = 6;
+  ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  for (int i = 0; i < 4; ++i)
+    step(ui, &now);
+  mp_ui_id content = mp_ui_id_child(
+      mp_ui_id_child(
+          mp_ui_id_child(mp_ui_id_child(mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "d", 0), "room", 0), "panel", 0),
+          "body", 0),
+      "content", 0);
+  mp_ui_rect view, first0, first, last;
+  CHECK(mp_ui_element_box(ui, content, &view) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 0), &first0) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 19), &last) == 0 && last.y > view.y + view.h);
+  for (int i = 0; i < 60; ++i) {
+    mp_ui_input(ui, MP_UI_ACT_DOWN, true, now += 1000);
+    mp_ui_input(ui, MP_UI_ACT_DOWN, false, now += 1000);
+    step(ui, &now);
+  }
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 0), &first) == 0 && first.y < first0.y);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 19), &last) == 0);
+  CHECK(last.y + last.h <= view.y + view.h && last.y + last.h > view.y + view.h - 40); /* the end, not past it */
+  for (int i = 0; i < 60; ++i) {
+    mp_ui_input(ui, MP_UI_ACT_UP, true, now += 1000);
+    mp_ui_input(ui, MP_UI_ACT_UP, false, now += 1000);
+    step(ui, &now);
+  }
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 0), &first) == 0 && first.y == first0.y);
+  CHECK(issues(ui, "drawer") == 0);
   mp_ui_destroy(ui);
   puts("layout-check ok");
   return 0;

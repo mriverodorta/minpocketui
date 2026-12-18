@@ -46,7 +46,7 @@ void mp_ui_info_dialog(mp_ui *ui, const char *key, bool *open, const char *title
     if (mp_ui_took(ui, MP_UI_ACT_BACK) || mp_ui_took(ui, MP_UI_ACT_ACCEPT) || mp_ui_took(ui, MP_UI_ACT_INFO))
       *open = false;
     mp_ui_text(ui, "title", title, ST(.type = MP_UI_T_MD, .lines = 2, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
-    mp_ui_text(ui, "text", text, ST(.fg = MP_UI_C_FG_SUBTLE, .lines = 5));
+    mp_ui_text(ui, "text", text, ST(.fg = MP_UI_C_FG_SUBTLE, .lines = 5, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
     MP_UI_ROW(ui, "close", .w = MP_UI_GROW(1), .h = MP_UI_PX(40), .pt = MP_UI_SP_5, .gap = MP_UI_SP_2_5,
               .justify = MP_UI_ALIGN_END, .align = MP_UI_ALIGN_CENTER) {
       mp_ui_icon(ui, "glyph", mp_ui_action_glyph(ui, MP_UI_ACT_BACK), NULL);
@@ -264,7 +264,7 @@ int mp_ui_action_dialog(mp_ui *ui, const char *key, bool *open, const mp_ui_acti
       *open = false;
     mp_ui_text(ui, "title", p.title ? p.title : "",
                ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
-    mp_ui_text(ui, "message", p.message ? p.message : "", ST(.fg = MP_UI_C_FG_MUTED, .lines = 8));
+    mp_ui_text(ui, "message", p.message ? p.message : "", ST(.fg = MP_UI_C_FG_MUTED, .lines = 8, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
     if (!p.pending && (p.accept || p.alternate || p.back)) {
       /* 12 more above the legends (16 from the message, as the panel's top padding) so they do not crowd it. */
       MP_UI_ROW(ui, "legends", .w = MP_UI_GROW(1), .pt = MP_UI_SP_3, .gap = MP_UI_SP_6, .justify = MP_UI_ALIGN_END,

@@ -163,10 +163,20 @@ MP_STORY(mp_ui_drawer_begin, open, 960, 720, "A drawer open over the library wit
   drawer_story(ui, false, &open, &focused);
 }
 
-MP_STORY(mp_ui_drawer_begin, long_content, 960, 720, "Twelve more fields than fit: content is clipped above the legend, the legend stays") {
+MP_STORY(mp_ui_drawer_begin, long_content, 960, 720, "Twelve more fields than fit: they scroll above the legend, a scrollbar shows there is more") {
   static bool open = true;
   static unsigned focused;
   drawer_story(ui, true, &open, &focused);
+}
+
+MP_STORY(mp_ui_drawer_begin, scrolled, 960, 720, "Down pressed until the end: the last fields in view, Up scrolls back (2.17.0)") {
+  static bool open = true;
+  static unsigned focused;
+  drawer_story(ui, true, &open, &focused);
+}
+MP_STORY_SCRIPT(mp_ui_drawer_begin, scrolled) {
+  for (int i = 0; i < 30; ++i)
+    mp_story_press(story, MP_UI_ACT_DOWN);
 }
 
 MP_STORY(mp_ui_drawer_begin, closed, 960, 720, "Opened then closed with Back: the drawer is gone and focus is back on the list") {

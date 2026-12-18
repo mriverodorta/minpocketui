@@ -237,7 +237,7 @@ void mp_ui_shelf_card_view(mp_ui *ui, const mp_ui_shelf_card *card, const mp_ui_
     MP_UI_COL(ui, "captionArea", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .justify = MP_UI_ALIGN_END) {
       MP_UI_BOX(ui, "caption", .w = MP_UI_GROW(1), .px = MP_UI_SP_2, .py = MP_UI_SP_1, .bg = MP_UI_C_GLASS,
                 .opacity = style_opacity(shown)) {
-        mp_ui_text(ui, "name", p.caption, ST(.type = MP_UI_T_XS, .lines = 2, .w = MP_UI_GROW(1), .fg = MP_UI_C_FG));
+        mp_ui_text(ui, "name", p.caption, ST(.type = MP_UI_T_XS, .lines = 2, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .w = MP_UI_GROW(1), .fg = MP_UI_C_FG));
       }
     }
   }

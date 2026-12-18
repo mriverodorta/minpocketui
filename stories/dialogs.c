@@ -246,3 +246,39 @@ MP_STORY(mp_ui_text_dialog, wifi_password, 960, 720, "A Wi-Fi password, shown as
                                                 .confirm = "Connect"});
   }
 }
+
+MP_STORY(mp_ui_info_dialog, overlong_text, 960, 720, "Text longer than five lines ends in dots inside the dialog (2.17.0)") {
+  static bool open = true;
+  MP_UI_COL(ui, "screen", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
+    storage_screen_begin(ui);
+    mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
+    mp_ui_info_dialog(ui, "info", &open, "Format memory card",
+                      "The connection to the artwork service was lost three times in a row while downloading. The 123 games "
+                       "already done keep their artwork and nothing else on the card was changed. Check that Wi-Fi "
+                       "is on and the network reaches the internet, then start the download again from the "
+                       "library; it continues where it stopped. If it keeps failing, the service may be busy: try "
+                       "again later today, or switch to another network that is not behind a captive portal.");
+  }
+}
+
+MP_STORY(mp_ui_action_dialog, longest_message, 960, 720, "A message longer than eight lines ends in dots above the buttons (2.17.0)") {
+  static bool open = true;
+  MP_UI_COL(ui, "screen", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
+            .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
+    storage_screen_begin(ui);
+    mp_ui_action_dialog(ui, "error", &open,
+                        &(mp_ui_action_dialog_props){.size = sizeof(mp_ui_action_dialog_props),
+                                                     .title = "Artwork not downloaded",
+                                                     .message = "The connection to the artwork service was lost three times in a row while downloading. The 123 games "
+                       "already done keep their artwork and nothing else on the card was changed. Check that Wi-Fi "
+                       "is on and the network reaches the internet, then start the download again from the "
+                       "library; it continues where it stopped. If it keeps failing, the service may be busy: try "
+                       "again later today, or switch to another network that is not behind a captive portal." " " "The connection to the artwork service was lost three times in a row while downloading. The 123 games "
+                       "already done keep their artwork and nothing else on the card was changed. Check that Wi-Fi "
+                       "is on and the network reaches the internet, then start the download again from the "
+                       "library; it continues where it stopped. If it keeps failing, the service may be busy: try "
+                       "again later today, or switch to another network that is not behind a captive portal.",
+                                                     .back = "Close"});
+  }
+}

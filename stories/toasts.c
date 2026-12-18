@@ -59,3 +59,18 @@ MP_STORY(mp_ui_toast_stack, queued, 800, 400, "Five toasts posted at once: three
     mp_ui_toast_stack(ui, "toasts", &(mp_ui_toast_stack_props){.top = 46});
   }
 }
+
+MP_STORY(mp_ui_toast_stack, overlong, 800, 400, "A message of the longest length a toast takes (384 bytes) runs past six lines and ends in dots (2.17.0)") {
+  static bool posted;
+  if (!posted) {
+    mp_ui_toast_post(ui, "toasts", &(mp_ui_toast){.type = MP_UI_TOAST_WARNING, .message = "The artwork download stopped: the connection was lost three times in a row. The 123 games done keep "
+                                                                     "their art and nothing else was changed. Check that Wi-Fi is on and reaches the internet, then start "
+                                                                     "the download again from the library; it goes on where it stopped. If it keeps failing the service ma"
+                                                                     "y be busy, so try again later or use another network."});
+    posted = true;
+  }
+  MP_STORY_FRAME(ui) {
+    mp_ui_text(ui, "behind", "Page under the toast", NULL);
+    mp_ui_toast_stack(ui, "toasts", &(mp_ui_toast_stack_props){.top = 46});
+  }
+}

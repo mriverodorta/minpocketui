@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- Text with a line limit no longer loses its last words silently: the shelf card caption, the keyboard's error, the
+  progress view's texts, the toast message and the info and action dialogs' texts now end in "..." at their limit.
+  The progress view's message wraps to 6 lines (was 3). Each has a worst-case story that fails on the old code.
+- The layout check reports a text limited to `style.lines` lines that is cut without an ellipsis as
+  `MP_UI_LAYOUT_TEXT_CUT` (it only caught one-line text). A text that asks to be clipped (`.clip` or `.shrink`) is
+  left alone.
+- A drawer whose facts are taller than it scrolls them with Up and Down, two list rows a press, when nothing in it
+  takes focus; they were cut at the bottom with no way to read them. The scrollbar shows where you are.
+
 ## 2.16.0 (2026-12-18)
 
 - WebAssembly build (live Storybook, milestone 1): `cross/wasm32-emscripten.ini` builds the library as a static

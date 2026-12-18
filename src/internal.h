@@ -61,6 +61,9 @@ typedef struct mp_ui__node {
   /* 2.11.0: the key and index it was declared with (the key cut to 19 bytes), for the layout check's paths */
   char key[20];
   uint32_t index;
+  /* 2.17.0: set by the layout when a text limited to style.lines lines without an ellipsis had more lines, which
+   * were dropped (the layout check reports it as cut text) */
+  bool lines_cut;
 } mp_ui__node;
 
 /* 2.11.0 (check.c): the MP_UI_LAYOUT_CHECK mode of a value (NULL, "" or "0" off; "abort" 2; anything else 1), and

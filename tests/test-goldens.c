@@ -120,7 +120,8 @@ static void scene_text(mp_ui *ui, void *user) {
                  &(mp_ui_style){.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .fg = MP_UI_C_FG_MUTED});
     }
     MP_UI_BOX(ui, "capped", .w = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE) {
-      mp_ui_text(ui, "t", "At most two lines of text here", &(mp_ui_style){.lines = 2, .fg = MP_UI_C_INFO});
+      /* clipped on purpose (.clip): the scene shows the line limit itself */
+      mp_ui_text(ui, "t", "At most two lines of text here", &(mp_ui_style){.lines = 2, .clip = 1, .fg = MP_UI_C_INFO});
     }
     MP_UI_BOX(ui, "center", .w = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER, .bg = MP_UI_C_FOCUS_BG) {
       mp_ui_text(ui, "t", "\xc3\xa9t\xc3\xa9 SM", &(mp_ui_style){.type = MP_UI_T_SM, .fg = MP_UI_C_FOCUS_FG});

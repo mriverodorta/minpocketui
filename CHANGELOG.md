@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## Unreleased
+## 2.17.0 (2026-12-18)
 
 - Text with a line limit no longer loses its last words silently: the shelf card caption, the keyboard's error, the
   progress view's texts, the toast message and the info and action dialogs' texts now end in "..." at their limit.

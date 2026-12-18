@@ -176,5 +176,6 @@ if get_option('examples')
   subdir('examples/app-template')
 endif
 if get_option('tests')
+  subdir('stories')
   subdir('tests')
 endif

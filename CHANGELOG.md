@@ -3,6 +3,20 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- Stories (T165 phase 2): `stories/` holds 168 named examples of the 65 public components in their real states
+  (`stories/story.h`, docs/STORIES.md). `mp-ui-stories` lists, renders and layout-checks them; the tests `stories`
+  (no layout issue, no engine error), `stories-lint` (no screen-code lint finding) and `stories-coverage` (every public
+  component has a story) run in CI.
+- `tools/mpui-gallery.py`: every story rendered into one browsable page with each component's declaration and docs
+  (`--single` puts the pictures inside the page).
+- `tools/mpui-mcp.py`: the UI 2 reference as an MCP server for coding agents (list_components, get_component,
+  list_stories, render_story, render_draft, check_stories, lint, read_doc, list_tokens); `tools/mpui_stories.py` builds
+  and renders natively on Linux or in Docker, and `try` checks story files not yet in the build.
+- BatteryMeter: it paints a copy of its props, so props may be a compound literal (2.14.0 read them at render and
+  crashed when they had gone out of scope). Test `battery-meter` covers it.
+
 ## 2.14.1 (2026-12-18)
 
 - Choice dialog: a list longer than the screen (Wi-Fi's 11 priorities) no longer leaves it. The title is a fixed band

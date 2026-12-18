@@ -151,7 +151,17 @@ let users relink it with a changed library (LGPL-2.1 section 6), for example by 
 - the ABI check: exported symbols must match `src/libminpocket-ui.map`, carry its version node, use the `mp_ui_`
   prefix, and include nothing from Clay; public headers never mention Clay;
 - token and font table validation;
-- the source audit (below) and a test that proves it blocks planted samples.
+- the source audit (below) and a test that proves it blocks planted samples;
+- the component stories (`stories/`, [docs/STORIES.md](docs/STORIES.md)): every story lays out with no layout issue
+  and passes the screen-code lint, and every public component has at least one.
+
+## Stories, gallery and the MCP reference
+
+Every public component has stories: named examples of it in its real states (empty, longest text, disabled, busy,
+many items), written as screens would use it. `tools/mpui-gallery.py` renders them all into one browsable page, and
+`tools/mpui-mcp.py` serves the same reference to coding agents over MCP: the components, their declarations and
+docs, stories rendered to PNG with their layout check, draft layouts compiled against the library, and the lint. See
+[docs/STORIES.md](docs/STORIES.md).
 
 CI (GitHub Actions) runs the same on Linux x86_64 with GCC, Clang and Clang with sanitizers, on musl (Alpine), on an
 aarch64 glibc cross build under qemu, and on macOS with SDL2.
@@ -186,7 +196,9 @@ examples/picker/        file and folder picker
 examples/markup/        a screen from theme markup
 examples/app-template/  a MinPocket app to start from (docs/APP-TEMPLATE.md)
 tests/                  unit, golden, audit tests
-tools/                  token and icon generators, ABI check, audit, git hooks and mpui-lint (screen rules)
+stories/                component stories and mp-ui-stories, their runner (docs/STORIES.md)
+tools/                  token and icon generators, ABI check, audit, git hooks, mpui-lint (screen rules), the
+                        story gallery and the MCP server
 cross/                  Meson cross files
 docs/                   design document and API proposals
 ```

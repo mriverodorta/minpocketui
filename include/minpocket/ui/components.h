@@ -296,7 +296,8 @@ MP_UI_API void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_i
 /* BatteryMeter (2.14.0, MP_UI_FEATURE_BATTERY_METER): the status bar's battery art on its own, for a screen about
  * the battery (the charging screen). A square of 48 logical pixels times `scale`, nearest-neighbour, so the art stays
  * the tray's pixel art at any whole size. The host decides each moment's level and blink, as for the tray's meter.
- * The art is painted at render from props, so keep props (and palette) valid until the next declaration. */
+ * 2.14.1+: the meter keeps a copy of what it paints, so props may be a compound literal (2.14.0 painted from props at
+ * render: keep them valid until the next declaration there). */
 typedef struct mp_ui_battery_meter_props {
   uint32_t size;            /* sizeof(mp_ui_battery_meter_props); 0 is accepted for literals */
   uint8_t level;            /* filled bars 0-3 */

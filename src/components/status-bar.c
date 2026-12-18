@@ -314,13 +314,21 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
   ui->builtin_glyphs--;
 }
 
-/* BatteryMeter: the battery art alone, 48 px times a whole scale. */
+/* BatteryMeter: the battery art alone, 48 px times a whole scale. 2.14.1+: what it paints is copied into the
+ * element's state, so the host's props may be a compound literal (they were read at render before). */
+typedef struct battery_paint { /* fits an element state slot (48 bytes): the palette as RGB bytes */
+  uint8_t level, state;
+  uint8_t rgb[13][3];
+} battery_paint;
+
 static void paint_battery(mp_ui_painter *p, int width, int height, void *user) {
   (void)height;
-  const mp_ui_battery_meter_props *b = user;
+  const battery_paint *b = user;
   if (b->state == MP_UI_STATUS_METER_BLANK)
     return;
-  const uint32_t *palette = b->palette ? b->palette : storm_palette;
+  uint32_t palette[13];
+  for (int i = 0; i < 13; ++i)
+    palette[i] = (uint32_t)b->rgb[i][0] << 16 | (uint32_t)b->rgb[i][1] << 8 | b->rgb[i][2];
   uint32_t alert = b->state == MP_UI_STATUS_METER_ALERT ? mp_ui_paint_color(p, MP_UI_C_DANGER) : 0;
   const uint8_t *glyph = mp_ui__battery_art[b->level < MP_UI__BATTERY_GLYPHS ? b->level : 3];
   uint8_t row_ink[MP_UI__BATTERY_EDGE * 8];
@@ -345,8 +353,19 @@ void mp_ui_battery_meter(mp_ui *ui, const char *key, const mp_ui_battery_meter_p
   for (unsigned i = 0; i < 16; ++i)
     h = (h ^ (i < 3 ? v[i] : palette[i - 3])) * 16777619u;
   int edge = MP_UI__BATTERY_EDGE * scale;
-  mp_ui_canvas(ui, key ? key : "battery",
+  key = key ? key : "battery";
+  battery_paint *b = mp_ui__state_get(ui, mp_ui__hash_bytes(mp_ui_id_of(ui, key, 0), "paint", 5), sizeof *b, NULL);
+  if (!b)
+    return;
+  b->level = props->level;
+  b->state = props->state;
+  for (int i = 0; i < 13; ++i) {
+    b->rgb[i][0] = (uint8_t)(palette[i] >> 16);
+    b->rgb[i][1] = (uint8_t)(palette[i] >> 8);
+    b->rgb[i][2] = (uint8_t)palette[i];
+  }
+  mp_ui_canvas(ui, key,
                &(mp_ui_canvas_props){.size = sizeof(mp_ui_canvas_props), .paint = paint_battery,
-                                     .user = (void *)props, .revision = h},
+                                     .user = b, .revision = h},
                ST(.w = MP_UI_PX(edge), .h = MP_UI_PX(edge)));
 }

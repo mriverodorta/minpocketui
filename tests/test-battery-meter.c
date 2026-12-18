@@ -69,6 +69,18 @@ int main(void) {
     CHECK(px[i] == bg || (px[i] | 0xff000000u) == danger);
   CHECK(draw(ui, 2, MP_UI_STATUS_METER_BLANK, 2, &box) == 0);
   CHECK(box.w == 96); /* a blank blink frame keeps its size */
+  /* 2.14.1: the meter paints a copy of its props, not the host's: props changed (or gone) after the declaration do
+   * not reach the picture, so a compound literal is fine. */
+  meter = (mp_ui_battery_meter_props){.size = sizeof meter, .level = 3, .state = MP_UI_STATUS_METER_NORMAL, .scale = 2};
+  mp_ui_step(ui, declare, NULL, now += 33333);
+  meter.state = MP_UI_STATUS_METER_BLANK;
+  mp_ui_target t = {.size = sizeof t, .pixels = px, .width = W, .height = H, .stride = W};
+  mp_ui_invalidate(ui);
+  CHECK(mp_ui_render(ui, &t, NULL, 0) >= 0);
+  int ink = 0;
+  for (int i = 0; i < W * H; ++i)
+    ink += px[i] != bg;
+  CHECK(ink > 0);
   mp_ui_destroy(ui);
   puts("battery-meter ok");
   return 0;

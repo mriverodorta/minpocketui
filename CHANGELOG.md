@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## Unreleased
+## 2.14.0 (2026-12-18)
 
 - BatteryMeter (`mp_ui_battery_meter`, `MP_UI_FEATURE_BATTERY_METER` 51, symbol node `MINPOCKET_UI_2.14`): the status
   bar's battery art on its own at 48 px times a whole scale, with the tray's level (0-3 bars), ALERT and BLANK states

@@ -172,7 +172,7 @@ static void scene_settings(mp_ui *ui, void *user) {
       }
     }
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(16)}); /* room for descenders below the legend */
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(8)}); /* 2.15.0: the bar holds its line (was 16, the bar 32) */
     mp_ui_close(ui);
   }
 }
@@ -227,7 +227,7 @@ static void progress_scene(uint8_t state, mp_ui *ui) {
                                                                     : "Could not write the system. Nothing was changed.",
                             .action = state == MP_UI_PROGRESS_DONE ? "Restart now" : "Back to recovery"});
     mp_ui_legend_bar(ui, "legend", NULL);
-    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(16)});
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(8)});
     mp_ui_close(ui);
   }
 }
@@ -246,11 +246,14 @@ static void scene_step_dots(mp_ui *ui, void *user) {
       mp_ui_text(ui, "title", "First-time setup", &(mp_ui_style){.type = MP_UI_T_MD});
       mp_ui_step_dots(ui, "busy", &(mp_ui_step_dots_props){.mode = MP_UI_STEP_DOTS_BUSY});
     }
-    MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_6, .pb = MP_UI_SP_4, .align = MP_UI_ALIGN_CENTER,
+    /* 2.15.0: the legend bar is 40 px (was 32 with 8 below it): 8 less padding, dots centred on its first 32 */
+    MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_6, .pb = MP_UI_SP_2, .align = MP_UI_ALIGN_START,
               .focus = MP_UI_FOCUSABLE) {
       mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
       mp_ui_handles(ui, MP_UI_ACT_ACCEPT, "Next");
-      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = 5, .current = 2});
+      MP_UI_ROW(ui, "dots", .h = MP_UI_PX(32), .align = MP_UI_ALIGN_CENTER) {
+        mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = 5, .current = 2});
+      }
       mp_ui_open(ui, "space", 0, &(mp_ui_style){.w = MP_UI_GROW(1)});
       mp_ui_close(ui);
       mp_ui_legend_bar(ui, "legend", NULL);
@@ -1109,6 +1112,7 @@ int main(int argc, char **argv) {
             issues[i].kind == MP_UI_LAYOUT_OUTSIDE_PARENT   ? "outside-parent"
             : issues[i].kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
             : issues[i].kind == MP_UI_LAYOUT_ICON_TEXT      ? "icon-text"
+            : issues[i].kind == MP_UI_LAYOUT_TEXT_CUT       ? "text-cut"
                                                             : "overlap",
             issues[i].path,
             issues[i].box.x, issues[i].box.y, issues[i].box.w, issues[i].box.h, issues[i].room.x, issues[i].room.y,

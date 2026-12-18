@@ -55,7 +55,9 @@ void mp_ui_legend_bar(mp_ui *ui, const char *key, const mp_ui_legend_props *prop
   /* Top insets put the label's capitals on the glyph's centre line; the inline layout centres both instead. */
   uint8_t glyph_inset = inline_ ? MP_UI_SP_0 : MP_UI_SP_2_5, label_inset = inline_ ? MP_UI_SP_0 : MP_UI_SP_1;
   uint8_t across = inline_ ? MP_UI_ALIGN_CENTER : MP_UI_ALIGN_START;
-  MP_UI_ROW(ui, key, .w = MP_UI_GROW(1), .h = inline_ ? MP_UI_FIT : MP_UI_PX(32),
+  /* 2.15.0: as tall as what it shows (the glyph's inset and the label's line, 40 px), and 40 when empty, so it never
+   * changes height; it was 32 with its content 8 px below it, which every screen padded with a spacer. */
+  MP_UI_ROW(ui, key, .w = MP_UI_GROW(1), .h = MP_UI_FIT, .exact = inline_ ? 0 : MP_UI_PX_MIN_H, .min_h_px = 40,
             .pr = slots ? MP_UI_SP_0 : MP_UI_SP_2_5, .justify = MP_UI_ALIGN_END, .align = across,
             .fg = MP_UI_C_FG_MUTED, .type = MP_UI_T_SM) {
     MP_UI_ROW(ui, "items", .w = slots ? MP_UI_FIXED(MP_UI_SZ_LEGEND_SLOTS) : MP_UI_FIT,

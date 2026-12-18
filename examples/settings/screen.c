@@ -109,7 +109,7 @@ static void update_screen(mp_ui *ui, settings_model *m) {
     }
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
     /* mpui-lint: allow MPUI003 -- T165 P3: these spacers keep the device status bar room until the settings page template replaces them */
-    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(14)});
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(6)});
     mp_ui_close(ui);
   }
 }
@@ -156,7 +156,7 @@ void settings_declare(mp_ui *ui, void *user) {
     mp_ui_close(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
     /* mpui-lint: allow MPUI003 -- T165 P3: these spacers keep the device status bar room until the settings page template replaces them */
-    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(14)});
+    mp_ui_open(ui, "bottom", 0, &(mp_ui_style){.h = MP_UI_PX(6)});
     mp_ui_close(ui);
   }
 }

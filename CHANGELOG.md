@@ -16,6 +16,23 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   and renders natively on Linux or in Docker, and `try` checks story files not yet in the build.
 - BatteryMeter: it paints a copy of its props, so props may be a compound literal (2.14.0 read them at render and
   crashed when they had gone out of scope). Test `battery-meter` covers it.
+- Layout check: `MP_UI_LAYOUT_TEXT_CUT` (`MP_UI_FEATURE_TEXT_CUT`) reports one line of text without an ellipsis cut
+  mid-letter by a clipping ancestor, and such letters count at their whole width for the other kinds.
+- Legend bar: as tall as what it shows (40 px, at least 40); it was 32 with its glyph and label 8 px below it, which
+  screens hid with a spacer under it. The screen and step page footers and the examples take 8 px less padding under
+  it, so screens that pad it look the same; one that ends with the bar now shows its whole line.
+- Search input: a query wider than the field shows its end and the caret (it showed its start, the caret out of
+  sight), from the first frame. Test `search`, story `long_query`.
+- Choice dialog: a label wider than the dialog ends in dots inside the highlight (it ran past both); the layer keeps
+  32 px above and below, so 30 choices no longer reach the screen's edges. Tests `choice-dialog`, story `many`.
+- Image viewer: a detail line wider than the strip ends in dots beside the caption (it ran off the screen). Story
+  `long_detail`.
+- Rows: at least 16 px between a label that ends in dots and its value (they were one space apart).
+- InfoField: a value word wider than the field (a path, a code) breaks between letters; it stretched the field to the
+  word's width. Story `no_spaces`.
+- Task switcher: with more tasks than fit, the last page is full and ends at the last task (after wrapping to it,
+  the row showed it alone). Test `overlay-dialogs`, story `wrap_to_last`.
+- `tools/mpui_stories.py try` rebuilds the library before it renders (it rendered with the last library built).
 
 ## 2.14.1 (2026-12-18)
 

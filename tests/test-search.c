@@ -69,7 +69,36 @@ static void press(mp_ui *ui, mp_ui_action a) {
   mp_ui_step(ui, declare, NULL, now);
 }
 
+/* 2.15.0: a query wider than the input shows its end (the caret and the last letters), from the first step on. */
+static const char *long_query = "the lost tower of the twelve doors and the harbor lights";
+static void declare_long(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .p = MP_UI_SP_4) {
+    mp_ui_search_input(ui, "q", long_query,
+                       &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = true, .count = 3});
+  }
+}
+
+static int long_query_shows_its_end(void) {
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 200});
+  CHECK(ui);
+  mp_ui_step(ui, declare_long, NULL, now += 33333);
+  mp_ui_id input = mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "q", 0), row = mp_ui_id_child(input, "text", 0);
+  mp_ui_rect in, room, value, caret;
+  CHECK(mp_ui_element_box(ui, input, &in) == 0 && mp_ui_element_box(ui, row, &room) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(row, "value", 0), &value) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(row, "caret", 0), &caret) == 0);
+  CHECK(in.w == 928);                                     /* the text never widens the input */
+  CHECK(value.x < room.x && value.w > room.w);            /* the whole query, its start left of the room */
+  CHECK(caret.x + caret.w <= room.x + room.w && caret.x >= value.x + value.w); /* the caret, after the end */
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 int main(void) {
+  if (long_query_shows_its_end())
+    return 1;
   CHECK(mp_ui_has(MP_UI_FEATURE_SEARCH));
   mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
   CHECK(ui);

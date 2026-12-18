@@ -19,6 +19,14 @@ MP_STORY(mp_ui_search_input, typing, 960, 120, "Typing: accent frame and magnifi
   }
 }
 
+MP_STORY(mp_ui_search_input, long_query, 960, 120, "A query wider than the input: its end and the caret stay in view") {
+  MP_STORY_FRAME(ui) {
+    mp_ui_search_input(ui, "input", "the lost tower of the twelve doors and the harbor lights",
+                       &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = true,
+                                                   .count = 3});
+  }
+}
+
 MP_STORY(mp_ui_search_input, no_results, 960, 120, "Not typing, a query with no result: the plain frame and a count of zero") {
   MP_STORY_FRAME(ui) {
     mp_ui_search_input(ui, "input", "zzz lantern",

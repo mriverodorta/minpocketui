@@ -433,8 +433,9 @@ void mp_ui_screen_begin(mp_ui *ui, const char *key, const mp_ui_screen_props *pr
     return;
   }
   mp_ui_open(ui, key, 0,
-             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_2_5, .gap = MP_UI_SP_2,
-                .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+             /* 2.15.0: the legend bar holds its whole line (40 px, was 32 with 8 below it): 8 less padding under it */
+             ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .exact = MP_UI_PX_PAD,
+                .pad_px = {10, 10, 10, 2}, .gap = MP_UI_SP_2, .bg = MP_UI_C_BG, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
   if (p.detail && *p.detail) {
     MP_UI_ROW(ui, "heading", .w = MP_UI_GROW(1), .gap = MP_UI_SP_4, .align = MP_UI_ALIGN_END) {
       mp_ui_text(ui, "title", p.title ? p.title : "",
@@ -918,11 +919,13 @@ bool mp_ui_image_viewer(mp_ui *ui, const char *key, bool *open, unsigned count, 
           mp_ui_open(ui, "tray-room", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_TRAY)));
           mp_ui_close(ui);
           MP_UI_ROW(ui, "names", .w = MP_UI_GROW(1), .px = MP_UI_SP_2_5, .pb = MP_UI_SP_2_5, .gap = MP_UI_SP_4,
-                    .align = MP_UI_ALIGN_END) {
+                    .align = MP_UI_ALIGN_END, .shrink = 1) { /* 2.15.0: as wide as the screen, the texts shrink */
             mp_ui_text(ui, "caption", shown.caption ? shown.caption : "",
                        ST(.type = MP_UI_T_MD, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .w = MP_UI_GROW(1)));
             if (shown.detail)
-              mp_ui_text(ui, "detail", shown.detail, ST(.fg = MP_UI_C_FG_MUTED, .lines = 1));
+              /* 2.15.0: a detail longer than the strip ends in dots (it ran off the screen) */
+              mp_ui_text(ui, "detail", shown.detail,
+                         ST(.fg = MP_UI_C_FG_MUTED, .lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
           }
         }
         mp_ui_spacer(ui, "middle");
@@ -1083,11 +1086,75 @@ void mp_ui_info_fact(mp_ui *ui, const char *key, unsigned index, const char *lab
   mp_ui_close(ui);
 }
 
+/* 2.15.0: text with a line break inside every word wider than width (logical pixels), after the last letter that
+ * fits, so a path or a code without spaces wraps like the rest; text itself when no word needs one (or it is longer
+ * than out holds). */
+static const char *break_long_words(const mp_ui *ui, const char *text, int width, uint8_t type, char *out,
+                                    size_t size) {
+  size_t len = text ? strlen(text) : 0;
+  if (width <= 0 || !len || 2 * len + 1 > size)
+    return text;
+  char piece[256];
+  bool changed = false;
+  size_t o = 0;
+  for (const char *s = text; *s;) {
+    if (*s == ' ' || *s == '\n') {
+      out[o++] = *s++;
+      continue;
+    }
+    size_t word = strcspn(s, " \n");
+    bool wide = word >= sizeof piece;
+    if (!wide) {
+      memcpy(piece, s, word);
+      piece[word] = '\0';
+      wide = mp_ui__text_px(ui, piece, type) > width;
+    }
+    for (size_t start = 0; start < word;) {
+      size_t fit = word;
+      if (wide) { /* the longest run of whole code points from start that fits (at least one) */
+        fit = start;
+        for (size_t next = start; next < word;) {
+          size_t after = next + 1;
+          while (after < word && ((unsigned char)s[after] & 0xc0) == 0x80)
+            ++after;
+          if (after - start >= sizeof piece)
+            break;
+          memcpy(piece, s + start, after - start);
+          piece[after - start] = '\0';
+          if (fit > start && mp_ui__text_px(ui, piece, type) > width)
+            break;
+          fit = next = after;
+        }
+      }
+      memcpy(out + o, s + start, fit - start);
+      o += fit - start;
+      start = fit;
+      if (start < word) {
+        out[o++] = '\n';
+        changed = true;
+      }
+    }
+    s += word;
+  }
+  out[o] = '\0';
+  return changed ? out : text;
+}
+
 void mp_ui_info_field(mp_ui *ui, const char *key, unsigned index, const char *label, const char *value) {
   if (!ui)
     return;
-  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1)));
+  /* 2.15.0: a value word wider than the field (a path, a code) breaks between letters; the field takes its parent's
+   * width (shrink) so the last layout's box is the room, and the first frame lays out once more to know it. It
+   * stretched the field to the word's width. */
+  const char *shown = value ? value : "";
+  char broken[1024];
+  mp_ui_rect box;
+  if (mp_ui_element_box(ui, mp_ui_id_of(ui, key, index), &box) == 0)
+    shown = break_long_words(ui, shown, box.w / (ui->scale > 0 ? ui->scale : 1), MP_UI_T_SM, broken, sizeof broken);
+  else if (*shown)
+    mp_ui__wake_at(ui, ui->now_us + 1);
+  mp_ui_open(ui, key, index, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .shrink = 1));
   mp_ui_text(ui, "label", label ? label : "", ST(.type = MP_UI_T_XS, .fg = MP_UI_C_FG_MUTED, .lines = 1));
-  mp_ui_text(ui, "value", value ? value : "", ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG, .w = MP_UI_GROW(1)));
+  mp_ui_text(ui, "value", shown, ST(.type = MP_UI_T_SM, .fg = MP_UI_C_FG, .w = MP_UI_GROW(1)));
   mp_ui_close(ui);
 }

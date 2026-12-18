@@ -61,8 +61,11 @@ bool *mp_ui__row_info(mp_ui *ui, const mp_ui_row_props *props) {
 }
 
 void mp_ui__row_label(mp_ui *ui, const char *label) {
+  /* 2.15.0: at least 16 px between a label that ends in dots and its value (they were one space apart) */
   mp_ui_text(ui, "label", label, ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
   mp_ui_spacer(ui, "space");
+  mp_ui_open(ui, "gap", 0, ST(.w = MP_UI_PX(16), .h = MP_UI_PX(1)));
+  mp_ui_close(ui);
 }
 
 void mp_ui__row_end(mp_ui *ui, const char *label, const mp_ui_row_props *props, bool *info_open) {

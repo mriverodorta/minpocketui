@@ -23,6 +23,14 @@ MP_STORY(mp_ui_info_field, longest, 480, 480, "A value too long for one line wra
   }
 }
 
+MP_STORY(mp_ui_info_field, no_spaces, 480, 420, "A path and a code without spaces break between letters inside the width") {
+  MP_STORY_FRAME(ui) {
+    mp_ui_info_section(ui, "section", 0, "SAVE");
+    mp_ui_info_field(ui, "field", 0, "Folder", "/storage/games/saves/states/GameBoyAdvance/HarborLights-DirectorsCut.state.auto");
+    mp_ui_info_field(ui, "field", 1, "SHA-1", "9f2c4be1a07d55c3e8b9f01d2a6c7e4b3d8f9a10");
+  }
+}
+
 MP_STORY(mp_ui_info_title, default, 480, 300, "The compact form: a name in small type, then one-line facts with their punctuation") {
   MP_STORY_FRAME(ui) {
     mp_ui_info_title(ui, "title", 0, "Harbor Lights");

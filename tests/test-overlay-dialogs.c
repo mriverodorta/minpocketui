@@ -198,8 +198,45 @@ static int backdrop(void) {
   return 0;
 }
 
+/* 2.15.0: Left on the first of eight tasks selects the last, and the row is a full page ending at it (it showed only
+ * the last page, the last tasks alone). */
+static bool switcher_open = true;
+static unsigned switcher_selected;
+static const mp_ui_task eight[] = {{.title = "A"}, {.title = "B"}, {.title = "C"}, {.title = "D"},
+                                   {.title = "E"}, {.title = "F"}, {.title = "G"}, {.title = "H"}};
+static void declare_eight(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    mp_ui_task_switcher(ui, "s", &switcher_open, &switcher_selected, eight, 8,
+                        &(mp_ui_task_switcher_props){.size = sizeof(mp_ui_task_switcher_props), .accept = "Switch"});
+  }
+}
+
+static int last_page_full(void) {
+  mp_ui *ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+  CHECK(ui);
+  for (int i = 0; i < 5; ++i)
+    mp_ui_step(ui, declare_eight, NULL, now += 33333);
+  mp_ui_input(ui, MP_UI_ACT_LEFT, true, now += 1000);
+  mp_ui_step(ui, declare_eight, NULL, now);
+  mp_ui_input(ui, MP_UI_ACT_LEFT, false, now += 1000);
+  for (int i = 0; i < 40; ++i)
+    mp_ui_step(ui, declare_eight, NULL, now += 33333);
+  CHECK(switcher_selected == 7);
+  mp_ui_id cells = mp_ui_id_child(
+      mp_ui_id_child(mp_ui_id_child(mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "s", 0), "panel", 0), "row", 0),
+      "cells", 0);
+  mp_ui_rect last, panel;
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(cells, "cell", 7), &last) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(mp_ui_id_child(mp_ui_id_of(ui, "root", 0), "s", 0), "panel", 0), &panel) == 0);
+  /* the last of a full row of six sits at the panel's right; as one of the last page's two it sat in the middle */
+  CHECK(last.x + last.w > panel.x + panel.w - 3 * 80 / 2);
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 int main(void) {
-  if (action_dialog() || task_switcher() || backdrop())
+  if (action_dialog() || task_switcher() || backdrop() || last_page_full())
     return 1;
   puts("overlay dialogs: choices, pending, focus, task switching, force, backdrop blur and release passed");
   return 0;

@@ -163,11 +163,16 @@ void mp_ui_step_page_end(mp_ui *ui) {
   if (f.region)
     mp_ui_close(ui); /* body */
   mp_ui_close(ui); /* middle */
-  MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_12, .pb = MP_UI_SP_8, .align = MP_UI_ALIGN_CENTER) {
+  /* 2.15.0: the legend bar holds its whole line (40 px, was 32 with 8 below it): 8 less padding under the footer,
+   * and the dots keep their place, centred on the bar's first 32 pixels. */
+  MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .px = MP_UI_SP_12, .pb = MP_UI_SP_6,
+            .align = MP_UI_ALIGN_START) {
     if (f.steps)
-      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.size = sizeof(mp_ui_step_dots_props),
-                                                           .mode = MP_UI_STEP_DOTS_STEPS, .count = f.steps,
-                                                           .current = f.step});
+      MP_UI_ROW(ui, "dots", .h = MP_UI_PX(32), .align = MP_UI_ALIGN_CENTER) {
+        mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.size = sizeof(mp_ui_step_dots_props),
+                                                             .mode = MP_UI_STEP_DOTS_STEPS, .count = f.steps,
+                                                             .current = f.step});
+      }
     mp_ui_spacer(ui, "space");
     mp_ui_legend_bar(ui, "legend", NULL);
   }

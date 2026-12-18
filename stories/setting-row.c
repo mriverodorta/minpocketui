@@ -85,3 +85,14 @@ MP_STORY(mp_ui_setting_row, longest, 960, 200, "The longest label and value a ro
                                      .focused = true, .value_text = "Home-5G Guest Network"});
   }
 }
+
+MP_STORY(mp_ui_setting_row, too_long, 960, 200, "Values longer than the row (a 32-letter network, a 63-letter name): label and value end in dots") {
+  MP_STORY_FRAME(ui) {
+    boxed(ui, "network", "Available networks",
+          &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_NAV,
+                                     .value_text = "Thirty-two characters long SSID!"});
+    boxed(ui, "name", "Device name",
+          &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_VALUE,
+                                     .value_text = "a-device-name-of-sixty-three-letters-digits-and-hyphens-x12345"});
+  }
+}

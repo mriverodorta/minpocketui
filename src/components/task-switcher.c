@@ -120,7 +120,10 @@ int mp_ui_task_switcher(mp_ui *ui, const char *key, bool *open, unsigned *select
     mp_ui_text(ui, "name", name, ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
 
     /* One page of whole cells: the page holding the selection, with a bar on a side that has more. */
-    unsigned first = *selected / visible * visible, shown = count - first < visible ? count - first : visible;
+    unsigned first = *selected / visible * visible;
+    if (count > visible && first + visible > count)
+      first = count - visible; /* 2.15.0: the last page is full, ending at the last task (it showed only that one) */
+    unsigned shown = count - first < visible ? count - first : visible;
     MP_UI_ROW(ui, "row", .w = MP_UI_GROW(1), .h = MP_UI_PX(CELL), .justify = MP_UI_ALIGN_CENTER,
               .align = MP_UI_ALIGN_CENTER) {
       MP_UI_BOX(ui, "before", .w = MP_UI_PX(4), .h = MP_UI_PX(24), .bg = first ? MP_UI_C_FG_MUTED : 0) {}

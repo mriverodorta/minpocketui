@@ -215,7 +215,11 @@ int n = mp_ui_layout_issues(ui, issues, 8); /* after a step: 0 = everything fits
   nor scrolls;
 - `MP_UI_LAYOUT_OVERLAP`: it covers an earlier sibling in the flow (content run into a footer);
 - `MP_UI_LAYOUT_ICON_TEXT` (2.13.0): an icon (`MP_UI_ICON_*`) beside one line of text in a row is not as tall as the
-  text's capitals or not centred on them, within a pixel (see Icon beside text).
+  text's capitals or not centred on them, within a pixel (see Icon beside text);
+- `MP_UI_LAYOUT_TEXT_CUT` (2.15.0, `MP_UI_FEATURE_TEXT_CUT`): one line of text without an ellipsis that the layout made
+  narrower than its letters, cut mid-letter by a clipping or scrolling ancestor. Give it `MP_UI_OVERFLOW_ELLIPSIS` or
+  more room (`.shrink` when it is meant to be clipped, as the search input's query). Since 2.15.0 such letters count
+  at their whole width for the other kinds too, so a line run into its neighbour is an overlap.
 
 "What it shows" is its box when it draws one, the letters of a text (not the line spacing above and below them), or
 else what its children show; empty boxes and spacers never count, nor does content scrolled or clipped out of sight,

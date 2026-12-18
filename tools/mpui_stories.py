@@ -294,7 +294,7 @@ def try_files(paths, png_dir=None):
     tag = re.sub(r'[^A-Za-z0-9]+', '-', '-'.join(os.path.basename(r)[:-2] for r in rels))[:60]
     d = f'"$C/try-{tag}"'
     srcs = ' '.join(f'"$S/{r}"' for r in rels)
-    script = (BUILD.replace('stories/mp-ui-stories', 'libminpocket-ui.so') +
+    script = (BUILD +
               f'set +e; D={d}; rm -rf "$D"; mkdir -p "$D/png"; '
               f'python3 "$S/tools/gen-stories.py" "$D/index.c" {srcs} || exit 4; '
               'cc -std=c11 -Wall -Wextra -Werror -Wmissing-prototypes -I"$S/stories" -I"$S/include" '

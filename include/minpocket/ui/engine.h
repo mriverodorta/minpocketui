@@ -205,6 +205,12 @@ typedef enum mp_ui_layout_issue_kind {
    * text's capitals (its box 6/5 of them: icons draw in the middle 20 of 24 pixels) or not centred on them, within a
    * pixel; room is the capitals. mp_ui_icon_text() and the components' headers keep it. */
   MP_UI_LAYOUT_ICON_TEXT,
+  /* 2.15.0 (MP_UI_FEATURE_TEXT_CUT): one line of text without an ellipsis (MP_UI_OVERFLOW_CLIP, the default) that
+   * the layout made narrower than its letters, and a clipping or scrolling ancestor cuts them mid-letter; box is the
+   * whole line, room what is seen of it. Give it MP_UI_OVERFLOW_ELLIPSIS or more room (or .shrink when it is meant to
+   * be clipped). Since 2.15.0 such letters also count at their whole width for the other kinds: a line running into
+   * its neighbour is an overlap. */
+  MP_UI_LAYOUT_TEXT_CUT,
 } mp_ui_layout_issue_kind;
 
 typedef struct mp_ui_layout_issue {

@@ -160,6 +160,7 @@ static const char *kind_name(int kind) {
          : kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
          : kind == MP_UI_LAYOUT_OVERLAP        ? "overlap"
          : kind == MP_UI_LAYOUT_ICON_TEXT      ? "icon-text"
+         : kind == MP_UI_LAYOUT_TEXT_CUT       ? "text-cut"
                                                : "unknown";
 }
 

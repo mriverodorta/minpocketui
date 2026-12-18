@@ -55,7 +55,7 @@ TOOLS = [
                      'Only this component (optional)'}}}},
     {'name': 'render_story',
      'description': 'Renders a story at its size with the default theme and returns the PNG and its layout check '
-                    '(issues: outside-parent, outside-screen, overlap, icon-text, with paths and boxes).',
+                    '(issues: outside-parent, outside-screen, overlap, icon-text, text-cut, with paths and boxes).',
      'inputSchema': {'type': 'object', 'properties': {'id': {'type': 'string', 'description':
                      'component/name, e.g. mp_ui_button/disabled'}}, 'required': ['id']}},
     {'name': 'render_draft',

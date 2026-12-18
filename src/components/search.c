@@ -61,6 +61,7 @@ void mp_ui_search_input(mp_ui *ui, const char *key, const char *text, const mp_u
   for (unsigned i = 0; i < digits && i + 1 < sizeof(zeros); ++i)
     zeros[i] = '0';
   int count_w = mp_ui__text_px(ui, zeros, MP_UI_T_MD);
+  mp_ui_id id = mp_ui_id_of(ui, key, 0); /* 2.15.0: the input's own box (this read the gap's before) */
   mp_ui_open(ui, key, 0,
              ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_PX(INPUT_H), .align = MP_UI_ALIGN_CENTER,
                 .bg = MP_UI_C_SURFACE_2, .exact = MP_UI_PX_BORDER, .border_px = INPUT_FRAME,
@@ -69,20 +70,26 @@ void mp_ui_search_input(mp_ui *ui, const char *key, const char *text, const mp_u
   mp_ui_icon(ui, "icon", MP_UI_ICON_SEARCH, ST(.fg = p.active ? MP_UI_C_ACCENT : MP_UI_C_FG_SUBTLE));
   px_box(ui, "gap", 0, INPUT_TEXT_X - 20 - 24, 1);
   /* The text keeps its end in view: a row that clips at its left, its content aligned to the end once it is wider. */
-  mp_ui_id id = mp_ui_last_id(ui);
   int room = 0;
   mp_ui_rect box;
   if (mp_ui_element_box(ui, id, &box) == 0)
     room = box.w / (ui->scale > 0 ? ui->scale : 1) - INPUT_TEXT_X - count_w - 20 - 24 - CARET_W;
+  else if (text && text[0])
+    mp_ui__wake_at(ui, ui->now_us + 1); /* 2.15.0: no layout yet (the first frame): declare again once it has one */
   bool empty = !text[0];
   int text_w = empty ? 0 : mp_ui__text_px(ui, text, MP_UI_T_MD);
   bool overflow = room > 0 && text_w > room;
+  /* 2.15.0: shrink, so a text wider than the room never widens the row (and the input), and the next frame sees the
+   * same room */
   MP_UI_ROW(ui, "text", .w = MP_UI_GROW(1), .h = MP_UI_PX(INPUT_H - 2 * INPUT_FRAME), .align = MP_UI_ALIGN_CENTER,
-            .justify = overflow ? MP_UI_ALIGN_END : MP_UI_ALIGN_START, .clip = 1) {
+            .justify = overflow ? MP_UI_ALIGN_END : MP_UI_ALIGN_START, .clip = 1, .shrink = 1) {
     if (empty && p.placeholder && !p.active)
       mp_ui_text(ui, "placeholder", p.placeholder, ST(.fg = MP_UI_C_FG_SUBTLE, .lines = 1));
     else if (!empty)
-      mp_ui_text(ui, "value", text, ST(.fg = MP_UI_C_FG, .lines = 1, .shrink = 1));
+      /* 2.15.0: wider than the room it keeps its own width, so the row's end alignment and clip show its end */
+      mp_ui_text(ui, "value", text,
+                 overflow ? ST(.w = MP_UI_PX(text_w), .fg = MP_UI_C_FG, .lines = 1)
+                          : ST(.fg = MP_UI_C_FG, .lines = 1, .shrink = 1));
     if (p.active) {
       px_box(ui, "caret-gap", 0, 2, 1);
       mp_ui_open(ui, "caret", 0, ST(.w = MP_UI_PX(CARET_W), .h = MP_UI_PX(INPUT_H - 28), .bg = MP_UI_C_ACCENT));

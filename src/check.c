@@ -30,6 +30,7 @@ const char *mp_ui__layout_issue_name(uint8_t kind) {
   return kind == MP_UI_LAYOUT_OUTSIDE_PARENT ? "outside-parent"
          : kind == MP_UI_LAYOUT_OUTSIDE_SCREEN ? "outside-screen"
          : kind == MP_UI_LAYOUT_ICON_TEXT      ? "icon-text"
+         : kind == MP_UI_LAYOUT_TEXT_CUT       ? "text-cut"
                                                : "overlap";
 }
 
@@ -154,6 +155,25 @@ static bool icon_text_off(const mp_ui *ui, int32_t i, const mp_ui_rect *box, con
   return false;
 }
 
+/* 2.15.0: the width a one-line text without an ellipsis draws, as the layout measures its letters, when that is more
+ * than its box (the layout narrowed the box, the letters still run on); 0 otherwise. A text that asks to be clipped
+ * (.shrink or .clip) is left alone. */
+static int run_on(const mp_ui *ui, const mp_ui__node *n, mp_ui_rect box) {
+  if (n->kind != MP_UI__NODE_TEXT || n->text_len <= 0 || !n->text || n->style.lines != 1 ||
+      n->style.overflow != MP_UI_OVERFLOW_CLIP || n->style.shrink || n->style.clip)
+    return 0;
+  int s = mp_ui__type_scale(ui, n->type);
+  const mp_ui_text_face *face = mp_ui__node_face(ui, n);
+  int width = 0;
+  if (face)
+    width = mp_ui__face_width(face, n->text, n->text_len, s);
+  else
+    for (int32_t k = 0; k < n->text_len; ++k)
+      width += ((unsigned char)n->text[k] & 0xc0) != 0x80 ? MP_UI__GLYPH_ADVANCE * s : 0;
+  width -= s; /* the last letter's blank column */
+  return width > box.w ? width : 0;
+}
+
 int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
   if (!ui || ui->node_count <= 0)
     return 0;
@@ -186,8 +206,12 @@ int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
     }
     if (paints(n))
       seen[i] = box[i];
-    else if (n->kind == MP_UI__NODE_TEXT)
+    else if (n->kind == MP_UI__NODE_TEXT) {
       seen[i] = n->text_len > 0 ? letters(ui, n, box[i]) : (mp_ui_rect){0, 0, 0, 0};
+      int wide = seen[i].w > 0 ? run_on(ui, n, box[i]) : 0;
+      if (wide) /* 2.15.0: the letters as drawn, past the narrowed box */
+        seen[i].w = wide;
+    }
     if (clips(n) && seen[i].w > 0)
       seen[i] = intersect(seen[i], box[i]);
     int32_t p = n->parent;
@@ -232,6 +256,13 @@ int mp_ui_layout_issues(const mp_ui *ui, mp_ui_layout_issue *out, int max) {
     }
     if (!kind && icon_text_off(ui, i, box, found, &room))
       kind = MP_UI_LAYOUT_ICON_TEXT;
+    /* 2.15.0: letters that run on past their box and a clipping ancestor cuts them at the side: cut mid-letter */
+    int tolerance = 2 * (ui->scale > 0 ? ui->scale : 1);
+    if (!kind && n->kind == MP_UI__NODE_TEXT && seen[i].w > box[i].w &&
+        (visible.x > seen[i].x + tolerance || visible.x + visible.w + tolerance < seen[i].x + seen[i].w)) {
+      kind = MP_UI_LAYOUT_TEXT_CUT;
+      room = visible;
+    }
     if (!inside_rect(visible, screen))
       off[i] = true;
     if (!kind)

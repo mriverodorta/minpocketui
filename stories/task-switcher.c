@@ -32,21 +32,22 @@ MP_STORY(mp_ui_task_switcher, background_job, 960, 720, "The second task selecte
 }
 MP_STORY_SCRIPT(mp_ui_task_switcher, background_job) { mp_story_press(story, MP_UI_ACT_RIGHT); }
 
+static const mp_ui_task many[] = {
+    {.title = "Harbor Lights", .status = "Playing", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "Tiny Lantern", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "Library scraper", .status = "45%", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_STOPPABLE},
+    {.title = "Settings", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "Night Market", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "File manager", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "Moon Garden: Bloom", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
+    {.title = "A Very Long Title About a Small Lantern Keeper Who Travels Across Seven Kingdoms",
+     .status = "Not responding", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_FORCEABLE}};
+
 MP_STORY(mp_ui_task_switcher, many_tasks, 960, 720, "Eight open tasks with a long name and status, the row scrolls with the fifth selected") {
   static bool open = true;
   static unsigned selected;
-  static const mp_ui_task tasks[] = {
-      {.title = "Harbor Lights", .status = "Playing", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "Tiny Lantern", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "Library scraper", .status = "45%", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_STOPPABLE},
-      {.title = "Settings", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "Night Market", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "File manager", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "Moon Garden: Bloom", .status = "Paused", .flags = MP_UI_TASK_CLOSABLE},
-      {.title = "A Very Long Title About a Small Lantern Keeper Who Travels Across Seven Kingdoms",
-       .status = "Not responding", .flags = MP_UI_TASK_CLOSABLE | MP_UI_TASK_FORCEABLE}};
   MP_STORY_FRAME(ui) {
-    mp_ui_task_switcher(ui, "tasks", &open, &selected, tasks, 8, SWITCHER_PROPS);
+    mp_ui_task_switcher(ui, "tasks", &open, &selected, many, 8, SWITCHER_PROPS);
   }
 }
 MP_STORY_SCRIPT(mp_ui_task_switcher, many_tasks) {
@@ -54,6 +55,18 @@ MP_STORY_SCRIPT(mp_ui_task_switcher, many_tasks) {
   mp_story_press(story, MP_UI_ACT_RIGHT);
   mp_story_press(story, MP_UI_ACT_RIGHT);
   mp_story_press(story, MP_UI_ACT_RIGHT);
+  mp_story_wait(story, 1000);
+}
+
+MP_STORY(mp_ui_task_switcher, wrap_to_last, 960, 720, "Left on the first of eight tasks wraps to the last: a full row ends at it") {
+  static bool open = true;
+  static unsigned selected;
+  MP_STORY_FRAME(ui) {
+    mp_ui_task_switcher(ui, "tasks", &open, &selected, many, 8, SWITCHER_PROPS);
+  }
+}
+MP_STORY_SCRIPT(mp_ui_task_switcher, wrap_to_last) {
+  mp_story_press(story, MP_UI_ACT_LEFT);
   mp_story_wait(story, 1000);
 }
 

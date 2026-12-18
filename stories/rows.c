@@ -133,7 +133,7 @@ MP_STORY(mp_ui_nav_row, with_value, 960, 200, "Nav rows with a value and a chevr
   }
 }
 
-MP_STORY(mp_ui_nav_row, no_value, 960, 200, "Nav rows without a value (NULL); the focused one shows its custom Accept legend, Next") {
+MP_STORY(mp_ui_nav_row, no_value, 960, 220, "Nav rows without a value (NULL); the focused one shows its custom Accept legend, Next") {
   MP_STORY_FRAME(ui) {
     mp_ui_nav_row(ui, "update", "Install update", NULL, &(mp_ui_row_props){.accept = "Next"});
     mp_ui_nav_row(ui, "reset", "Reset display settings", NULL, NULL);
@@ -158,7 +158,7 @@ MP_STORY(mp_ui_value_row, default, 960, 240, "Read-only rows: a label and its va
   }
 }
 
-MP_STORY(mp_ui_value_row, info_disabled, 960, 200, "A value row with Info (Y) and a disabled one dimmed and skipped by focus") {
+MP_STORY(mp_ui_value_row, info_disabled, 960, 220, "A value row with Info (Y) and a disabled one dimmed and skipped by focus") {
   MP_STORY_FRAME(ui) {
     mp_ui_value_row(ui, "fallback", "Safe display fallback", "Enabled",
                     &(mp_ui_row_props){.info = "Restores a known-good display mode if the screen stays dark."});

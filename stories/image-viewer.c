@@ -73,6 +73,22 @@ MP_STORY(mp_ui_image_viewer, longest_caption, 960, 720, "The last of 340 picture
   mp_ui_screen_end(ui, NULL);
 }
 
+static void shown_long_detail(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user) {
+  shown(ui, index, out, user);
+  out->caption = "Harbor Lights";
+  out->detail = "Captured on 6 December 2026 at 18:57 with the screenshot button, 960 x 720";
+}
+
+MP_STORY(mp_ui_image_viewer, long_detail, 960, 720, "A detail line longer than the strip: it ends in dots beside the caption") {
+  static bool open = true;
+  static unsigned index = 3;
+  mp_ui_screen_begin(ui, "screen", &(mp_ui_screen_props){.size = sizeof(mp_ui_screen_props), .title = "Gallery"});
+  behind(ui);
+  mp_ui_image_viewer(ui, "viewer", &open, 340, &index, shown_long_detail, NULL,
+                     &(mp_ui_image_viewer_props){.size = sizeof(mp_ui_image_viewer_props)});
+  mp_ui_screen_end(ui, NULL);
+}
+
 static void shown_failed(mp_ui *ui, unsigned index, mp_ui_viewer_image *out, void *user) {
   shown(ui, index, out, user);
   out->image = NULL;

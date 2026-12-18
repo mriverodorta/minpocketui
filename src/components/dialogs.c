@@ -8,8 +8,11 @@
 
 void mp_ui__layer_open(mp_ui *ui, const char *key) {
   mp_ui_open(ui, key, 0,
+             /* 2.15.0: 32 px above and below, so a dialog taller than the screen (30 choices) keeps a margin; one that
+              * fits stays centred where it was */
              ST(.dir = MP_UI_DIR_COL, .layer = MP_UI_LAYER_MODAL, .bg = MP_UI_C_SCRIM, .presence = MP_UI_PRESENCE_FADE,
-                .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER, .fg = MP_UI_C_FG, .type = MP_UI_T_SM));
+                .align = MP_UI_ALIGN_CENTER, .justify = MP_UI_ALIGN_CENTER, .py = MP_UI_SP_8, .fg = MP_UI_C_FG,
+                .type = MP_UI_T_SM));
 }
 
 /* True the first time a dialog is declared after it was closed. */
@@ -80,7 +83,7 @@ static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *t
       mp_ui_id id = mp_ui_id_of(ui, "choice", i);
       bool lit = mp_ui_has_focus(ui, id, false);
       mp_ui_open(ui, "choice", i,
-                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM), .pl = MP_UI_SP_2,
+                 ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_ROW_SM), .px = MP_UI_SP_2,
                     .align = MP_UI_ALIGN_CENTER, .focus = MP_UI_FOCUSABLE,
                     .bg = lit ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE, .fg = lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG,
                     .transition = MP_UI__FOCUS_SPRING));
@@ -96,7 +99,9 @@ static bool choices_dialog(mp_ui *ui, const char *key, bool *open, const char *t
         MP_UI_ROW(ui, "glyph", .w = MP_UI_PX(48), .align = MP_UI_ALIGN_CENTER) {
           mp_ui_icon(ui, "icon", glyphs[i], NULL);
         }
-      mp_ui_text(ui, "label", choices[i].label ? choices[i].label : "", ST(.lines = 1));
+      /* 2.15.0: a label longer than the dialog ends in dots inside the highlight (it ran past both) */
+      mp_ui_text(ui, "label", choices[i].label ? choices[i].label : "",
+                 ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
       mp_ui_close(ui);
     }
   }

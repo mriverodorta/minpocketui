@@ -46,6 +46,7 @@ static int check(unsigned n) {
   CHECK(mp_ui_focused(ui) == last);
   CHECK(head.y >= 0 && head.y + head.h == box.y && box.y + box.h <= 720); /* title fixed above, all on screen */
   CHECK(focus.y >= box.y && focus.y + focus.h <= box.y + box.h);          /* the focused choice is in view */
+  CHECK(head.y >= 32 && box.y + box.h <= 720 - 32); /* 2.15.0: a margin above and below, however many choices */
   CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
   mp_ui_destroy(ui);
   return 0;

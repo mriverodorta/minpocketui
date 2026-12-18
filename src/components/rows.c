@@ -140,7 +140,8 @@ bool mp_ui_select_row(mp_ui *ui, const char *key, const char *label, int *value,
   bool *info = mp_ui__row_info(ui, &props);
   mp_ui__row_label(ui, label);
   const char *shown = choices[choice_index(choices, count, *value)].label;
-  mp_ui_text(ui, "value", shown ? shown : "", ST(.lines = 1, .fg = mp_ui__row_value_color(lit, &props)));
+  mp_ui_text(ui, "value", shown ? shown : "",
+             ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .fg = mp_ui__row_value_color(lit, &props)));
   if (*choosing)
     mp_ui_choice_dialog(ui, "choices", choosing, label, value, choices, count);
   mp_ui__row_end(ui, label, &props, info);
@@ -202,7 +203,7 @@ bool mp_ui_nav_row(mp_ui *ui, const char *key, const char *label, const char *va
   uint8_t ink = mp_ui__row_value_color(lit, &props);
   MP_UI_ROW(ui, "trail", .gap = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER, .fg = ink) {
     if (value && *value)
-      mp_ui_text(ui, "value", value, ST(.lines = 1));
+      mp_ui_text(ui, "value", value, ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
     mp_ui_text(ui, "chevron", ">", NULL);
   }
   mp_ui__row_end(ui, label, &props, info);
@@ -240,7 +241,8 @@ void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *
   bool lit = mp_ui__row_begin(ui, key, &props);
   bool *info = mp_ui__row_info(ui, &props);
   mp_ui__row_label(ui, label);
-  mp_ui_text(ui, "value", value ? value : "", ST(.lines = 1, .fg = mp_ui__row_value_color(lit, &props)));
+  mp_ui_text(ui, "value", value ? value : "",
+             ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .fg = mp_ui__row_value_color(lit, &props)));
   mp_ui__row_end(ui, label, &props, info);
 }
 
@@ -278,7 +280,7 @@ void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_u
   case MP_UI_SETTING_ROW_NAV:
     MP_UI_ROW(ui, "trail", .gap = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER, .fg = value_ink) {
       if (p.value_text && *p.value_text)
-        mp_ui_text(ui, "value", p.value_text, ST(.lines = 1));
+        mp_ui_text(ui, "value", p.value_text, ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS));
       mp_ui_text(ui, "chevron", ">", NULL);
     }
     break;
@@ -286,7 +288,7 @@ void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_u
     if (p.value_glyph)
       mp_ui_icon(ui, "glyph", p.value_glyph, ST(.fg = value_ink));
     else if (p.value_text && *p.value_text)
-      mp_ui_text(ui, "value", p.value_text, ST(.lines = 1, .fg = value_ink));
+      mp_ui_text(ui, "value", p.value_text, ST(.lines = 1, .overflow = MP_UI_OVERFLOW_ELLIPSIS, .fg = value_ink));
     break;
   }
   mp_ui_close(ui);

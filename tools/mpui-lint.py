@@ -13,6 +13,8 @@ A finding is allowed on purpose with a comment on its line, or on the line above
 comment then covers the whole statement):
     /* mpui-lint: allow MPUI003 -- the battery outline is drawn to the charger art's exact size */
 A suppression needs a reason after `--`; one without a reason, or one that allows nothing, is itself an error.
+`mpui-lint: allow-file MPUInnn -- why` in a file's first 10 lines covers the whole file (generated content such as
+artwork or an icon family's coverage).
 """
 import fnmatch
 import glob
@@ -45,7 +47,8 @@ RULES = {
                 "a style item that is not a `.field =` designator (C gives it to whatever field comes next)",
                 "name the field; an element index goes to mp_ui_open(ui, key, index, style), not to the style"),
     "MPUI009": ("error", "hand-drawn-art",
-                "a picture drawn by hand: an opaque colour written into pixels, or pixel art spelled out in strings",
+                "a picture drawn by hand: an opaque colour written into pixels, pixel art spelled out in strings, or a bitmap "
+                "typed as a number table",
                 "use a UI 2 icon or component in a theme colour; a missing icon or picture is requested from the "
                 "Minpocket-UI session"),
     "MPUI007": ("error", "bad-suppression",
@@ -55,6 +58,8 @@ RULES = {
 
 STYLE_OPENERS = re.compile(r"\(\s*(?:const\s+)?mp_ui_style\s*\)\s*\{|\bST\s*\(|\bMP_UI_(?:COL|ROW|STACK|BOX)\s*\(")
 SUPPRESS = re.compile(r"mpui-lint:\s*allow\s+([A-Z0-9, ]+?)(?:\s+--\s*(.*?))?\s*(?:\*/|$)")
+# A whole file (generated content: artwork, an icon family's coverage), in its first 10 lines.
+FILE_SUPPRESS = re.compile(r"mpui-lint:\s*allow-file\s+([A-Z0-9, ]+?)(?:\s+--\s*(.*?))?\s*(?:\*/|$)")
 
 
 def strip(source):
@@ -242,17 +247,30 @@ def check_art(path, source, text, spans, found):
                 continue
             line, col = line_col(text, m.start())
             found.append(Finding(path, line, col, "MPUI009", m.group(0).split("|")[-1].strip()))
-    # three or more string literals of only '.' and '#' close together: a bitmap typed by hand
-    rows = [m for m in re.finditer(r'"[.#]{3,}"', source) if text[m.start()] == '"']
+    # three or more string literals of one length close together, each a row of a few symbols with a background
+    # ('.' or ' '): a bitmap typed by hand, in '#' or in palette letters
+    def art_row(body):
+        return (len(body) >= 5 and re.fullmatch(r"[.# a-zA-Z0-9@*+=-]+", body) is not None and
+                "." in body and len(set(body)) <= 8)
+    rows = [m for m in re.finditer(r'"([^"\\\n]*)"', source) if text[m.start()] == '"' and art_row(m.group(1))]
     i = 0
     while i < len(rows):
         j = i
-        while j + 1 < len(rows) and rows[j + 1].start() - rows[j].end() < 16:
+        while (j + 1 < len(rows) and rows[j + 1].start() - rows[j].end() < 16 and
+               len(rows[j + 1].group(1)) == len(rows[i].group(1))):
             j += 1
         if j - i >= 2:
             line, col = line_col(source, rows[i].start())
             found.append(Finding(path, line, col, "MPUI009", "%d rows of pixel art" % (j - i + 1)))
         i = j + 1
+    # a bitmap as a number table: an array named for pixels, art, icons or glyphs with 64 or more numbers
+    for m in re.finditer(r"\b(?:static\s+)?(?:const\s+)?(?:uint8_t|uint16_t|uint32_t|unsigned\s+char|char)\s+"
+                         r"(\w*(?:pixel|art|icon|glyph|sprite|bitmap|mask)\w*)\s*(?:\[[^]]*\])+\s*=\s*\{", text, re.I):
+        end = balanced(text, m.end() - 1)
+        numbers = len(re.findall(r"\b(?:0x[0-9a-fA-F]+|\d+)[uU]?\b", text[m.end():end]))
+        if numbers >= 64:
+            line, col = line_col(text, m.start())
+            found.append(Finding(path, line, col, "MPUI009", "%s: a %d-value bitmap" % (m.group(1), numbers)))
 
 
 def lint_file(path, display):
@@ -292,8 +310,19 @@ def lint_file(path, display):
 def apply_suppressions(display, source, text, found):
     lines = source.split("\n")
     allowed = {}  # line -> set of codes
+    whole = set()  # codes allowed in the whole file
     out = []
     for number, line in enumerate(lines, 1):
+        for m in FILE_SUPPRESS.finditer(line):
+            codes = [c for c in re.split(r"[ ,]+", m.group(1).strip()) if c]
+            reason = (m.group(2) or "").strip()
+            bad = [c for c in codes if c not in RULES or c == "MPUI007"]
+            if not reason or bad or not codes or number > 10:
+                out.append(Finding(display, number, m.start() + 1, "MPUI007",
+                                   "not in the first 10 lines" if number > 10 else
+                                   "no reason" if not reason else "unknown " + ", ".join(bad)))
+            else:
+                whole.update(codes)
         for m in SUPPRESS.finditer(line):
             codes = [c for c in re.split(r"[ ,]+", m.group(1).strip()) if c]
             reason = (m.group(2) or "").strip()
@@ -305,7 +334,7 @@ def apply_suppressions(display, source, text, found):
             for target in range(number, statement_end_line(text, number) + 1):
                 allowed.setdefault(target, set()).update(codes)
     for f in found:
-        if f.code in allowed.get(f.line, ()):
+        if f.code in allowed.get(f.line, ()) or f.code in whole:
             continue
         out.append(f)
     return out

@@ -23,5 +23,9 @@ static void screen(mp_ui *ui) {
   /* MPUI009: a colour written into pixels, an icon tinted by hand, pixel art in strings */
   pixels[0] = 0xff9ece6au;
   pixels[1] = (alpha << 24) | 0x7aa2f7;
-  static const char *const art[] = {"..##", ".##.", "##.."};
+  static const char *const art[] = {"...##", "..##.", "##..."};
+  static const char cap[3][7] = {"..hffd", "..hlfm", "...hhm"}; /* palette letters */
+  static const uint8_t logo_pixels[64] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1,
+                                          2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3,
+                                          0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3};
 }

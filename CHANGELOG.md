@@ -3,6 +3,14 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- Lint: MPUI009 also finds pixel art written in palette letters on a `.` background and bitmaps typed as number tables
+  (arrays named for pixels, art, icons, glyphs, sprites or masks with 64 or more numbers); a generated file that is
+  content, not UI, says so once with `mpui-lint: allow-file MPUInnn -- why` in its first 10 lines. Tests: the lint
+  check covers both, a whole-file suppression (`tests/lint/generated.h`) and lookalikes that are not art (file
+  extensions, plain tables).
+
 ## 2.13.0 (2026-12-18)
 
 Adds (`MP_UI_FEATURE_STEP_ICON` 48, `MP_UI_FEATURE_ICON_TEXT` 49, symbol node `MINPOCKET_UI_2.13`) and a lint rule.

@@ -20,5 +20,8 @@ static void screen(mp_ui *ui, const mp_ui_image *logo) {
   mp_ui_close(ui);
   uint32_t opaque = colour | 0xff000000u, rgb = argb & 0xffffffu; /* masks are not colours */
   (void)opaque, (void)rgb;
+  static const char *const extensions[] = {".gb", ".gbc", ".gba", ".nes", ".sfc"}; /* short dotted strings: not art */
+  static const unsigned systems[64] = {0}; /* a table that is not named for pixels */
+  (void)extensions, (void)systems;
   (void)root;
 }

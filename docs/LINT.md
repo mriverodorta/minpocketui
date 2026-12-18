@@ -54,7 +54,7 @@ agents.
 | MPUI006 | hand-api-table | warn | UI 2 functions resolved by hand with `dlsym` (one finding per file, with the count) | call `mp_ui_*` directly; a generated loading stub replaces these tables |
 | MPUI007 | bad-suppression | error | a suppression without a reason or for an unknown code | `mpui-lint: allow MPUInnn -- why` |
 | MPUI008 | positional-style-field | error | a style item that is not a `.field =` designator: C gives it to whatever field comes next | name the field; an element index goes to `mp_ui_open(ui, key, index, style)` |
-| MPUI009 | hand-drawn-art | error | a picture drawn by hand: an opaque colour written into pixels outside a style (`0xffRRGGBB`, `alpha << 24 \| 0xRRGGBB`), or pixel art spelled out in rows of `.` and `#` | use a UI 2 icon or component in a theme colour (a step page's `picture_icon`, `mp_ui_icon`); ask the Minpocket-UI session for a missing icon or picture |
+| MPUI009 | hand-drawn-art | error | a picture drawn by hand: an opaque colour written into pixels outside a style (`0xffRRGGBB`, `alpha << 24 \| 0xRRGGBB`), pixel art spelled out in rows of strings (`#`, or palette letters on a `.` background), or a bitmap typed as a number table (an array named for pixels, art, icons, glyphs, sprites or masks with 64 or more numbers) | use a UI 2 icon or component in a theme colour (a step page's `picture_icon`, `mp_ui_icon`); ask the Minpocket-UI session for a missing icon or picture. Generated content (artwork, an icon family's coverage) carries a whole-file suppression |
 
 Styles are the bodies of `(mp_ui_style){...}`, `ST(...)` and the block macros `MP_UI_COL`, `MP_UI_ROW`,
 `MP_UI_STACK` and `MP_UI_BOX` (whose first two arguments are the ui and the key). Comments and strings are ignored.
@@ -90,6 +90,10 @@ The comment covers its own line, or the statement that starts on the next line (
 opens with `{` at the end of the line, only that line). Several codes can be listed (`allow MPUI003, MPUI004 -- ...`).
 A suppression without a reason, or for an unknown code, is itself an error (MPUI007). A suppression is a debt to
 record: when it waits for a component, say which (`-- T165 P3: until UI 2 has a battery gauge`).
+
+A generated file whose content is not UI (artwork, an icon family's coverage, a blend table) is allowed as a whole with
+`mpui-lint: allow-file MPUInnn -- why` in its first 10 lines; its generator writes the line, so a regeneration keeps
+it. Further down, or without a reason, it is an error (MPUI007).
 
 ## In the MinPocket OS build
 

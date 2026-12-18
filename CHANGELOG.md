@@ -3,6 +3,17 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## Unreleased
+
+- WebAssembly build (live Storybook, milestone 1): `cross/wasm32-emscripten.ini` builds the library as a static
+  archive with Emscripten, and `tools/wasm/build.sh` runs that build in a pinned Docker image (Emscripten 7.0.5).
+  Every test passes under Node there, the goldens included. The ABI test is skipped on WebAssembly, which has no
+  shared library. `_POSIX_C_SOURCE` is now set for Emscripten as for Linux.
+- `stories/wasm-host.c` builds the stories as a browser module (`mp-ui-stories-web.js` and `.wasm`): it opens a story,
+  steps it with the page's clock, takes button actions and hands out the repainted frame. All 173 stories draw the
+  same pixels as their pictures. The story driver moved from `runner.c` to `stories/story-run.c`, shared by both.
+  No change to the library or its ABI.
+
 ## 2.15.0 (2026-12-18)
 
 - Stories (T165 phase 2): `stories/` holds 168 named examples of the 65 public components in their real states

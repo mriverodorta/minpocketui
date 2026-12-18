@@ -35,7 +35,7 @@ story_files = files(
 story_index = custom_target('story-index',
   input: story_files, output: 'story-index.c',
   command: [py, files('../tools/gen-stories.py'), '@OUTPUT@', '@INPUT@'])
-mp_ui_stories = executable('mp-ui-stories', 'runner.c', story_index, story_files,
+mp_ui_stories = executable('mp-ui-stories', 'runner.c', 'story-run.c', story_index, story_files,
   include_directories: include_directories('.'),
   dependencies: [minpocket_ui_dep], install: false)
 test('stories', mp_ui_stories, args: ['check'], suite: 'unit')
@@ -46,3 +46,14 @@ test('stories-coverage', py,
 test('stories-lint', py,
   args: [files('../tools/mpui-lint.py'), '--warnings-as-errors', story_files],
   suite: 'unit')
+
+# 2.16.0: the stories as a browser module for the live Storybook (stories/wasm-host.c), on WebAssembly only.
+if host_system == 'emscripten'
+  executable('mp-ui-stories-web', 'wasm-host.c', 'story-run.c', story_index, story_files,
+    include_directories: include_directories('.'),
+    dependencies: [minpocket_ui_dep],
+    link_args: ['-sMODULARIZE=1', '-sEXPORT_ES6=1', '-sEXPORT_NAME=createStories', '-sENVIRONMENT=web,node',
+                '-sALLOW_MEMORY_GROWTH=1', '-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,UTF8ToString,HEAPU8',
+                '-sNODERAWFS=0', '-sFILESYSTEM=0', '-O2'],
+    name_suffix: 'js', install: false)
+endif

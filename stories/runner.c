@@ -10,7 +10,7 @@
  *
  * A story renders at its own size with the default theme. It settles (motion and deferred work finish), runs its
  * script if it has one, and settles again before the layout check and the picture. */
-#include "story.h"
+#include "story-run.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,84 +18,11 @@
 
 enum { MAX_ISSUES = 16 };
 
-struct mp_story_ctx {
-  mp_ui *ui;
-  const mp_story *story;
-  uint64_t now;
-};
-
 typedef struct result {
   int error;
   int issue_count;
   mp_ui_layout_issue issues[MAX_ISSUES];
 } result;
-
-static void declare(mp_ui *ui, void *user) {
-  const mp_story *story = user;
-  MP_UI_COL(ui, "story", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG) {
-    story->declare(ui, NULL);
-  }
-}
-
-static void step_to(mp_story_ctx *c, uint64_t now) {
-  c->now = now;
-  mp_ui_step(c->ui, declare, (void *)c->story, c->now);
-}
-
-/* Steps until the engine is idle (or 3 s of motion), as the golden tests settle a scene. */
-static void settle(mp_story_ctx *c) {
-  int64_t due = mp_ui_step(c->ui, declare, (void *)c->story, c->now);
-  for (int i = 0; i < 300 && due != MP_UI_IDLE && due < 500000; ++i) {
-    c->now += (uint64_t)(due > 0 ? due : 1);
-    due = mp_ui_step(c->ui, declare, (void *)c->story, c->now);
-  }
-}
-
-void mp_story_down(mp_story_ctx *c, mp_ui_action action) {
-  c->now += 1000;
-  mp_ui_input(c->ui, action, true, c->now);
-  step_to(c, c->now);
-}
-
-void mp_story_up(mp_story_ctx *c, mp_ui_action action) {
-  c->now += 1000;
-  mp_ui_input(c->ui, action, false, c->now);
-  step_to(c, c->now);
-  settle(c);
-}
-
-void mp_story_press(mp_story_ctx *c, mp_ui_action action) {
-  mp_story_down(c, action);
-  mp_story_up(c, action);
-}
-
-void mp_story_hold(mp_story_ctx *c, mp_ui_action action, unsigned ms) {
-  mp_story_down(c, action);
-  uint64_t end = c->now + (uint64_t)ms * 1000u;
-  while (c->now < end)
-    step_to(c, c->now + 10000 < end ? c->now + 10000 : end);
-  mp_story_up(c, action);
-}
-
-void mp_story_wait(mp_story_ctx *c, unsigned ms) {
-  uint64_t end = c->now + (uint64_t)ms * 1000u;
-  while (c->now < end)
-    step_to(c, c->now + 33333 < end ? c->now + 33333 : end);
-  settle(c);
-}
-
-mp_ui *mp_story_ui(mp_story_ctx *c) {
-  return c->ui;
-}
-
-static const mp_story *find(const char *id) {
-  for (unsigned i = 0; i < mp_story_count; ++i) {
-    size_t n = strlen(mp_stories[i].component);
-    if (!strncmp(id, mp_stories[i].component, n) && id[n] == '/' && !strcmp(id + n + 1, mp_stories[i].name))
-      return &mp_stories[i];
-  }
-  return NULL;
-}
 
 static int write_ppm(const char *path, const uint32_t *pixels, int w, int h) {
   FILE *f = fopen(path, "wb");
@@ -113,15 +40,9 @@ static int write_ppm(const char *path, const uint32_t *pixels, int w, int h) {
 /* Renders one story; writes the picture when path is set. Returns 0, or -1 when it could not run at all. */
 static int run(const mp_story *story, const char *path, result *r) {
   memset(r, 0, sizeof *r);
-  mp_story_ctx c = {.story = story, .now = 1000000};
-  c.ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = story->width, .height = story->height});
-  if (!c.ui)
+  mp_story_ctx c;
+  if (mp_story__open(&c, story) != 0)
     return -1;
-  settle(&c);
-  if (story->script) {
-    story->script(&c);
-    settle(&c);
-  }
   r->error = mp_ui_last_error(c.ui);
   r->issue_count = mp_ui_layout_issues(c.ui, r->issues, MAX_ISSUES);
   int status = 0;
@@ -218,7 +139,7 @@ int main(int argc, char **argv) {
     return 0;
   }
   if (!strcmp(cmd, "render") && argc == 4) {
-    const mp_story *s = find(argv[2]);
+    const mp_story *s = mp_story__find(argv[2]);
     if (!s) {
       fprintf(stderr, "mp-ui-stories: no story %s\n", argv[2]);
       return 2;
@@ -251,7 +172,7 @@ int main(int argc, char **argv) {
       for (unsigned i = 0; i < mp_story_count; ++i)
         failed |= check(&mp_stories[i]);
     for (int i = 2; i < argc; ++i) {
-      const mp_story *s = find(argv[i]);
+      const mp_story *s = mp_story__find(argv[i]);
       if (!s) {
         fprintf(stderr, "mp-ui-stories: no story %s\n", argv[i]);
         return 2;

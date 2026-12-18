@@ -24,7 +24,7 @@ version_conf = configuration_data({
 add_project_arguments(cc.get_supported_arguments(
   '-Wshadow', '-Wstrict-prototypes', '-Wmissing-prototypes', '-Wformat=2', '-Wvla', '-Wundef'),
   language: 'c')
-if host_system == 'linux'
+if host_system in ['linux', 'emscripten']  # 2.16.0: Emscripten's libc too (strnlen, clock_gettime)
   add_project_arguments('-D_POSIX_C_SOURCE=200809L', language: 'c')
 endif
 # 2.2.0: a static archive for programs that cannot load the system library (MinPocket recovery). Every function and
@@ -93,30 +93,41 @@ core_dep = declare_dependency(link_with: [core_lib, clay_lib], sources: [default
   include_directories: [root_inc, public_inc, src_inc], dependencies: m_dep)
 
 # Public shared library ----------------------------------------------------
-map_file = files('src/libminpocket-ui.map')
-lib_link_args = []
-lib_link_depends = [map_file]
-if host_system == 'darwin'
-  darwin_exports = custom_target('libminpocket-ui.exports',
-    input: map_file, output: 'libminpocket-ui.exports',
-    command: [py, files('tools/abi-check.py'), 'darwin-exports', '@INPUT@', '@OUTPUT@'])
-  lib_link_args += ['-Wl,-exported_symbols_list,' + darwin_exports.full_path()]
-  lib_link_depends += [darwin_exports]
+# 2.16.0: WebAssembly (Emscripten, cross/wasm32-emscripten.ini) has no shared libraries; there the library is the same
+# objects as a static archive, and the stories also build as a browser module (stories/wasm-host.c).
+if host_system == 'emscripten'
+  libminpocket_ui = static_library('minpocket-ui',
+    'src/version.c', 'src/features.c', version_h,
+    include_directories: public_inc,
+    link_whole: [core_lib, clay_lib],
+    dependencies: m_dep,
+    install: false)
 else
-  lib_link_args += ['-Wl,--version-script=' + (meson.current_source_dir() / 'src' / 'libminpocket-ui.map'),
-                    '-Wl,-z,relro', '-Wl,-z,now']  # --no-undefined comes from b_lundef
-endif
+  map_file = files('src/libminpocket-ui.map')
+  lib_link_args = []
+  lib_link_depends = [map_file]
+  if host_system == 'darwin'
+    darwin_exports = custom_target('libminpocket-ui.exports',
+      input: map_file, output: 'libminpocket-ui.exports',
+      command: [py, files('tools/abi-check.py'), 'darwin-exports', '@INPUT@', '@OUTPUT@'])
+    lib_link_args += ['-Wl,-exported_symbols_list,' + darwin_exports.full_path()]
+    lib_link_depends += [darwin_exports]
+  else
+    lib_link_args += ['-Wl,--version-script=' + (meson.current_source_dir() / 'src' / 'libminpocket-ui.map'),
+                      '-Wl,-z,relro', '-Wl,-z,now']  # --no-undefined comes from b_lundef
+  endif
 
-libminpocket_ui = shared_library('minpocket-ui',
-  'src/version.c', 'src/features.c', version_h,
-  include_directories: public_inc,
-  link_whole: [core_lib, clay_lib],
-  dependencies: m_dep,
-  gnu_symbol_visibility: 'hidden',
-  link_args: lib_link_args, link_depends: lib_link_depends,
-  version: version_parts[0], soversion: soversion,
-  darwin_versions: [soversion, version_parts[0]],
-  install: true)
+  libminpocket_ui = shared_library('minpocket-ui',
+    'src/version.c', 'src/features.c', version_h,
+    include_directories: public_inc,
+    link_whole: [core_lib, clay_lib],
+    dependencies: m_dep,
+    gnu_symbol_visibility: 'hidden',
+    link_args: lib_link_args, link_depends: lib_link_depends,
+    version: version_parts[0], soversion: soversion,
+    darwin_versions: [soversion, version_parts[0]],
+    install: true)
+endif
 
 # The same objects as a static archive (option static_library). Static programs link it with
 # `pkg-config --static --libs minpocket-ui` and -static; the public API and its behaviour are the shared library's.

@@ -118,13 +118,16 @@ if get_option('examples')
     args: ['--headless', meson.current_build_dir() / 'hello.ppm'], suite: 'smoke', env: layout_env)
 endif
 
-test('abi', py, args: [files('../tools/abi-check.py'), 'check',
-    '--lib', libminpocket_ui.full_path(),
-    '--map', files('../src/libminpocket-ui.map'),
-    '--include', meson.project_source_root() / 'include',
-    '--soname', host_system == 'darwin' ? 'libminpocket-ui.' + soversion + '.dylib'
-                                        : 'libminpocket-ui.so.' + soversion],
-  depends: libminpocket_ui, suite: 'abi')
+# The exported symbols of the shared library (none on WebAssembly, where the library is a static archive).
+if host_system != 'emscripten'
+  test('abi', py, args: [files('../tools/abi-check.py'), 'check',
+      '--lib', libminpocket_ui.full_path(),
+      '--map', files('../src/libminpocket-ui.map'),
+      '--include', meson.project_source_root() / 'include',
+      '--soname', host_system == 'darwin' ? 'libminpocket-ui.' + soversion + '.dylib'
+                                          : 'libminpocket-ui.so.' + soversion],
+    depends: libminpocket_ui, suite: 'abi')
+endif
 test('tokens', py, args: [files('../tools/gen-tokens.py'), '--check', tokens_json], suite: 'unit')
 test('icons', py, args: [files('../tools/gen-icons.py'), '--check',
     meson.project_source_root() / 'vendor/pixelarticons/svg', files('../icons/glyphs.txt')], suite: 'unit')

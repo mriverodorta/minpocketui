@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: LGPL-2.1-only */
+/* Copyright (C) 2026 Maikel Dorta */
+/* The story driver shared by the native runner (runner.c) and the browser host (wasm-host.c): a story runs in its own
+ * engine at its own size, settles, runs its script and settles again. */
+#ifndef MINPOCKET_UI_STORY_RUN_H
+#define MINPOCKET_UI_STORY_RUN_H
+
+#include "story.h"
+
+struct mp_story_ctx {
+  mp_ui *ui;
+  const mp_story *story;
+  uint64_t now; /* the engine's clock, microseconds */
+};
+
+/* The story inside a root "story" box (BG, FG), as every story is declared. */
+void mp_story__declare(mp_ui *ui, void *story);
+void mp_story__step_to(mp_story_ctx *c, uint64_t now);
+/* Steps until the engine is idle (or 3 s of motion), as the golden tests settle a scene. */
+void mp_story__settle(mp_story_ctx *c);
+/* Creates the engine, settles, runs the script and settles: the state the story's picture shows. 0, or -1. */
+int mp_story__open(mp_story_ctx *c, const mp_story *story);
+const mp_story *mp_story__find(const char *id);
+
+#endif

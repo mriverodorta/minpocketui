@@ -1,6 +1,6 @@
 # 0017: choice cards and step page (2.10.0)
 
-Status: accepted by the owner (2026-12-17) for release 2.10.0, for the MinPocket first-run wizard.
+Status: released in 2.10.0 (2026-12-17), for the MinPocket first-run wizard.
 
 The first-run wizard built two pieces from loose boxes, text and images, which UI 2 does not allow in an OS screen:
 the two big cards of "Where to run" and the page frame every wizard page shares (a header, a centred column, the step

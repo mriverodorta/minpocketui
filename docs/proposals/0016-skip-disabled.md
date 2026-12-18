@@ -1,6 +1,6 @@
 # 0016: focus skips disabled items (2.10.0)
 
-Status: accepted by the owner (2026-12-17) for release 2.10.0, request R23 of the MinPocket first-run wizard.
+Status: released in 2.10.0 (2026-12-17), request R23 of the MinPocket first-run wizard.
 
 Until 2.9.0 a disabled row (switch, slider, select, nav, text field, date/time field, button) was documented as
 "shown, focusable, but does not change". Up/Down stopped on it and the focus block made its muted label hard to read

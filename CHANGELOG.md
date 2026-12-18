@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.10.0 (unreleased)
+## 2.10.0 (2026-12-17)
 
 Adds (`MP_UI_FEATURE_SKIP_DISABLED` 43, `MP_UI_FEATURE_CHOICE_CARDS` 44, `MP_UI_FEATURE_STEP_PAGE` 45,
 `MP_UI_FEATURE_ROW_ACCEPT` 46, symbol node `MINPOCKET_UI_2.10`), with one change of meaning the owner accepted.

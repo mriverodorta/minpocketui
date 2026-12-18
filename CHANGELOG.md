@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## Unreleased
+## 2.15.0 (2026-12-18)
 
 - Stories (T165 phase 2): `stories/` holds 168 named examples of the 65 public components in their real states
   (`stories/story.h`, docs/STORIES.md). `mp-ui-stories` lists, renders and layout-checks them; the tests `stories`

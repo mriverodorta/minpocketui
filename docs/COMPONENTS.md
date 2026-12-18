@@ -709,9 +709,10 @@ if (mp_ui_drawer_begin(ui, "details", &details_open, &(mp_ui_drawer_props){.togg
 ```
 
 It slides in from the right over the `drawer` duration (500 ms since 2.0.0-pre.9, ease-out; none with reduced
-motion) as a modal layer on the translucent `glass` colour, keeps the tray bar's row free at its top, closes with
-Back or `toggle`, and gives focus back at once while it slides out. Content taller than the room is clipped above
-the legend, which stays at the bottom. The `gallery-flow` and `drawer` goldens show them.
+motion) as a modal layer on the opaque `surface` colour (2.17.0; it was the translucent `glass`, through which the
+page's text showed), keeps the tray bar's row free at its top, closes with Back or `toggle`, and gives focus back at
+once while it slides out. Content taller than the room scrolls with Up and Down above the legend, which stays at the
+bottom (2.17.0; it was clipped), when nothing in it takes focus. The `gallery-flow` and `drawer` goldens show them.
 
 ### Compact info rows (2.0.0-pre.9)
 

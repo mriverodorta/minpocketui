@@ -13,6 +13,8 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   left alone.
 - A drawer whose facts are taller than it scrolls them with Up and Down, two list rows a press, when nothing in it
   takes focus; they were cut at the bottom with no way to read them. The scrollbar shows where you are.
+- The drawer is opaque: it sits on the `surface` colour instead of the 80% `glass`, through which the page's text
+  showed behind its facts (owner choice). The `drawer` and `drawer-compact` goldens changed accordingly.
 
 ## 2.16.0 (2026-12-18)
 

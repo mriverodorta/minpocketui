@@ -328,8 +328,8 @@ int main(void) {
   press(ui, &f, MP_UI_ACT_INFO);
   CHECK(f.info_open && f.infos > 0 && !f.hidden);
   render(ui);
-  uint32_t glass = px[(H / 2) * W + W - 20] & 0xffffff; /* the picture shows through the drawer */
-  CHECK(glass != 0xff0000 && (glass >> 16) > 0x40);
+  uint32_t glass = px[(H / 2) * W + W - 20] & 0xffffff; /* 2.17.0: the drawer is opaque: none of the picture */
+  CHECK(glass == 0x1f2335);
   press(ui, &f, MP_UI_ACT_ACCEPT);
   CHECK(f.plays == 1 && !f.hidden);
   press(ui, &f, MP_UI_ACT_SECONDARY); /* the viewer's actions wait behind the drawer */

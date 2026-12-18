@@ -808,8 +808,8 @@ typedef struct mp_ui_grid_tile_props {
 MP_UI_API void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props);
 
 /* Drawer (2.0.0-pre.8, MP_UI_FEATURE_COLLECTIONS): a panel that slides in from the right edge over the page as a
- * modal layer, on the translucent glass colour so what is behind stays in view; the system tray bar's row at its top
- * stays free. Call mp_ui_drawer_begin() on every declaration: it returns true while the drawer is open or sliding
+ * modal layer, on the opaque surface colour (2.17.0; it was the translucent glass colour, through which the page's
+ * text showed behind the facts); the page left of it stays in view; the system tray bar's row at its top stays free. Call mp_ui_drawer_begin() on every declaration: it returns true while the drawer is open or sliding
  * out; then declare its content and call mp_ui_drawer_end(). Right after begin the open element is the drawer's
  * focusable content column: declare the drawer's own actions there first (mp_ui_handles(), mp_ui_took()), then its
  * rows (mp_ui_info_section(), mp_ui_info_field() or any other component). Back (and props->toggle, such as the
@@ -817,7 +817,8 @@ MP_UI_API void mp_ui_grid_tile(mp_ui *ui, const mp_ui_grid_tile_props *props);
  * bar at its bottom is inline. With reduced motion it opens and closes without sliding.
  *
  * 2.0.0-pre.9: it slides over MP_UI_DUR_DRAWER (500 ms by default; it was MP_UI_DUR_BASE), its first frame is no
- * longer drawn fully open, and content taller than the room is clipped above the legend instead of pushing it off. */
+ * longer drawn fully open, and content taller than the room is clipped above the legend instead of pushing it off.
+ * 2.17.0: content taller than the room scrolls with Up and Down when nothing in it takes focus. */
 typedef struct mp_ui_drawer_props {
   uint32_t size;     /* sizeof(mp_ui_drawer_props); 0 is accepted for literals */
   uint8_t width;     /* mp_ui_size; 0 = MP_UI_SZ_DRAWER */

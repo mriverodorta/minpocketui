@@ -1007,7 +1007,8 @@ bool mp_ui_drawer_begin(mp_ui *ui, const char *key, bool *open, const mp_ui_draw
   mp_ui_open(ui, "panel", 0, ST(.dir = MP_UI_DIR_ROW, .w = MP_UI_PX(full), .h = MP_UI_GROW(1)));
   mp_ui_open(ui, "edge", 0, ST(.w = MP_UI_PX(2), .h = MP_UI_GROW(1), .bg = MP_UI_C_BORDER_STRONG));
   mp_ui_close(ui);
-  mp_ui_open(ui, "body", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_GLASS));
+  mp_ui_open(ui, "body", 0, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_SURFACE));
+  /* 2.17.0: opaque surface (was the 80% glass, through which the page's text showed behind the facts; owner) */
   /* The tray bar stays over the drawer's top. */
   mp_ui_open(ui, "tray-room", 0, ST(.w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_TRAY)));
   mp_ui_close(ui);

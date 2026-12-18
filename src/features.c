@@ -54,6 +54,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_STEP_ICON:
   case MP_UI_FEATURE_ICON_TEXT:
   case MP_UI_FEATURE_STATUS_AREA:
+  case MP_UI_FEATURE_BATTERY_METER:
     return true;
   default:
     return false;

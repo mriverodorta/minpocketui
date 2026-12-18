@@ -313,3 +313,40 @@ void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items
   status_bar_body(ui, key, items, count, props);
   ui->builtin_glyphs--;
 }
+
+/* BatteryMeter: the battery art alone, 48 px times a whole scale. */
+static void paint_battery(mp_ui_painter *p, int width, int height, void *user) {
+  (void)height;
+  const mp_ui_battery_meter_props *b = user;
+  if (b->state == MP_UI_STATUS_METER_BLANK)
+    return;
+  const uint32_t *palette = b->palette ? b->palette : storm_palette;
+  uint32_t alert = b->state == MP_UI_STATUS_METER_ALERT ? mp_ui_paint_color(p, MP_UI_C_DANGER) : 0;
+  const uint8_t *glyph = mp_ui__battery_art[b->level < MP_UI__BATTERY_GLYPHS ? b->level : 3];
+  uint8_t row_ink[MP_UI__BATTERY_EDGE * 8];
+  int size = width < (int)sizeof row_ink ? width : (int)sizeof row_ink;
+  for (int row = 0; row < size; ++row) {
+    const uint8_t *src = glyph + (row * MP_UI__BATTERY_EDGE / size) * MP_UI__BATTERY_EDGE;
+    for (int col = 0; col < size; ++col)
+      row_ink[col] = src[col * MP_UI__BATTERY_EDGE / size];
+    paint_row(p, 0, row, row_ink, size, palette, alert);
+  }
+}
+
+void mp_ui_battery_meter(mp_ui *ui, const char *key, const mp_ui_battery_meter_props *props) {
+  if (!ui || !props)
+    return;
+  int scale = props->scale ? props->scale : 1;
+  if (scale > 8)
+    scale = 8;
+  const uint32_t *palette = props->palette ? props->palette : storm_palette;
+  uint32_t h = 2166136261u;
+  uint32_t v[3] = {props->level, props->state, (uint32_t)scale};
+  for (unsigned i = 0; i < 16; ++i)
+    h = (h ^ (i < 3 ? v[i] : palette[i - 3])) * 16777619u;
+  int edge = MP_UI__BATTERY_EDGE * scale;
+  mp_ui_canvas(ui, key ? key : "battery",
+               &(mp_ui_canvas_props){.size = sizeof(mp_ui_canvas_props), .paint = paint_battery,
+                                     .user = (void *)props, .revision = h},
+               ST(.w = MP_UI_PX(edge), .h = MP_UI_PX(edge)));
+}

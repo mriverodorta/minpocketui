@@ -170,6 +170,7 @@ if get_option('examples')
   subdir('examples/picker')
   subdir('examples/search')
   subdir('examples/steps')
+  subdir('examples/charging')
   subdir('examples/markup')
   subdir('examples/app-template')
 endif

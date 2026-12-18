@@ -368,6 +368,25 @@ tray[1] = (mp_ui_status_item){.key = "wifi", .reserved = 1, .visible = 1, .meter
 mp_ui_status_bar(ui, "tray", tray, 2, &(mp_ui_status_bar_props){.glyph_size = 42});
 ```
 
+## BatteryMeter (2.14.0)
+
+The tray's battery on its own, for a screen about the battery such as the charging screen
+(`MP_UI_FEATURE_BATTERY_METER`). It draws the same Pixelarticons art as the status bar's battery meter, at 48 logical
+pixels times `scale` (0 = 1), nearest-neighbour, so it stays the tray's pixel art at any whole size. `level` is the
+filled bars (0-3), `state` is `MP_UI_STATUS_METER_NORMAL`, `_ALERT` (all of it in the danger colour) or `_BLANK`
+(nothing drawn; the meter keeps its place, the off half of a blink), and `palette` the theme's 13 icon colours as the
+tray gets them (NULL = Storm). The host decides each moment's level and blink, as it does for the tray. The art is
+painted at render from props, so keep props and palette valid until the next declaration.
+
+```c
+static mp_ui_battery_meter_props meter;
+meter = (mp_ui_battery_meter_props){.size = sizeof meter, .level = bars, .scale = 4, .palette = icon_palette};
+mp_ui_battery_meter(ui, "battery", &meter);
+```
+
+`examples/charging` is a charging screen built from it (bars stepping up while charging, the danger blink when the
+battery is too low).
+
 ## Setting row (2.0.0-pre.28)
 
 ```c

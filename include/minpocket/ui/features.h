@@ -73,6 +73,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_STEP_ICON = 48,           /* 2.13.0: mp_ui_step_page_props.picture_icon; MP_UI_ICON_CLOCK */
   MP_UI_FEATURE_ICON_TEXT = 49,           /* 2.13.0: mp_ui_icon_text(); MP_UI_LAYOUT_ICON_TEXT; headers keep it */
   MP_UI_FEATURE_STATUS_AREA = 50,         /* 2.14.0: the MP_UI_SZ_STATUS_AREA size token */
+  MP_UI_FEATURE_BATTERY_METER = 51,       /* 2.14.0: mp_ui_battery_meter() */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

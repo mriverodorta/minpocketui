@@ -293,6 +293,19 @@ typedef struct mp_ui_status_bar_props {
 MP_UI_API void mp_ui_status_bar(mp_ui *ui, const char *key, const mp_ui_status_item *items, unsigned count,
                                 const mp_ui_status_bar_props *props);
 
+/* BatteryMeter (2.14.0, MP_UI_FEATURE_BATTERY_METER): the status bar's battery art on its own, for a screen about
+ * the battery (the charging screen). A square of 48 logical pixels times `scale`, nearest-neighbour, so the art stays
+ * the tray's pixel art at any whole size. The host decides each moment's level and blink, as for the tray's meter.
+ * The art is painted at render from props, so keep props (and palette) valid until the next declaration. */
+typedef struct mp_ui_battery_meter_props {
+  uint32_t size;            /* sizeof(mp_ui_battery_meter_props); 0 is accepted for literals */
+  uint8_t level;            /* filled bars 0-3 */
+  uint8_t state;            /* mp_ui_status_meter_state: NORMAL, ALERT (all in danger) or BLANK (keeps its size) */
+  uint8_t scale;            /* 48 px times scale; 0 = 1 */
+  const uint32_t *palette;  /* the theme's 13 icon colours 0xRRGGBB, as the tray's meter_palette; NULL = Storm */
+} mp_ui_battery_meter_props;
+MP_UI_API void mp_ui_battery_meter(mp_ui *ui, const char *key, const mp_ui_battery_meter_props *props);
+
 /* ---- Backdrop (MP_UI_FEATURE_OVERLAYS): a blurred copy of the screen below a modal, as the MinPocket power dialog
  * and task switcher show it. The host captures the screen once when the modal opens and passes it here; the
  * component copies it, blurs the copy once, and fades the blurred copy in over the sharp one. ---- */

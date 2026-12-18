@@ -90,8 +90,7 @@ static void update_screen(mp_ui *ui, settings_model *m) {
   bool done = m->update_percent >= 100;
   MP_UI_COL(ui, "update", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG, .fg = MP_UI_C_FG,
             .type = MP_UI_T_SM) {
-    /* mpui-lint: allow MPUI003 -- T165 P3: these spacers keep the device status bar room until the settings page template replaces them */
-    mp_ui_open(ui, "tray", 0, &(mp_ui_style){.h = MP_UI_PX(52)}); /* the system status bar on the device */
+    mp_ui_open(ui, "tray", 0, &(mp_ui_style){.h = MP_UI_FIXED(MP_UI_SZ_STATUS_AREA)}); /* the system status bar on the device */
     mp_ui_close(ui);
     MP_UI_COL(ui, "body", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
       if (done) {
@@ -128,9 +127,8 @@ void settings_declare(mp_ui *ui, void *user) {
     mp_ui_handles(ui, MP_UI_ACT_BACK, "Back");
     if (mp_ui_took(ui, MP_UI_ACT_BACK))
       m->quit = true;
-    /* mpui-lint: allow MPUI003 -- T165 P3: these spacers keep the device status bar room until the settings page template replaces them */
-    /* The system status bar covers the top 52 px on the device. */
-    MP_UI_ROW(ui, "title", .w = MP_UI_GROW(1), .h = MP_UI_PX(52), .pl = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER,
+    /* The title sits in the band the system status bar covers on the device. */
+    MP_UI_ROW(ui, "title", .w = MP_UI_GROW(1), .h = MP_UI_FIXED(MP_UI_SZ_STATUS_AREA), .pl = MP_UI_SP_6, .align = MP_UI_ALIGN_CENTER,
               .fg = MP_UI_C_FG_MUTED) {
       mp_ui_text(ui, "text", "Settings", NULL);
     }

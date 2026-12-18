@@ -120,6 +120,8 @@ typedef enum mp_ui_size {
   MP_UI_SZ_TRAY,         /* 2.0.0-pre.8: height of the system tray bar's row at the top of the screen */
   MP_UI_SZ_DRAWER,       /* 2.0.0-pre.8: drawer width */
   MP_UI_SZ_FIELD,        /* 2.0.0-pre.13: widest TextField value in a settings row */
+  MP_UI_SZ_STATUS_AREA,  /* 2.14.0: the top band the system status bar covers on the device; a screen's own content
+                          * starts below it (mp_ui_has(MP_UI_FEATURE_STATUS_AREA)) */
   MP_UI_SZ_COUNT_
 } mp_ui_size;
 

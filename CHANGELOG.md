@@ -5,6 +5,9 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
 ## Unreleased
 
+- Size token `status-area` (`MP_UI_SZ_STATUS_AREA`, 52 px): the top band the system status bar covers on the device.
+  A screen that leaves room for the bar uses `MP_UI_FIXED(MP_UI_SZ_STATUS_AREA)` instead of a fixed 52 px; the settings
+  example does. A theme file without it keeps the default. Feature `MP_UI_FEATURE_STATUS_AREA` (50).
 - Lint: MPUI009 also finds pixel art written in palette letters on a `.` background and bitmaps typed as number tables
   (arrays named for pixels, art, icons, glyphs, sprites or masks with 64 or more numbers); a generated file that is
   content, not UI, says so once with `mpui-lint: allow-file MPUInnn -- why` in its first 10 lines. Tests: the lint

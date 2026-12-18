@@ -13,6 +13,8 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   steps it with the page's clock, takes button actions and hands out the repainted frame. All 173 stories draw the
   same pixels as their pictures. The story driver moved from `runner.c` to `stories/story-run.c`, shared by both.
   No change to the library or its ABI.
+- The stories browser module gains `story_settle()` (run the open story until idle, as a script's press does) for the
+  live Storybook's frozen time; after it, the page's clock goes on from where the engine stopped.
 
 ## 2.15.0 (2026-12-18)
 

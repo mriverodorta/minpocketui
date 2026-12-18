@@ -10,6 +10,8 @@
  *   story_width(), story_height()
  *   story_step(now_ms)            runs the open story to the page's clock; ms until it needs a step again, -1 = idle
  *   story_input(action, down, now_ms)  a button (mp_ui_action) pressed or released
+ *   story_settle()                runs the open story until it is idle in its own time, as a script's press does (the
+ *                                 page's frozen-time mode); the page's clock then goes on from there
  *   story_frame()                 RGBA bytes of the frame (width x height x 4), repainted when something changed
  *   story_frame_changed()         1 when the last story_frame() repainted anything
  *   story_issues()                JSON of the layout check and the engine error
@@ -35,7 +37,12 @@ static uint64_t engine_time(double now_ms) {
   if (start_ms < 0)
     start_ms = now_ms;
   double ms = now_ms - start_ms;
-  return start_us + (uint64_t)(ms > 0 ? ms * 1000.0 : 0);
+  uint64_t now = start_us + (uint64_t)(ms > 0 ? ms * 1000.0 : 0);
+  if (now < live.now) { /* the engine ran ahead (story_settle): the page's clock goes on from there */
+    start_us += live.now - now;
+    now = live.now;
+  }
+  return now;
 }
 
 /* JSON string body into json at *at (quotes, backslashes and control characters escaped). */
@@ -117,19 +124,20 @@ EMSCRIPTEN_KEEPALIVE int story_height(void) {
 EMSCRIPTEN_KEEPALIVE double story_step(double now_ms) {
   if (!opened)
     return -1;
-  uint64_t now = engine_time(now_ms);
-  if (now < live.now)
-    now = live.now;
-  live.now = now;
+  live.now = engine_time(now_ms);
   int64_t due = mp_ui_step(live.ui, mp_story__declare, (void *)live.story, live.now);
   return due == MP_UI_IDLE ? -1 : (double)due / 1000.0;
+}
+
+EMSCRIPTEN_KEEPALIVE void story_settle(void) {
+  if (opened)
+    mp_story__settle(&live);
 }
 
 EMSCRIPTEN_KEEPALIVE void story_input(int action, int down, double now_ms) {
   if (!opened || action <= MP_UI_ACT_NONE || action >= MP_UI_ACT_COUNT_)
     return;
-  uint64_t now = engine_time(now_ms);
-  live.now = now > live.now ? now : live.now;
+  live.now = engine_time(now_ms);
   mp_ui_input(live.ui, (mp_ui_action)action, down != 0, live.now);
   mp_ui_step(live.ui, mp_story__declare, (void *)live.story, live.now);
 }

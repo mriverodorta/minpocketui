@@ -27,7 +27,7 @@ void mp_story__settle(mp_story_ctx *c) {
   }
 }
 
-int mp_story__open(mp_story_ctx *c, const mp_story *story) {
+int mp_story__open_before_script(mp_story_ctx *c, const mp_story *story) {
   memset(c, 0, sizeof *c);
   mp_story__actions_clear();
   c->story = story;
@@ -36,6 +36,12 @@ int mp_story__open(mp_story_ctx *c, const mp_story *story) {
   if (!c->ui)
     return -1;
   mp_story__settle(c);
+  return 0;
+}
+
+int mp_story__open(mp_story_ctx *c, const mp_story *story) {
+  if (mp_story__open_before_script(c, story) != 0)
+    return -1;
   if (story->script) {
     story->script(c);
     mp_story__settle(c);
@@ -43,13 +49,46 @@ int mp_story__open(mp_story_ctx *c, const mp_story *story) {
   return 0;
 }
 
+/* While recording: lists the step and returns true (the caller then does nothing). */
+static bool recorded(mp_story_ctx *c, uint8_t kind, mp_ui_action action, unsigned ms) {
+  if (!c->steps)
+    return false;
+  if (c->step_count < c->step_capacity)
+    c->steps[c->step_count] = (mp_story_step){.kind = kind, .action = (uint8_t)action, .ms = ms};
+  ++c->step_count;
+  return true;
+}
+
+unsigned mp_story__record(const mp_story *story, mp_story_step *out, unsigned max) {
+  if (!story->script)
+    return 0;
+  mp_story_ctx c = {.story = story, .steps = out, .step_capacity = max};
+  story->script(&c);
+  return c.step_count;
+}
+
+void mp_story__do(mp_story_ctx *c, const mp_story_step *step) {
+  mp_ui_action action = (mp_ui_action)step->action;
+  switch (step->kind) {
+  case MP_STORY_STEP_PRESS: mp_story_press(c, action); break;
+  case MP_STORY_STEP_DOWN: mp_story_down(c, action); break;
+  case MP_STORY_STEP_UP: mp_story_up(c, action); break;
+  case MP_STORY_STEP_HOLD: mp_story_hold(c, action, step->ms); break;
+  default: mp_story_wait(c, step->ms); break;
+  }
+}
+
 void mp_story_down(mp_story_ctx *c, mp_ui_action action) {
+  if (recorded(c, MP_STORY_STEP_DOWN, action, 0))
+    return;
   c->now += 1000;
   mp_ui_input(c->ui, action, true, c->now);
   mp_story__step_to(c, c->now);
 }
 
 void mp_story_up(mp_story_ctx *c, mp_ui_action action) {
+  if (recorded(c, MP_STORY_STEP_UP, action, 0))
+    return;
   c->now += 1000;
   mp_ui_input(c->ui, action, false, c->now);
   mp_story__step_to(c, c->now);
@@ -57,11 +96,15 @@ void mp_story_up(mp_story_ctx *c, mp_ui_action action) {
 }
 
 void mp_story_press(mp_story_ctx *c, mp_ui_action action) {
+  if (recorded(c, MP_STORY_STEP_PRESS, action, 0))
+    return;
   mp_story_down(c, action);
   mp_story_up(c, action);
 }
 
 void mp_story_hold(mp_story_ctx *c, mp_ui_action action, unsigned ms) {
+  if (recorded(c, MP_STORY_STEP_HOLD, action, ms))
+    return;
   mp_story_down(c, action);
   uint64_t end = c->now + (uint64_t)ms * 1000u;
   while (c->now < end)
@@ -70,6 +113,8 @@ void mp_story_hold(mp_story_ctx *c, mp_ui_action action, unsigned ms) {
 }
 
 void mp_story_wait(mp_story_ctx *c, unsigned ms) {
+  if (recorded(c, MP_STORY_STEP_WAIT, MP_UI_ACT_NONE, ms))
+    return;
   uint64_t end = c->now + (uint64_t)ms * 1000u;
   while (c->now < end)
     mp_story__step_to(c, c->now + 33333 < end ? c->now + 33333 : end);

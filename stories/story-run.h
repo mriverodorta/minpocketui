@@ -9,10 +9,20 @@
 
 #include <stddef.h>
 
+/* One input step of a script (story.h), as mp_story__record lists it. */
+enum { MP_STORY_STEP_PRESS, MP_STORY_STEP_DOWN, MP_STORY_STEP_UP, MP_STORY_STEP_HOLD, MP_STORY_STEP_WAIT };
+typedef struct mp_story_step {
+  uint8_t kind, action; /* MP_STORY_STEP_*, mp_ui_action (none for a wait) */
+  unsigned ms;          /* a hold's or a wait's length */
+} mp_story_step;
+
 struct mp_story_ctx {
   mp_ui *ui;
   const mp_story *story;
   uint64_t now; /* the engine's clock, microseconds */
+  /* While recording (mp_story__record) the script's input is listed here instead of run. */
+  mp_story_step *steps;
+  unsigned step_count, step_capacity;
 };
 
 /* The story inside a root "story" box (BG, FG), as every story is declared. */
@@ -22,6 +32,13 @@ void mp_story__step_to(mp_story_ctx *c, uint64_t now);
 void mp_story__settle(mp_story_ctx *c);
 /* Creates the engine, settles, runs the script and settles: the state the story's picture shows. 0, or -1. */
 int mp_story__open(mp_story_ctx *c, const mp_story *story);
+/* As mp_story__open, but stops before the script: the state a live page plays the script from. */
+int mp_story__open_before_script(mp_story_ctx *c, const mp_story *story);
+/* The script's input steps, in order, without running them (loops unrolled): their count (more than max when they
+ * did not all fit), 0 without a script. */
+unsigned mp_story__record(const mp_story *story, mp_story_step *out, unsigned max);
+/* Runs one step on an open story, as the script would. */
+void mp_story__do(mp_story_ctx *c, const mp_story_step *step);
 const mp_story *mp_story__find(const char *id);
 
 /* The open story's inputs (story.h). clear forgets them all (before a story opens); set gives one a value, also

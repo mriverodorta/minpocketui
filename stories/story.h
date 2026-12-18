@@ -13,7 +13,8 @@
  *
  * The first argument is the public function the story shows, the second the story's name (a C identifier), then
  * the output size in pixels and a one-line summary (a plain string literal). The body declares one frame; it runs
- * every step, so state lives in static variables. A story can press buttons once it has settled:
+ * every step, so state lives in static variables. A story can press buttons once it has settled (a script only
+ * calls the mp_story_* input functions: the live Storybook lists its steps before running them one by one):
  *
  *   MP_STORY_SCRIPT(mp_ui_button, disabled) { mp_story_press(story, MP_UI_ACT_DOWN); }
  *

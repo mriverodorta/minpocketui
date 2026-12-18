@@ -26,6 +26,12 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   its legend, else where focus moved), to `Module.onStoryEvent`; it reads the engine's routing state from
   `src/internal.h`, which only that statically linked module does. Inputs set before `story_open` apply from the
   first frame, as in `render NAME=VALUE`.
+- Story scripts step by step (live Storybook, milestone 5): `stories/story-run.c` can list a script's input steps
+  without running them and run one step at a time; the browser module opens a story before its script
+  (`story_open_before_script`), lists the steps (`story_script`) and runs them (`story_script_step`), so each story's
+  Storybook play function plays its script in the Interactions panel and checks the result. The browser module's
+  frames now carry the real buffer age after a press or settle that ran several steps (only the last step's changes
+  were repainted before).
 - `tools/mpui_stories.py`: `render_draft` and `try_files` compile `stories/story-run.c` with the runner again (the
   MCP draft and try tools broke when the driver moved out of `runner.c`).
 - The stories browser module gains `story_settle()` (run the open story until idle, as a script's press does) for the

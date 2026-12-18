@@ -7,6 +7,10 @@
  *   story_count()                 number of stories
  *   story_info(i)                 JSON of story i (id, component, name, summary, width, height, script)
  *   story_open(id)                0, or -1 (no such story, or no engine)
+ *   story_open_before_script(id)  the same, stopped before the story's script, for a page that plays it
+ *   story_script()                JSON of the script's steps: [{"kind", "button", "action", "ms"}, ...]
+ *   story_script_step(i)          runs step i on the open story as the script would (it settles after a press);
+ *                                 0, or -1
  *   story_width(), story_height()
  *   story_step(now_ms)            runs the open story to the page's clock; ms until it needs a step again, -1 = idle
  *   story_input(action, down, now_ms)  a button (mp_ui_action) pressed or released
@@ -43,8 +47,9 @@ static uint64_t start_us;      /* the engine's clock when the story opened */
 static double start_ms = -1;   /* the page's clock at its first step */
 static uint32_t *argb;
 static uint8_t *rgba;
-static bool repainted, painted; /* painted: the buffer holds a frame (age 1), else unknown (age 0) */
-static char json[4096];
+static bool repainted, painted; /* painted: the buffer holds a frame, else its contents are unknown (age 0) */
+static uint32_t painted_frames;  /* mp_ui_stats.frames at the last render: the buffer's age is the steps since */
+static char json[16384]; /* JSON answers: a long script lists a few dozen steps */
 
 static uint64_t engine_time(double now_ms) {
   if (start_ms < 0)
@@ -180,12 +185,19 @@ static void close_story(void) {
   rgba = NULL;
 }
 
-EMSCRIPTEN_KEEPALIVE int story_open(const char *id) {
+static mp_story_step script[512];
+static unsigned script_count;
+
+static int open_story(const char *id, bool run_script) {
   close_story();
   const mp_story *s = id ? mp_story__find(id) : NULL;
   mp_story__on_action = NULL; /* what the story reports while it settles and runs its script stays out of the log */
-  if (!s || mp_story__open(&live, s) != 0)
+  script_count = 0;
+  if (!s || (run_script ? mp_story__open(&live, s) : mp_story__open_before_script(&live, s)) != 0)
     return -1;
+  script_count = mp_story__record(s, script, sizeof script / sizeof script[0]);
+  if (script_count > sizeof script / sizeof script[0])
+    script_count = sizeof script / sizeof script[0];
   mp_story__on_action = on_result;
   opened = true;
   start_us = live.now;
@@ -198,6 +210,44 @@ EMSCRIPTEN_KEEPALIVE int story_open(const char *id) {
     close_story();
     return -1;
   }
+  return 0;
+}
+
+EMSCRIPTEN_KEEPALIVE int story_open(const char *id) {
+  return open_story(id, true);
+}
+
+EMSCRIPTEN_KEEPALIVE int story_open_before_script(const char *id) {
+  return open_story(id, false);
+}
+
+EMSCRIPTEN_KEEPALIVE const char *story_script(void) {
+  static const char *const kinds[] = {"press", "down", "up", "hold", "wait"};
+  size_t at = 0;
+  put(&at, "[");
+  for (unsigned i = 0; i < script_count; ++i) {
+    char part[128];
+    unsigned a = script[i].action < MP_UI_ACT_COUNT_ ? script[i].action : 0;
+    snprintf(part, sizeof part, "%s{\"kind\": \"%s\", \"button\": \"%s\", \"action\": %u, \"ms\": %u}", i ? ", " : "",
+             kinds[script[i].kind < 5 ? script[i].kind : 4], a ? button_names[a] : "", a, script[i].ms);
+    put(&at, part);
+  }
+  put(&at, "]");
+  return json;
+}
+
+EMSCRIPTEN_KEEPALIVE int story_script_step(int i) {
+  if (!opened || i < 0 || (unsigned)i >= script_count)
+    return -1;
+  const mp_story_step *step = &script[i];
+  mp_ui_id focus_before = mp_ui_focused(live.ui);
+  live.ui->deliver_to = 0;
+  mp_story__actions_clear();
+  holding = true;
+  mp_story__do(&live, step);
+  if (step->kind == MP_STORY_STEP_PRESS || step->kind == MP_STORY_STEP_DOWN || step->kind == MP_STORY_STEP_HOLD)
+    log_press(step->action, focus_before);
+  release_results();
   return 0;
 }
 
@@ -254,7 +304,14 @@ EMSCRIPTEN_KEEPALIVE const uint8_t *story_frame(void) {
   if (!opened)
     return NULL;
   int w = live.story->width, h = live.story->height;
-  mp_ui_target target = {.size = sizeof target, .pixels = argb, .width = w, .height = h, .stride = w, .age = painted ? 1u : 0u};
+  /* A press or a settle runs many steps between two frames: the buffer is as old as all of them (an age of 1
+   * would repaint only the last step's changes). */
+  mp_ui_stats stats = {.size = sizeof stats};
+  uint32_t frames = mp_ui_stats_get(live.ui, &stats) == 0 ? stats.frames : 0;
+  uint32_t age = frames - painted_frames;
+  mp_ui_target target = {.size = sizeof target, .pixels = argb, .width = w, .height = h, .stride = w,
+                         .age = painted && frames ? (age ? age : 1u) : 0u};
+  painted_frames = frames;
   mp_ui_rect rects[MP_UI_MAX_DAMAGE_RECTS];
   int n = mp_ui_render(live.ui, &target, rects, MP_UI_MAX_DAMAGE_RECTS);
   if (n <= 0)

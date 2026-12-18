@@ -18,7 +18,9 @@ MP_STORY(mp_ui_info_section, default, 480, 480, "Two sections of fields: a small
 MP_STORY(mp_ui_info_field, longest, 480, 480, "A value too long for one line wraps within the width; an empty value leaves its label alone") {
   MP_STORY_FRAME(ui) {
     mp_ui_info_section(ui, "section", 0, "FILE");
-    mp_ui_info_field(ui, "field", 0, "Name", "Harbor Lights - Director's Cut (Disc 2 of 3) [Rev A] (Region Free) (Translated)");
+    mp_ui_info_field(ui, "field", 0, mp_story_text("label", "Name"),
+                     mp_story_text("value", "Harbor Lights - Director's Cut (Disc 2 of 3) [Rev A] (Region Free) "
+                                            "(Translated)"));
     mp_ui_info_field(ui, "field", 1, "Note", "");
   }
 }

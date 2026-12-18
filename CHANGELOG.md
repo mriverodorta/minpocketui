@@ -13,6 +13,14 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   steps it with the page's clock, takes button actions and hands out the repainted frame. All 173 stories draw the
   same pixels as their pictures. The story driver moved from `runner.c` to `stories/story-run.c`, shared by both.
   No change to the library or its ABI.
+- Story inputs (live Storybook, milestone 3): `mp_story_text`, `mp_story_bool`, `mp_story_int` and
+  `mp_story_choice` in `stories/story.h` give a story inputs that the Storybook shows as controls; everywhere else
+  they return their defaults, so no picture changed. `mp-ui-stories args` lists them, `render ID OUT NAME=VALUE...`
+  renders a story with some set, and the browser module gains `story_set_arg()` and `story_args()`. 18 stories
+  ask for 43 inputs (texts, switches, numbers and choices of 13 components). The HUD story shows the HUD again
+  when its kind or value changes, as the system does. `docs/STORIES.md` documents them.
+- `tools/mpui_stories.py`: `render_draft` and `try_files` compile `stories/story-run.c` with the runner again (the
+  MCP draft and try tools broke when the driver moved out of `runner.c`).
 - The stories browser module gains `story_settle()` (run the open story until idle, as a script's press does) for the
   live Storybook's frozen time; after it, the page's clock goes on from where the engine stopped.
 

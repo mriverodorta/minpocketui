@@ -3,7 +3,9 @@
 /* mp-ui-stories: lists, renders and layout-checks the component stories (story.h).
  *
  *   mp-ui-stories list                     JSON: every story
- *   mp-ui-stories render ID OUT.ppm        renders one story (ID = component/name); JSON: its layout issues
+ *   mp-ui-stories render ID OUT.ppm [NAME=VALUE...]  renders one story (ID = component/name), its inputs set
+ *                                          (story.h); JSON: its layout issues
+ *   mp-ui-stories args                     JSON: the inputs each story asks for (Storybook controls)
  *   mp-ui-stories render-all DIR           every story to DIR/<component>--<name>.ppm; JSON: all results
  *   mp-ui-stories check [ID...]            renders them (all by default); exit 1 when one has a layout issue or an
  *                                          engine error
@@ -38,8 +40,22 @@ static int write_ppm(const char *path, const uint32_t *pixels, int w, int h) {
 }
 
 /* Renders one story; writes the picture when path is set. Returns 0, or -1 when it could not run at all. */
-static int run(const mp_story *story, const char *path, result *r) {
+static int run(const mp_story *story, const char *path, result *r, char **sets, int set_count) {
   memset(r, 0, sizeof *r);
+  mp_story__args_clear();
+  for (int i = 0; i < set_count; ++i) {
+    char name[64];
+    const char *eq = strchr(sets[i], '=');
+    size_t len = eq ? (size_t)(eq - sets[i]) : 0;
+    if (len > 0 && len < sizeof name) {
+      memcpy(name, sets[i], len);
+      name[len] = '\0';
+    }
+    if (len == 0 || len >= sizeof name || mp_story__set_arg(name, eq + 1) != 0) {
+      fprintf(stderr, "mp-ui-stories: bad input %s (NAME=VALUE)\n", sets[i]);
+      return -1;
+    }
+  }
   mp_story_ctx c;
   if (mp_story__open(&c, story) != 0)
     return -1;
@@ -111,7 +127,7 @@ static void json_result(const mp_story *s, const result *r, int status) {
 
 static int check(const mp_story *s) {
   result r;
-  int status = run(s, NULL, &r);
+  int status = run(s, NULL, &r, NULL, 0);
   if (status == 0 && !r.error && !r.issue_count) {
     printf("ok   %s/%s\n", s->component, s->name);
     return 0;
@@ -138,14 +154,28 @@ int main(int argc, char **argv) {
     fputs("\n]\n", stdout);
     return 0;
   }
-  if (!strcmp(cmd, "render") && argc == 4) {
+  if (!strcmp(cmd, "args") && argc == 2) {
+    static char json[8192];
+    int failed = 0;
+    fputs("{", stdout);
+    for (unsigned i = 0; i < mp_story_count; ++i) {
+      result r;
+      const mp_story *s = &mp_stories[i];
+      int status = run(s, NULL, &r, NULL, 0);
+      failed |= status != 0 || mp_story__args_json(json, sizeof json) != 0;
+      printf("%s\"%s/%s\": %s", i ? ",\n " : "\n ", s->component, s->name, status == 0 ? json : "[]");
+    }
+    fputs("\n}\n", stdout);
+    return failed;
+  }
+  if (!strcmp(cmd, "render") && argc >= 4) {
     const mp_story *s = mp_story__find(argv[2]);
     if (!s) {
       fprintf(stderr, "mp-ui-stories: no story %s\n", argv[2]);
       return 2;
     }
     result r;
-    int status = run(s, argv[3], &r);
+    int status = run(s, argv[3], &r, argv + 4, argc - 4);
     json_result(s, &r, status);
     putchar('\n');
     return status ? 1 : 0;
@@ -158,7 +188,7 @@ int main(int argc, char **argv) {
       char path[1024];
       snprintf(path, sizeof path, "%s/%s--%s.ppm", argv[2], s->component, s->name);
       result r;
-      int status = run(s, path, &r);
+      int status = run(s, path, &r, NULL, 0);
       failed |= status != 0;
       fputs(i ? ",\n " : "\n ", stdout);
       json_result(s, &r, status);
@@ -182,6 +212,7 @@ int main(int argc, char **argv) {
     printf("%u stories, %s\n", argc == 2 ? mp_story_count : (unsigned)(argc - 2), failed ? "FAILED" : "all ok");
     return failed;
   }
-  fprintf(stderr, "usage: mp-ui-stories list | render ID OUT.ppm | render-all DIR | check [ID...]\n");
+  fprintf(stderr, "usage: mp-ui-stories list | args | render ID OUT.ppm [NAME=VALUE...] | render-all DIR | "
+                  "check [ID...]\n");
   return 2;
 }

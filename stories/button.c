@@ -5,7 +5,7 @@
 
 MP_STORY(mp_ui_button, focused, 480, 120, "A button holding focus: the row focus colours, Accept's legend is its label") {
   MP_STORY_FRAME(ui) {
-    mp_ui_button(ui, "restart", "Restart now", NULL);
+    mp_ui_button(ui, "restart", mp_story_text("label", "Restart now"), NULL);
   }
 }
 
@@ -19,7 +19,7 @@ MP_STORY(mp_ui_button, unfocused, 480, 160, "Two buttons: the second, not focuse
 MP_STORY(mp_ui_button, disabled, 480, 160, "A disabled button: muted, never focused, Accept ignored") {
   MP_STORY_FRAME(ui) {
     mp_ui_button(ui, "restart", "Restart now", NULL);
-    mp_ui_button(ui, "update", "Install update", &(mp_ui_row_props){.disabled = true});
+    mp_ui_button(ui, "update", "Install update", &(mp_ui_row_props){.disabled = mp_story_bool("disabled", true)});
   }
 }
 

@@ -20,7 +20,8 @@ MP_STORY(mp_ui_slider_row, value_text, 960, 200, "Value text in place of the per
   static int timeout = 3, level = 2;
   MP_STORY_FRAME(ui) {
     mp_ui_slider_row(ui, "timeout", "Screen timeout", &timeout, 1, 10, 1,
-                     &(mp_ui_row_props){.value_text = "3 minutes", .info = "Turns the screen off after this long."});
+                     &(mp_ui_row_props){.value_text = mp_story_text("value_text", "3 minutes"),
+                                        .info = "Turns the screen off after this long."});
     mp_ui_slider_row(ui, "frame-skip", "Frame skip", &level, 0, 3, 1, &(mp_ui_row_props){.value_text = "Auto"});
   }
 }
@@ -76,7 +77,8 @@ MP_STORY(mp_ui_select_row, longest, 960, 200, "A long label with a long chosen t
   static int mode = 2;
   static const mp_ui_choice modes[] = {{"Integer scaling", 1}, {"Keep aspect ratio", 2}};
   MP_STORY_FRAME(ui) {
-    mp_ui_select_row(ui, "scaling", "Game picture scaling on the built-in screen", &mode, modes, 2, NULL);
+    mp_ui_select_row(ui, "scaling", mp_story_text("label", "Game picture scaling on the built-in screen"), &mode, modes,
+                     2, NULL);
   }
 }
 

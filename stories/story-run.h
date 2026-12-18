@@ -7,6 +7,8 @@
 
 #include "story.h"
 
+#include <stddef.h>
+
 struct mp_story_ctx {
   mp_ui *ui;
   const mp_story *story;
@@ -21,5 +23,12 @@ void mp_story__settle(mp_story_ctx *c);
 /* Creates the engine, settles, runs the script and settles: the state the story's picture shows. 0, or -1. */
 int mp_story__open(mp_story_ctx *c, const mp_story *story);
 const mp_story *mp_story__find(const char *id);
+
+/* The open story's inputs (story.h). clear forgets them all (before a story opens); set gives one a value, also
+ * before the story first asks for it. Values are text: "true"/"false", a number, or a choice's label or index. */
+void mp_story__args_clear(void);
+int mp_story__set_arg(const char *name, const char *value);
+/* The inputs the story asked for, as a JSON array, into out (0, or -1 when it does not fit). */
+int mp_story__args_json(char *out, size_t size);
 
 #endif

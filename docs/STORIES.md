@@ -43,12 +43,37 @@ each settle the frame before they return; `mp_story_ui(story)` gives the `mp_ui`
 Cover the states that matter for the worst case: the longest realistic text, empty, the most items, disabled, busy,
 failed. A story that only shows the common case does not prove a screen will fit.
 
+### Inputs (2.16.0)
+
+A story can ask for inputs where it uses them. The live Storybook (minpocket-ui-storybook) shows them as controls;
+the pictures, the checks and the gallery get the defaults, so a story's picture does not change when it gains one:
+
+```c
+MP_STORY(mp_ui_hud, volume, 560, 120, "The volume Hud shown at 40 percent over a page") {
+  static bool visible = true;
+  MP_STORY_FRAME(ui) {
+    mp_ui_hud(ui, "volume", &visible,
+              &(mp_ui_hud_props){.kind = mp_story_choice("kind", 0, "volume|brightness") ? MP_UI_HUD_BRIGHTNESS
+                                                                                           : MP_UI_HUD_VOLUME,
+                                 .value = mp_story_int("value", 40, 0, 100), .maximum = 100});
+  }
+}
+```
+
+`mp_story_text(name, default)`, `mp_story_bool(name, default)`, `mp_story_int(name, default, min, max)` and
+`mp_story_choice(name, default index, "a|b|c")` return the default unless the viewer set the input. Call them in the
+body every frame; a name is one word, unique in its story (at most 16 per story). Data the library reads after the
+declaration (a status bar's items, image pixels) must still outlive it: keep it in a static and fill it each frame.
+`mp-ui-stories args` lists every story's inputs as JSON, and `render ID OUT.ppm NAME=VALUE...` renders a story with
+some set, with the usual layout check, which is the quick way to try the longest text a control allows.
+
 ## Running them
 
 ```sh
 meson test -C build stories stories-lint stories-coverage
 build/stories/mp-ui-stories check                     # every story, its layout issues
 build/stories/mp-ui-stories render mp_ui_button/disabled out.ppm
+build/stories/mp-ui-stories render mp_ui_hud/volume out.ppm kind=brightness value=90
 python3 tools/mpui_stories.py try stories/new.c --png /tmp/png   # a file not yet in meson.build
 python3 tools/mpui-gallery.py                         # .cache/gallery/index.html
 ```

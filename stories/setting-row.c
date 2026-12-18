@@ -12,18 +12,18 @@ static void boxed(mp_ui *ui, const char *key, const char *label, const mp_ui_set
 
 MP_STORY(mp_ui_setting_row, kinds, 960, 400, "The five kinds from one list: value, nav, switch, slider and select, none focused") {
   MP_STORY_FRAME(ui) {
-    boxed(ui, "value", "Device model",
+    boxed(ui, "value", mp_story_text("label", "Device model"),
           &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_VALUE,
-                                     .value_text = "MinPocket 1"});
+                                     .value_text = mp_story_text("value", "MinPocket 1")});
     boxed(ui, "nav", "Connected network",
           &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_NAV,
-                                     .value_text = "Home-5G"});
+                                     .value_text = mp_story_text("network", "Home-5G")});
     boxed(ui, "switch", "Wi-Fi",
           &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_SWITCH,
-                                     .on = true});
+                                     .on = mp_story_bool("wifi", true)});
     boxed(ui, "slider", "Master volume",
           &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_SLIDER,
-                                     .value = 35, .minimum = 0, .maximum = 100});
+                                     .value = mp_story_int("volume", 35, 0, 100), .minimum = 0, .maximum = 100});
     boxed(ui, "select", "Screen off",
           &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_SELECT,
                                      .value_text = "1 minute"});

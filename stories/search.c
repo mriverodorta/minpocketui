@@ -7,15 +7,17 @@ MP_STORY(mp_ui_search_input, empty, 960, 120, "Empty and not typing: the muted p
   MP_STORY_FRAME(ui) {
     mp_ui_search_input(ui, "input", "",
                        &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props),
-                                                   .placeholder = "Search the library", .count = -1});
+                                                   .placeholder = mp_story_text("placeholder", "Search the library"),
+                                                   .count = -1});
   }
 }
 
 MP_STORY(mp_ui_search_input, typing, 960, 120, "Typing: accent frame and magnifier, a caret after the text, a result count") {
   MP_STORY_FRAME(ui) {
-    mp_ui_search_input(ui, "input", "harbor",
-                       &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props), .active = true,
-                                                   .count = 12});
+    mp_ui_search_input(ui, "input", mp_story_text("text", "harbor"),
+                       &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props),
+                                                   .active = mp_story_bool("active", true),
+                                                   .count = mp_story_int("count", 12, -1, 9999)});
   }
 }
 

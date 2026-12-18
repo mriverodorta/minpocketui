@@ -25,8 +25,9 @@ MP_STORY(mp_ui_info_dialog, short_text, 960, 720, "An info dialog with a short e
             .type = MP_UI_T_SM, .pb = MP_UI_SP_2) {
     storage_screen_begin(ui);
     mp_ui_legend_bar(ui, "legend", &(mp_ui_legend_props){.layout = MP_UI_LEGEND_SLOTS});
-    mp_ui_info_dialog(ui, "info", &open, "Mount card on start",
-                      "Mounts the memory card when the device starts so its games are listed at once.");
+    mp_ui_info_dialog(ui, "info", &open, mp_story_text("title", "Mount card on start"),
+                      mp_story_text("text", "Mounts the memory card when the device starts so its games are listed "
+                                            "at once."));
   }
 }
 

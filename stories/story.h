@@ -16,6 +16,12 @@
  * every step, so state lives in static variables. A story can press buttons once it has settled:
  *
  *   MP_STORY_SCRIPT(mp_ui_button, disabled) { mp_story_press(story, MP_UI_ACT_DOWN); }
+ *
+ * A story can ask for inputs where it uses them; the live Storybook shows them as controls, everything else (the
+ * pictures, the checks, the gallery) gets the defaults:
+ *
+ *   mp_ui_button(ui, "save", mp_story_text("label", "Save"),
+ *                &(mp_ui_row_props){.disabled = mp_story_bool("disabled", false)});
  */
 #ifndef MINPOCKET_UI_STORY_H
 #define MINPOCKET_UI_STORY_H
@@ -45,6 +51,15 @@ void mp_story_up(mp_story_ctx *story, mp_ui_action action);
 void mp_story_hold(mp_story_ctx *story, mp_ui_action action, unsigned ms);
 void mp_story_wait(mp_story_ctx *story, unsigned ms);
 mp_ui *mp_story_ui(mp_story_ctx *story);
+
+/* Inputs (2.16.0): each returns its default unless the viewer set the input; call them in the story body, every
+ * frame. A name is one word, unique in its story; at most MP_STORY_MAX_ARGS per story. mp_story_choice's options are
+ * labels separated by '|' ("value|nav|switch") and it returns the picked index. mp-ui-stories args lists them. */
+enum { MP_STORY_MAX_ARGS = 16 };
+const char *mp_story_text(const char *name, const char *fallback);
+bool mp_story_bool(const char *name, bool fallback);
+int mp_story_int(const char *name, int fallback, int min, int max);
+int mp_story_choice(const char *name, int fallback, const char *options);
 
 typedef struct mp_story {
   const char *component;

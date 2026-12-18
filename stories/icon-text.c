@@ -5,7 +5,7 @@
 
 MP_STORY(mp_ui_icon_text, default, 480, 120, "An icon beside a title in the default type") {
   MP_STORY_FRAME(ui) {
-    mp_ui_icon_text(ui, "title", MP_UI_ICON_WIFI, "Wi-Fi", NULL);
+    mp_ui_icon_text(ui, "title", MP_UI_ICON_WIFI, mp_story_text("text", "Wi-Fi"), NULL);
   }
 }
 

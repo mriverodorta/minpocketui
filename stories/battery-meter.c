@@ -28,13 +28,15 @@ MP_STORY(mp_ui_battery_meter, critical, 480, 160, "A critical battery: all bars 
 }
 
 MP_STORY(mp_ui_battery_meter, charging_screen, 960, 480, "Charging screen: the meter at 4 times the size above the percentage and a hint") {
-  static const mp_ui_battery_meter_props meter = {.level = 2, .scale = 4};
+  mp_ui_battery_meter_props meter = {.level = (uint8_t)mp_story_int("level", 2, 0, 3),
+                                     .scale = (uint8_t)mp_story_int("scale", 4, 1, 6)};
   MP_STORY_FRAME(ui) {
     MP_UI_COL(ui, "middle", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .gap = MP_UI_SP_3, .align = MP_UI_ALIGN_CENTER,
               .justify = MP_UI_ALIGN_CENTER) {
       mp_ui_battery_meter(ui, "meter", &meter);
-      mp_ui_text(ui, "percent", "64%", &(mp_ui_style){.type = MP_UI_T_XL});
-      mp_ui_text(ui, "hint", "Charging. About 1 h 10 min to full.", &(mp_ui_style){.fg = MP_UI_C_FG_MUTED});
+      mp_ui_text(ui, "percent", mp_story_text("percent", "64%"), &(mp_ui_style){.type = MP_UI_T_XL});
+      mp_ui_text(ui, "hint", mp_story_text("hint", "Charging. About 1 h 10 min to full."),
+                 &(mp_ui_style){.fg = MP_UI_C_FG_MUTED});
     }
   }
 }

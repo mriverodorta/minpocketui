@@ -4,12 +4,15 @@
 #include "story.h"
 
 MP_STORY(mp_ui_status_bar, default, 960, 80, "The usual tray: battery meter with its percentage, Wi-Fi meter and the clock") {
-  static const mp_ui_status_item items[] = {
-      {.key = "battery", .text = "78%", .reserve = "100%", .reserved = 1, .visible = 1,
-       .meter = MP_UI_STATUS_METER_BATTERY, .meter_level = 3},
-      {.key = "wifi", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI, .meter_level = 3},
-      {.key = "clock", .text = "12:34", .reserved = 1, .visible = 1},
-  };
+  /* The items stay valid until the next declaration (the meters are painted from them at render): static, filled
+   * each frame from the inputs. */
+  static mp_ui_status_item items[3];
+  items[0] = (mp_ui_status_item){.key = "battery", .text = mp_story_text("battery", "78%"), .reserve = "100%",
+                                 .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_BATTERY,
+                                 .meter_level = (uint8_t)mp_story_int("battery_level", 3, 0, 3)};
+  items[1] = (mp_ui_status_item){.key = "wifi", .reserved = 1, .visible = 1, .meter = MP_UI_STATUS_METER_WIFI,
+                                 .meter_level = (uint8_t)mp_story_int("wifi_level", 3, 0, 3)};
+  items[2] = (mp_ui_status_item){.key = "clock", .text = mp_story_text("clock", "12:34"), .reserved = 1, .visible = 1};
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
     mp_ui_status_bar(ui, "tray", items, sizeof(items) / sizeof(items[0]),
                      &(mp_ui_status_bar_props){.reduced_motion = 1, .glyph_size = 42, .gap = 12});

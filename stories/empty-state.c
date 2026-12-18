@@ -6,8 +6,9 @@
 MP_STORY(mp_ui_empty_state, default, 640, 320, "An empty folder: icon, title and hint centred") {
   MP_STORY_FRAME(ui) {
     mp_ui_empty_state(ui, "empty",
-                      &(mp_ui_empty_state_props){.icon = MP_UI_ICON_FOLDER, .title = "This folder is empty",
-                                                 .hint = "Copy games to the memory card to see them here."});
+                      &(mp_ui_empty_state_props){
+                          .icon = MP_UI_ICON_FOLDER, .title = mp_story_text("title", "This folder is empty"),
+                          .hint = mp_story_text("hint", "Copy games to the memory card to see them here.")});
   }
 }
 

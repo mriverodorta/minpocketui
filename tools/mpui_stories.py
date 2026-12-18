@@ -91,6 +91,14 @@ def stories():
     return json.loads(out)
 
 
+def story_args():
+    """The inputs each story asks for (story.h, 2.16.0): {story id: [{name, type, default, ...}]}."""
+    status, out, err = run_runner(['args'])
+    if status:
+        raise StoryError(err.strip() or 'mp-ui-stories args failed')
+    return json.loads(out)
+
+
 def ppm_to_png(data):
     m = re.match(rb'P6\s+(\d+)\s+(\d+)\s+255\s', data)
     if not m:
@@ -173,7 +181,7 @@ def render_draft(code, width=960, height=720):
         'set +e; D="$C/draft"; rm -f "$D/run" "$D/out.ppm"; '
         'python3 "$S/tools/gen-stories.py" "$D/index.c" "$D/draft.c" >&2 || exit 4; '
         'cc -std=c11 -Wall -Wextra -Wno-unused-parameter -I"$S/stories" -I"$S/include" -I"$C/build/include" '
-        '"$S/stories/runner.c" "$D/index.c" "$D/draft.c" -L"$C/build" -lminpocket-ui -Wl,-rpath,"$C/build" '
+        '"$S/stories/runner.c" "$S/stories/story-run.c" "$D/index.c" "$D/draft.c" -L"$C/build" -lminpocket-ui -Wl,-rpath,"$C/build" '
         '-o "$D/run" 2>"$D/cc.log"; cc=$?; cat "$D/cc.log" >&2; [ $cc = 0 ] || exit 4; '
         '"$D/run" render draft/draft "$D/out.ppm"')
     status, out, err = shell(script, 300)
@@ -298,7 +306,7 @@ def try_files(paths, png_dir=None):
               f'set +e; D={d}; rm -rf "$D"; mkdir -p "$D/png"; '
               f'python3 "$S/tools/gen-stories.py" "$D/index.c" {srcs} || exit 4; '
               'cc -std=c11 -Wall -Wextra -Werror -Wmissing-prototypes -I"$S/stories" -I"$S/include" '
-              f'-I"$C/build/include" "$S/stories/runner.c" "$D/index.c" {srcs} -L"$C/build" -lminpocket-ui '
+              f'-I"$C/build/include" "$S/stories/runner.c" "$S/stories/story-run.c" "$D/index.c" {srcs} -L"$C/build" -lminpocket-ui '
               '-Wl,-rpath,"$C/build" -o "$D/run" || exit 4; '
               '"$D/run" check; st=$?; ' +
               ('"$D/run" render-all "$D/png" >/dev/null; ' if png_dir else '') + 'exit $st')

@@ -6,7 +6,8 @@
 MP_STORY(mp_ui_step_dots, steps, 480, 120, "Five step dots with the third lit, in the footer row left of the legend bar") {
   MP_STORY_FRAME(ui) {
     MP_UI_ROW(ui, "footer", .w = MP_UI_GROW(1), .align = MP_UI_ALIGN_CENTER) {
-      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = 5, .current = 2});
+      mp_ui_step_dots(ui, "steps", &(mp_ui_step_dots_props){.count = (unsigned)mp_story_int("count", 5, 1, 10),
+                                                            .current = (unsigned)mp_story_int("current", 2, 0, 9)});
       mp_ui_open(ui, "space", 0, &(mp_ui_style){.w = MP_UI_GROW(1)});
       mp_ui_close(ui);
       mp_ui_legend_bar(ui, "legend", NULL);

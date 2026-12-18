@@ -12,6 +12,9 @@
  *   story_input(action, down, now_ms)  a button (mp_ui_action) pressed or released
  *   story_settle()                runs the open story until it is idle in its own time, as a script's press does (the
  *                                 page's frozen-time mode); the page's clock then goes on from there
+ *   story_set_arg(name, value)    sets one of the story's inputs (story.h; the Storybook controls) and declares
+ *                                 the story again at its next step; 0, or -1
+ *   story_args()                  JSON of the inputs the open story asks for
  *   story_frame()                 RGBA bytes of the frame (width x height x 4), repainted when something changed
  *   story_frame_changed()         1 when the last story_frame() repainted anything
  *   story_issues()                JSON of the layout check and the engine error
@@ -97,6 +100,7 @@ static void close_story(void) {
 EMSCRIPTEN_KEEPALIVE int story_open(const char *id) {
   close_story();
   const mp_story *s = id ? mp_story__find(id) : NULL;
+  mp_story__args_clear();
   if (!s || mp_story__open(&live, s) != 0)
     return -1;
   opened = true;
@@ -127,6 +131,17 @@ EMSCRIPTEN_KEEPALIVE double story_step(double now_ms) {
   live.now = engine_time(now_ms);
   int64_t due = mp_ui_step(live.ui, mp_story__declare, (void *)live.story, live.now);
   return due == MP_UI_IDLE ? -1 : (double)due / 1000.0;
+}
+
+EMSCRIPTEN_KEEPALIVE int story_set_arg(const char *name, const char *value) {
+  if (!opened || !name || !value || mp_story__set_arg(name, value) != 0)
+    return -1;
+  mp_ui_invalidate(live.ui);
+  return 0;
+}
+
+EMSCRIPTEN_KEEPALIVE const char *story_args(void) {
+  return opened && mp_story__args_json(json, sizeof json) == 0 ? json : "[]";
 }
 
 EMSCRIPTEN_KEEPALIVE void story_settle(void) {

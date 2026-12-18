@@ -35,8 +35,10 @@ MP_STORY(mp_ui_progress_view, running, 960, 720, "A restore running at 62 percen
     mp_ui_progress_view(ui, "progress",
                         &(mp_ui_progress_view_props){.size = sizeof(mp_ui_progress_view_props),
                                                      .state = MP_UI_PROGRESS_RUNNING,
-                                                     .title = "Writing system", .subtitle = "Version 0.1.0",
-                                                     .percent = 62, .hint = "Keep the device on."});
+                                                     .title = mp_story_text("title", "Writing system"),
+                                                     .subtitle = mp_story_text("subtitle", "Version 0.1.0"),
+                                                     .percent = mp_story_int("percent", 62, -1, 100),
+                                                     .hint = mp_story_text("hint", "Keep the device on.")});
   }
 }
 

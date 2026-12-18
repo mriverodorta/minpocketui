@@ -14,9 +14,10 @@ MP_STORY(mp_ui_step_page_begin, done_check, 960, 720, "A finished step: the larg
   static const mp_ui_step_line lines[] = {{"No update available", MP_UI_T_MD, MP_UI_C_FG},
                                           {"MinPocket is up to date", MP_UI_T_SM, MP_UI_C_INFO}};
   mp_ui_step_event ev = MP_UI_STEP_NONE;
-  MP_UI_STEP_PAGE(ui, "page", ev, .title = "Updates", .picture_icon = MP_UI_ICON_CHECK,
-                  .picture_tone = MP_UI_C_SUCCESS, .lines = lines, .line_count = 2, .steps = 4, .step = 2,
-                  .accept = "Next", .back = "Back") {
+  MP_UI_STEP_PAGE(ui, "page", ev, .title = mp_story_text("title", "Updates"), .picture_icon = MP_UI_ICON_CHECK,
+                  .picture_tone = MP_UI_C_SUCCESS, .lines = lines, .line_count = 2,
+                  .steps = (unsigned)mp_story_int("steps", 4, 0, 10), .step = (unsigned)mp_story_int("step", 2, 0, 9),
+                  .accept = mp_story_text("accept", "Next"), .back = mp_story_text("back", "Back")) {
   }
   (void)ev;
 }

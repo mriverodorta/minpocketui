@@ -2,6 +2,8 @@
 /* Copyright (C) 2026 Maikel Dorta */
 #include "story-run.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 void mp_story__declare(mp_ui *ui, void *user) {
@@ -83,4 +85,177 @@ const mp_story *mp_story__find(const char *id) {
       return &mp_stories[i];
   }
   return NULL;
+}
+
+/* ---- inputs (story.h) ---- */
+
+enum { ARG_NONE, ARG_TEXT, ARG_BOOL, ARG_INT, ARG_CHOICE };
+
+typedef struct story_arg {
+  char name[32];
+  int type;              /* ARG_NONE: set before the story asked for it */
+  const char *fallback;  /* ARG_TEXT */
+  int number, min, max;  /* the default (bool, int, choice) and an int's range */
+  const char *options;   /* ARG_CHOICE */
+  bool set;
+  char value[256];
+} story_arg;
+
+static story_arg args[MP_STORY_MAX_ARGS];
+static unsigned arg_count;
+
+void mp_story__args_clear(void) {
+  memset(args, 0, sizeof args);
+  arg_count = 0;
+}
+
+static story_arg *arg_named(const char *name, bool create) {
+  for (unsigned i = 0; i < arg_count; ++i)
+    if (!strcmp(args[i].name, name))
+      return &args[i];
+  if (!create || arg_count == MP_STORY_MAX_ARGS || strlen(name) >= sizeof args[0].name)
+    return NULL;
+  story_arg *a = &args[arg_count++];
+  strcpy(a->name, name);
+  return a;
+}
+
+int mp_story__set_arg(const char *name, const char *value) {
+  story_arg *a = arg_named(name, true);
+  if (!a || strlen(value) >= sizeof a->value)
+    return -1;
+  strcpy(a->value, value);
+  a->set = true;
+  return 0;
+}
+
+static story_arg *asked(const char *name, int type) {
+  story_arg *a = arg_named(name, true);
+  if (a && a->type != ARG_NONE && a->type != type)
+    return NULL; /* one name, two kinds: the default wins */
+  if (a)
+    a->type = type;
+  return a;
+}
+
+const char *mp_story_text(const char *name, const char *fallback) {
+  story_arg *a = asked(name, ARG_TEXT);
+  if (!a)
+    return fallback;
+  a->fallback = fallback;
+  return a->set ? a->value : fallback;
+}
+
+bool mp_story_bool(const char *name, bool fallback) {
+  story_arg *a = asked(name, ARG_BOOL);
+  if (!a)
+    return fallback;
+  a->number = fallback;
+  return a->set ? !strcmp(a->value, "true") || !strcmp(a->value, "1") : fallback;
+}
+
+int mp_story_int(const char *name, int fallback, int min, int max) {
+  story_arg *a = asked(name, ARG_INT);
+  if (!a)
+    return fallback;
+  a->number = fallback;
+  a->min = min;
+  a->max = max;
+  if (!a->set)
+    return fallback;
+  long v = strtol(a->value, NULL, 10);
+  return v < min ? min : v > max ? max : (int)v;
+}
+
+/* The index of label in "a|b|c", or -1. */
+static int option_index(const char *options, const char *label) {
+  size_t n = strlen(label);
+  int i = 0;
+  for (const char *p = options; *p; ++i) {
+    const char *end = strchr(p, '|');
+    size_t len = end ? (size_t)(end - p) : strlen(p);
+    if (len == n && !strncmp(p, label, n))
+      return i;
+    if (!end)
+      break;
+    p = end + 1;
+  }
+  return -1;
+}
+
+int mp_story_choice(const char *name, int fallback, const char *options) {
+  story_arg *a = asked(name, ARG_CHOICE);
+  if (!a)
+    return fallback;
+  a->number = fallback;
+  a->options = options;
+  if (!a->set)
+    return fallback;
+  int i = option_index(options, a->value);
+  if (i < 0 && a->value[0] >= '0' && a->value[0] <= '9')
+    i = atoi(a->value);
+  int count = 1;
+  for (const char *p = options; *p; ++p)
+    count += *p == '|';
+  return i >= 0 && i < count ? i : fallback;
+}
+
+/* Appends to out at *at; false once it does not fit. */
+static bool add(char *out, size_t size, size_t *at, const char *text, bool quoted) {
+  if (quoted && !add(out, size, at, "\"", false))
+    return false;
+  for (const char *p = text; *p; ++p) {
+    unsigned char ch = (unsigned char)*p;
+    char esc[8] = {(char)ch, 0};
+    if (quoted && (ch == '"' || ch == '\\'))
+      snprintf(esc, sizeof esc, "\\%c", ch);
+    else if (quoted && ch < 0x20)
+      snprintf(esc, sizeof esc, "\\u%04x", ch);
+    size_t n = strlen(esc);
+    if (*at + n + 1 >= size)
+      return false;
+    memcpy(out + *at, esc, n);
+    *at += n;
+  }
+  out[*at] = '\0';
+  return !quoted || add(out, size, at, "\"", false);
+}
+
+int mp_story__args_json(char *out, size_t size) {
+  size_t at = 0;
+  bool ok = size > 0 && add(out, size, &at, "[", false);
+  static const char *kinds[] = {"", "text", "bool", "int", "choice"};
+  for (unsigned i = 0, n = 0; ok && i < arg_count; ++i) {
+    const story_arg *a = &args[i];
+    if (a->type == ARG_NONE)
+      continue;
+    char part[96];
+    ok = add(out, size, &at, n++ ? ", {\"name\": " : "{\"name\": ", false) && add(out, size, &at, a->name, true);
+    snprintf(part, sizeof part, ", \"type\": \"%s\", \"default\": ", kinds[a->type]);
+    ok = ok && add(out, size, &at, part, false);
+    if (a->type == ARG_TEXT)
+      ok = ok && add(out, size, &at, a->fallback ? a->fallback : "", true);
+    else {
+      snprintf(part, sizeof part, a->type == ARG_BOOL ? (a->number ? "true" : "false") : "%d", a->number);
+      ok = ok && add(out, size, &at, part, false);
+    }
+    if (a->type == ARG_INT) {
+      snprintf(part, sizeof part, ", \"min\": %d, \"max\": %d", a->min, a->max);
+      ok = ok && add(out, size, &at, part, false);
+    }
+    if (a->type == ARG_CHOICE) {
+      ok = ok && add(out, size, &at, ", \"options\": [", false);
+      for (const char *p = a->options, *end; ok && p; p = end ? end + 1 : NULL) {
+        end = strchr(p, '|');
+        char label[64];
+        size_t len = end ? (size_t)(end - p) : strlen(p);
+        snprintf(label, sizeof label, "%.*s", (int)(len < sizeof label ? len : sizeof label - 1), p);
+        ok = add(out, size, &at, p == a->options ? "" : ", ", false) && add(out, size, &at, label, true);
+      }
+      ok = ok && add(out, size, &at, "]", false);
+    }
+    ok = ok && add(out, size, &at, "}", false);
+  }
+  ok = ok && add(out, size, &at, "]", false);
+  return ok ? 0 : -1;
 }

@@ -22,8 +22,9 @@ MP_STORY(mp_ui_keyboard, typed, 960, 720, "Typing: Accept types the first key: t
                        &(mp_ui_search_input_props){.size = sizeof(mp_ui_search_input_props),
                                                    .placeholder = "Search the library", .active = shown});
     mp_ui_keyboard(ui, "keyboard", &shown, text, sizeof text,
-                   &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props), .confirm = "Results",
-                                           .cancel = "Close"});
+                   &(mp_ui_keyboard_props){.size = sizeof(mp_ui_keyboard_props),
+                                           .confirm = mp_story_text("confirm", "Results"),
+                                           .cancel = mp_story_text("cancel", "Close")});
   }
 }
 MP_STORY_SCRIPT(mp_ui_keyboard, typed) {

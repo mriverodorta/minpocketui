@@ -2008,6 +2008,15 @@ void Clay__OpenTextElement(Clay_String text, Clay_TextElementConfig *textConfig)
     Clay_Dimensions textDimensions = { .width = textMeasured->unwrappedDimensions.width, .height = textConfig->lineHeight > 0 ? (float)textConfig->lineHeight : textMeasured->unwrappedDimensions.height };
     textElement->dimensions = textDimensions;
     textElement->minDimensions = CLAY__INIT(Clay_Dimensions) { .width = textMeasured->minWidth, .height = textDimensions.height };
+    // MinPocket UI (patches/0004): wrapped text inside an element that clips horizontally (a scissor clip, not
+    // drawOnly) may shrink below its longest word, so it wraps at the width it is given; MinPocket UI ends a line
+    // still too wide in "...". Upstream keeps the longest word as the minimum and the text overflows its box.
+    if (textConfig->wrapMode == CLAY_TEXT_WRAP_WORDS && Clay__ElementHasConfig(parentElement, CLAY__ELEMENT_CONFIG_TYPE_CLIP)) {
+        Clay_ClipElementConfig *clip = Clay__FindElementConfigWithType(parentElement, CLAY__ELEMENT_CONFIG_TYPE_CLIP).clipElementConfig;
+        if (clip && clip->horizontal && !clip->drawOnly) {
+            textElement->minDimensions.width = 0;
+        }
+    }
     textElement->childrenOrTextContent.textElementData = Clay__TextElementDataArray_Add(&context->textElementData, CLAY__INIT(Clay__TextElementData) { .text = text, .preferredDimensions = textMeasured->unwrappedDimensions, .elementIndex = context->layoutElements.length - 1 });
     textElement->elementConfigs = CLAY__INIT(Clay__ElementConfigArraySlice) {
             .length = 1,

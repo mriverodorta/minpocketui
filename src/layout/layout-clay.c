@@ -272,8 +272,10 @@ static Clay_ElementDeclaration declaration_for(mp_ui *ui, const mp_ui__node *n, 
   d.cornerRadius = (Clay_CornerRadius){radius, radius, radius, radius};
   if (s->clip || s->shrink) /* shrink: a draw-only clip lets Clay size the box below its children; no scissor */
     d.clip = (Clay_ClipElementConfig){.horizontal = true, .vertical = true, .drawOnly = true};
-  else if (n->kind == MP_UI__NODE_TEXT && s->lines == 1 && s->overflow != MP_UI_OVERFLOW_CLIP)
-    d.clip = (Clay_ClipElementConfig){.horizontal = true}; /* may shrink below its text; ellipsized below */
+  else if (n->kind == MP_UI__NODE_TEXT && (s->lines != 1 || s->overflow != MP_UI_OVERFLOW_CLIP))
+    /* may shrink below its text; ellipsized below. 2.18.1: wrapped text too, so a word wider than the room no longer
+     * widens the box past its parent (a 2-line card caption 270 px wide in 208 px, cut by the card's clip) */
+    d.clip = (Clay_ClipElementConfig){.horizontal = true};
   if (s->scroll) {
     mp_ui__scroll *st = mp_ui__scroll_state(ui, n->id);
     /* Vertical only: a horizontal clip would stop Clay from fitting the rows to the width. */
@@ -662,6 +664,27 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
                      : ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
           text = buffer;
           box.w = face ? mp_ui__face_width(face, text, len, td->fontSize) : len * GLYPH_ADVANCE * td->fontSize;
+        }
+      }
+      if (n->style.lines != 1 && len < (int32_t)sizeof(buffer) - 4) {
+        /* 2.18.1: a wrapped line wider than its box (a word longer than the room) ends in "..." within the box;
+         * with overflow clip it stays cut and the layout check reports it */
+        mp_ui_rect own;
+        int32_t ink = len; /* the line's own glyphs: Clay's line box may count a trailing space */
+        while (ink > 0 && text[ink - 1] == ' ')
+          --ink;
+        int ink_w = face ? mp_ui__face_width(face, text, ink, td->fontSize)
+                         : count_codepoints(text, ink) * GLYPH_ADVANCE * td->fontSize;
+        if (mp_layout__element_box(layout, n->id, &own) == 0 && box.x + ink_w > own.x + own.w) {
+          if (n->style.overflow == MP_UI_OVERFLOW_CLIP)
+            ui->nodes[node_index].lines_cut = true;
+          else if (text != buffer) {
+            int avail = own.x + own.w - box.x;
+            len = face ? face_cut(face, td->fontSize, text, len, avail, true, buffer, (int32_t)sizeof(buffer))
+                       : ellipsize_more(text, len, GLYPH_ADVANCE * td->fontSize, avail, buffer, (int32_t)sizeof(buffer));
+            text = buffer;
+            box.w = face ? mp_ui__face_width(face, text, len, td->fontSize) : len * GLYPH_ADVANCE * td->fontSize;
+          }
         }
       }
       if (n->style.lines == 1 && n->style.overflow != MP_UI_OVERFLOW_CLIP && n->parent >= 0) {

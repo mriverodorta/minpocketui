@@ -98,6 +98,24 @@ MP_STORY(mp_ui_shelf_card_view, longest, 960, 720, "A caption far too long for t
 
 MP_STORY_SCRIPT(mp_ui_shelf_card_view, longest) { mp_story_press(story, MP_UI_ACT_RIGHT); }
 
+static void long_word_card(mp_ui *ui, const mp_ui_shelf_card *card, void *user) {
+  (void)user;
+  static const char *const titles_long_word[] = {"001 Legend of the Extraordinarily Long Game Title", "Sky Post",
+                                                 "Supercalifragilisticexpialidocious Adventures"};
+  mp_ui_shelf_card_view(ui, card,
+                        &(mp_ui_shelf_card_props){.size = sizeof(mp_ui_shelf_card_props), .image = art(card->index),
+                                                  .caption = titles_long_word[card->index % 3]});
+}
+
+MP_STORY(mp_ui_shelf_card_view, long_word, 960, 720, "Captions with a word wider than the card wrap at the card and end in dots (2.18.1)") {
+  static unsigned focused;
+  static bool done;
+  shelf_home(ui, 3, &focused, long_word_card,
+             &(mp_ui_shelf_props){.size = sizeof(mp_ui_shelf_props), .accept = "Play"}, &done);
+}
+
+MP_STORY_SCRIPT(mp_ui_shelf_card_view, long_word) { mp_story_press(story, MP_UI_ACT_RIGHT); }
+
 MP_STORY(mp_ui_shelf_card_view, no_picture, 960, 720, "Cards whose pictures are not available yet: the placeholder with the caption") {
   static unsigned focused;
   static bool done;

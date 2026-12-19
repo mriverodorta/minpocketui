@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.18.1 (2026-12-18)
+
+- Wrapped text with a word wider than its box no longer widens the box past its parent. Clay kept the longest word
+  as the text's minimum width, so a two-line shelf caption in a clipped card was laid out 270 px wide in 208 px, wrapped
+  at 270 and cut by the card without dots or a layout-check issue. Wrapped text now clips horizontally like one-line
+  text (Clay patch 0004: inside a scissor clip a wrapped text may shrink below its longest word), wraps at its box,
+  and a line still wider than the box ends in "..." (with `overflow` clip it stays cut and the layout check reports it).
+- Info field: a long word is broken where the layout's whole-advance width fits, not the shorter ink width; a piece
+  one pixel per scale too wide wrapped again and left a blank line (template list-with-details, its Path).
+- Story `mp_ui_shelf_card_view/long_word` keeps it: captions with a word wider than the card.
+- No API or ABI change; the symbols are identical to 2.18.0.
+
 ## 2.18.0 (2026-12-18)
 
 - Loading stub (`libminpocket-ui-stub.a`, `<minpocket/ui/stub.h>`, pkg-config `minpocket-ui-stub`, docs/STUB.md;

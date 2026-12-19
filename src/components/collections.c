@@ -1121,6 +1121,13 @@ void mp_ui_info_fact(mp_ui *ui, const char *key, unsigned index, const char *lab
 /* 2.15.0: text with a line break inside every word wider than width (logical pixels), after the last letter that
  * fits, so a path or a code without spaces wraps like the rest; text itself when no word needs one (or it is longer
  * than out holds). */
+/* A piece's width as the layout counts it: whole advances (2.18.1; the ink width is a pixel per scale shorter, so a
+ * piece that just fitted by ink wrapped again in the layout and left a blank line). */
+static int piece_px(const mp_ui *ui, const char *piece, uint8_t type) {
+  int px = mp_ui__text_px(ui, piece, type);
+  return px && !mp_ui__face_of(ui) ? px + mp_ui_theme_type_scale(ui->theme, type) : px;
+}
+
 static const char *break_long_words(const mp_ui *ui, const char *text, int width, uint8_t type, char *out,
                                     size_t size) {
   size_t len = text ? strlen(text) : 0;
@@ -1139,7 +1146,7 @@ static const char *break_long_words(const mp_ui *ui, const char *text, int width
     if (!wide) {
       memcpy(piece, s, word);
       piece[word] = '\0';
-      wide = mp_ui__text_px(ui, piece, type) > width;
+      wide = piece_px(ui, piece, type) > width;
     }
     for (size_t start = 0; start < word;) {
       size_t fit = word;
@@ -1153,7 +1160,7 @@ static const char *break_long_words(const mp_ui *ui, const char *text, int width
             break;
           memcpy(piece, s + start, after - start);
           piece[after - start] = '\0';
-          if (fit > start && mp_ui__text_px(ui, piece, type) > width)
+          if (fit > start && piece_px(ui, piece, type) > width)
             break;
           fit = next = after;
         }

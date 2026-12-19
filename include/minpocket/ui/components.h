@@ -95,6 +95,11 @@ MP_UI_API bool mp_ui_button(mp_ui *ui, const char *key, const char *label, const
 /* A read-only row with a value. */
 MP_UI_API void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *value,
                                const mp_ui_row_props *props);
+/* A usage row (2.19.0, MP_UI_FEATURE_USAGE_ROW): a value row ("82.1 of 119 GB") with a full-width bar under it
+ * filled to percent (clamped to 0-100), for space used on a card, a partition or a quota. Focus, Info and disabled
+ * as mp_ui_value_row(), under the same key; the bar is the box (key, 1) after it, in the same parent. */
+MP_UI_API void mp_ui_usage_row(mp_ui *ui, const char *key, const char *label, const char *value, int percent,
+                               const mp_ui_row_props *props);
 
 /* ---- Setting row (2.0.0-pre.28, MP_UI_FEATURE_SETTING_ROW): a row of the family above drawn from a given state,
  * not focusable and reading no input, for hosts that handle the input themselves (a markup `setting` node inside a

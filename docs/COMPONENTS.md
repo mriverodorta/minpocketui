@@ -73,6 +73,7 @@ or its dialog has focus. `mp_ui_row_props`:
 | `mp_ui_switch_row(ui, key, label, &on, props)` | switch | Accept "Toggle"; Left off, Right on |
 | `mp_ui_nav_row(ui, key, label, value, props)` | optional value and `>` | Accept "Open"; returns `true` once when opened |
 | `mp_ui_value_row(ui, key, label, value, props)` | read-only value | Info only |
+| `mp_ui_usage_row(ui, key, label, value, percent, props)` | read-only value, a full-width bar under it | Info only |
 
 **Disabled items are skipped (2.10.0, `MP_UI_FEATURE_SKIP_DISABLED`, proposal 0016).** A disabled row, field or button
 is not focusable: Up/Down go past it to the next enabled element, a focus request on it is refused, and when the
@@ -80,6 +81,19 @@ focused one becomes disabled focus moves to the nearest enabled element in its f
 before it) instead of the first element of the screen. A disabled row's Info can no longer be opened, so say on the
 screen why it is disabled. Before 2.10.0 a disabled row was focusable. Lists and grids learn which rows or tiles are
 disabled from `props.enabled` (below); `mp_ui_list_item_props.disabled` only dims.
+
+## Usage row (2.19.0)
+
+```c
+mp_ui_usage_row(ui, "games", "Games card", "82.1 of 119 GB", 69, NULL);
+mp_ui_usage_row(ui, "system", "System", "1.9 of 2.0 GB", 95, NULL);
+```
+
+Space used on a card, a partition or a quota (`MP_UI_FEATURE_USAGE_ROW`; owner's sketch A, T167): a value row with the
+amount on the right, and under it a bar as wide as the row, filled to `percent` (clamped to 0-100). The row is a
+value row under the same key, so it is focused, given Info and disabled the same way; the bar is the box `(key, 1)`
+right after it in the same parent and takes no focus. Put the numbers in `value` ("82.1 of 119 GB"); the bar only
+shows the share.
 
 ## Button (2.5.0)
 

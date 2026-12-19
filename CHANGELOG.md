@@ -3,6 +3,13 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.19.0 (2026-12-19)
+
+- Usage row (`mp_ui_usage_row()`, `MP_UI_FEATURE_USAGE_ROW` = 54, symbol node `MINPOCKET_UI_2.19`; owner's sketch A,
+  T167): a value row with the amount ("82.1 of 119 GB") and a full-width bar under it filled to a percentage, for
+  space used on a card, a partition or a quota. Focus, Info and disabled as a value row, under the same key; the bar
+  is the box (key, 1). Test usage-row, stories default and edges, docs/COMPONENTS.md.
+
 ## 2.18.1 (2026-12-18)
 
 - Wrapped text with a word wider than its box no longer widens the box past its parent. Clay kept the longest word

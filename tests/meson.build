@@ -27,6 +27,7 @@ test('step-page', executable('test-step-page', 'test-step-page.c', dependencies:
 test('layout-check', executable('test-layout-check', 'test-layout-check.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('icon-text', executable('test-icon-text', 'test-icon-text.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('battery-meter', executable('test-battery-meter', 'test-battery-meter.c', dependencies: minpocket_ui_dep), suite: 'unit')
+test('usage-row', executable('test-usage-row', 'test-usage-row.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('choice-dialog', executable('test-choice-dialog', 'test-choice-dialog.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('id-churn', executable('test-id-churn', 'test-id-churn.c', dependencies: minpocket_ui_dep), suite: 'unit')
 test('datetime', executable('test-datetime', 'test-datetime.c', dependencies: minpocket_ui_dep), suite: 'unit')

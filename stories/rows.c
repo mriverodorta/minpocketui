@@ -177,6 +177,25 @@ MP_STORY(mp_ui_value_row, info_disabled, 960, 220, "A value row with Info (Y) an
   }
 }
 
+MP_STORY(mp_ui_usage_row, default, 960, 400, "Space used: a value row with the amount and a full-width bar under it, the first one focused") {
+  MP_STORY_FRAME(ui) {
+    mp_ui_usage_row(ui, "games", "Games card", "82.1 of 119 GB", 69, NULL);
+    mp_ui_usage_row(ui, "system", "System", "1.9 of 2.0 GB", 95, NULL);
+    mp_ui_usage_row(ui, "data", "Data", "0.4 of 5.4 GB", 7, NULL);
+    mp_ui_usage_row(ui, "apps", "Apps", "312 of 1024 MB", 30, NULL);
+  }
+}
+
+MP_STORY(mp_ui_usage_row, edges, 960, 400, "Empty, full, out-of-range values clamped, the longest label and a disabled row") {
+  MP_STORY_FRAME(ui) {
+    mp_ui_usage_row(ui, "empty", "New card", "0 of 256 GB", 0, NULL);
+    mp_ui_usage_row(ui, "full", "Screenshots quota", "500 of 500 MB", 140, NULL);
+    mp_ui_usage_row(ui, "long", "Cartridge saves and states on the games card", "118.9 of 119.0 GB", 99,
+                    &(mp_ui_row_props){.info = "Saves and states of every game on the card."});
+    mp_ui_usage_row(ui, "gone", "Second card", "Not inserted", -1, &(mp_ui_row_props){.disabled = true});
+  }
+}
+
 MP_STORY(mp_ui_value_row, longest, 960, 160, "The longest label and value: neither overflows the row") {
   MP_STORY_FRAME(ui) {
     mp_ui_value_row(ui, "path", "Cartridge saves and states folder", "/storage/games/saves/states", NULL);

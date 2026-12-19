@@ -202,3 +202,8 @@ MINPOCKET_UI_2.14 {
   global:
     mp_ui_battery_meter;
 } MINPOCKET_UI_2.13;
+
+MINPOCKET_UI_2.19 {
+  global:
+    mp_ui_usage_row;
+} MINPOCKET_UI_2.14;

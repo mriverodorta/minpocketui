@@ -246,6 +246,17 @@ void mp_ui_value_row(mp_ui *ui, const char *key, const char *label, const char *
   mp_ui__row_end(ui, label, &props, info);
 }
 
+/* 2.19.0: the value row, then its bar as the box (key, 1) after it (owner's sketch A, T167). */
+void mp_ui_usage_row(mp_ui *ui, const char *key, const char *label, const char *value, int percent,
+                     const mp_ui_row_props *props) {
+  if (!ui)
+    return;
+  mp_ui_value_row(ui, key, label, value, props);
+  mp_ui_open(ui, key, 1, ST(.dir = MP_UI_DIR_COL, .w = MP_UI_GROW(1)));
+  mp_ui_progress(ui, "bar", percent < 0 ? 0 : percent > 100 ? 100 : percent, ST(.w = MP_UI_GROW(1)));
+  mp_ui_close(ui);
+}
+
 /* ---- Setting row (2.0.0-pre.28): the same rows, drawn from a given state, for hosts that handle the input ---- */
 
 void mp_ui_setting_row(mp_ui *ui, const char *key, const char *label, const mp_ui_setting_row_props *props_in) {

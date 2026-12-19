@@ -207,3 +207,14 @@ MINPOCKET_UI_2.19 {
   global:
     mp_ui_usage_row;
 } MINPOCKET_UI_2.14;
+
+MINPOCKET_UI_2.20 {
+  global:
+    mp_ui_curve_at;
+    mp_ui_get_animations;
+    mp_ui_loop;
+    mp_ui_set_ambient_idle;
+    mp_ui_set_animations;
+    mp_ui_time_ms;
+    mp_ui_tween;
+} MINPOCKET_UI_2.19;

@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.20.0 (unreleased)
+
+- Motion engine core (proposal 0018 milestone 1, `MP_UI_FEATURE_MOTION_ENGINE` = 55, symbol node
+  `MINPOCKET_UI_2.20`). Standard curves (`mp_ui_curve`, `mp_ui_curve_at()`). `mp_ui_tween()`: a value that moves to
+  its target along a curve after a delay, for sequences and staggered arrivals. `mp_ui_loop()`: ambient loops at
+  30 fps, dropping to 10 fps after the ambient idle time without input (`mp_ui_set_ambient_idle()`, 1 minute by
+  default). The Animations setting (`mp_ui_set_animations()`, `mp_ui_get_animations()`): Off stands ambient loops
+  still on their phase-0 frame while functional motion keeps running. `mp_ui_time_ms()`. Nothing asks for frames once
+  motion has settled. Test motion-engine (values at fixed instants), docs/MOTION.md.
+
 ## 2.19.0 (2026-12-19)
 
 - Usage row (`mp_ui_usage_row()`, `MP_UI_FEATURE_USAGE_ROW` = 54, symbol node `MINPOCKET_UI_2.19`; owner's sketch A,

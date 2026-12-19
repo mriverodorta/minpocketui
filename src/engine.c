@@ -57,6 +57,7 @@ mp_ui *mp_ui_create(const mp_ui_config *config) {
   ui->height = c.height;
   ui->scale = scale;
   ui->theme = c.theme ? c.theme : mp_ui_theme_default();
+  ui->ambient_idle_ms = 60000;
   ui->layout_check = mp_ui__layout_check_mode(getenv("MP_UI_LAYOUT_CHECK"));
   ui->node_capacity = max_elements;
   ui->nodes = calloc((size_t)max_elements, sizeof(*ui->nodes));

@@ -293,6 +293,13 @@ struct mp_ui {
   uint32_t external;      /* 2.8.0: MP_UI_EXTERNAL_* (mp_ui_set_external(); 2.0.0-pre.15 set_external_pictures) */
   bool animating_paint;   /* a transition or presence fade is running: lay out again next frame */
   bool animating_declare; /* an mp_ui_animate() value is moving: declare again next frame */
+  /* 2.20.0 motion engine core */
+  uint8_t animations;        /* mp_ui_animations */
+  bool ambient;              /* an mp_ui_loop() was declared in the last declaration */
+  uint32_t ambient_idle_ms;  /* 30 -> 10 fps after this long without input (0: never) */
+  uint64_t ambient_next_us;  /* when the next ambient frame is due */
+  uint64_t first_us;         /* now_us of the first step (engine time 0) */
+  uint64_t last_input_us;    /* last pressed input (0: none yet, counts from the first step) */
 
   /* layer cache (render.c) */
   mp_ui__layer layers[MP_UI__LAYERS];
@@ -321,6 +328,7 @@ void mp_ui__route(mp_ui *ui, uint8_t action);
 bool mp_ui__focus_fixup(mp_ui *ui); /* after a declaration; true when focus changed */
 void mp_ui__snapshot(mp_ui *ui);    /* after layout: keep what routing needs */
 void mp_ui__repeat(mp_ui *ui, uint64_t now_us, int64_t *next_due_us);
+int64_t mp_ui__ambient_frame_us(const mp_ui *ui);
 int32_t mp_ui__find_node(const mp_ui *ui, mp_ui_id id);
 /* The focused element for legends: the focus outside modal layers when the
  * caller is not in one (its opener), else the focus itself. */

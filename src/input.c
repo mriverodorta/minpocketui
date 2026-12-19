@@ -55,6 +55,7 @@ int mp_ui_input(mp_ui *ui, mp_ui_action action, bool pressed, uint64_t now_us) {
     ui->held[action].down = false;
     return 0;
   }
+  ui->last_input_us = now_us; /* ambient motion back to full rate */
   if (ui->held[action].down && is_direction((uint8_t)action))
     return 0; /* the host's own key repeat: the engine repeats directions itself */
   ui->held[action].down = true;

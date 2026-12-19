@@ -206,3 +206,132 @@ float mp_ui_animate(mp_ui *ui, const char *key, unsigned index, float target, mp
   ui->animating_declare = true;
   return a->from + (a->to - a->from) * p;
 }
+
+/* ---- 2.20.0 motion engine core (proposal 0018) ---- */
+
+void mp_ui_set_animations(mp_ui *ui, mp_ui_animations mode) {
+  uint8_t m = mode == MP_UI_ANIMATIONS_OFF ? MP_UI_ANIMATIONS_OFF : MP_UI_ANIMATIONS_ON;
+  if (ui && ui->animations != m) {
+    ui->animations = m;
+    ui->invalidated = true;
+  }
+}
+
+mp_ui_animations mp_ui_get_animations(const mp_ui *ui) {
+  return ui && ui->animations == MP_UI_ANIMATIONS_OFF ? MP_UI_ANIMATIONS_OFF : MP_UI_ANIMATIONS_ON;
+}
+
+void mp_ui_set_ambient_idle(mp_ui *ui, uint32_t idle_ms) {
+  if (ui)
+    ui->ambient_idle_ms = idle_ms;
+}
+
+uint64_t mp_ui_time_ms(const mp_ui *ui) {
+  if (!ui || !ui->first_us || ui->now_us < ui->first_us)
+    return 0;
+  return (ui->now_us - ui->first_us) / 1000u;
+}
+
+int64_t mp_ui__ambient_frame_us(const mp_ui *ui) {
+  uint64_t since = ui->last_input_us ? ui->last_input_us : ui->first_us;
+  bool idle = ui->ambient_idle_ms && ui->now_us >= since && ui->now_us - since >= (uint64_t)ui->ambient_idle_ms * 1000u;
+  return idle ? 100000 : 33333;
+}
+
+float mp_ui_curve_at(mp_ui_curve curve, float t) {
+  if (!(t > 0.0f))
+    return 0.0f;
+  if (t >= 1.0f)
+    return 1.0f;
+  float u = 1.0f - t;
+  switch (curve) {
+  case MP_UI_CURVE_EASE_OUT: /* cubic out */
+    return 1.0f - u * u * u;
+  case MP_UI_CURVE_EASE_IN: /* cubic in */
+    return t * t * t;
+  case MP_UI_CURVE_EASE_IN_OUT: /* cubic in-out */
+    return t < 0.5f ? 4.0f * t * t * t : 1.0f - 4.0f * u * u * u;
+  case MP_UI_CURVE_EMPHASIZED: /* quintic out: most of the way early, a long settle */
+    return 1.0f - u * u * u * u * u;
+  case MP_UI_CURVE_LINEAR:
+  default:
+    return t;
+  }
+}
+
+typedef struct tweened {
+  float from, to;
+  uint64_t start_us; /* when the target changed */
+  uint32_t delay_ms, duration_ms;
+  uint8_t curve;
+} tweened;
+
+static float tween_value(const mp_ui *ui, const tweened *w, bool *done) {
+  if (ui->reduced_motion || !w->start_us) {
+    *done = true;
+    return w->to;
+  }
+  uint64_t begin = w->start_us + (uint64_t)w->delay_ms * 1000u;
+  if (ui->now_us < begin) {
+    *done = false;
+    return w->from;
+  }
+  uint64_t t = ui->now_us - begin;
+  if (!w->duration_ms || t >= (uint64_t)w->duration_ms * 1000u) {
+    *done = true;
+    return w->to;
+  }
+  *done = false;
+  float p = mp_ui_curve_at((mp_ui_curve)w->curve, (float)((double)t / (w->duration_ms * 1000.0)));
+  return w->from + (w->to - w->from) * p;
+}
+
+float mp_ui_tween(mp_ui *ui, const char *key, unsigned index, float target, uint32_t delay_ms, uint32_t duration_ms,
+                  mp_ui_curve curve) {
+  if (!ui || !ui->declaring)
+    return target;
+  mp_ui_id id = mp_ui_id_of(ui, key, index);
+  bool created, done;
+  tweened *w = mp_ui__state_get(ui, mp_ui__hash_bytes(id, "tween", 5), sizeof(*w), &created);
+  if (!w)
+    return target;
+  if (created) {
+    *w = (tweened){.from = target, .to = target};
+    return target;
+  }
+  if (w->to != target) {
+    float at = tween_value(ui, w, &done);
+    w->from = at;
+    w->to = target;
+    w->start_us = ui->now_us ? ui->now_us : 1;
+    w->delay_ms = delay_ms;
+    w->duration_ms = duration_ms;
+    w->curve = (uint8_t)curve;
+  }
+  float v = tween_value(ui, w, &done);
+  if (!done)
+    ui->animating_declare = true;
+  return v;
+}
+
+float mp_ui_loop(mp_ui *ui, const char *key, unsigned index, uint32_t period_ms) {
+  if (!ui || !ui->declaring)
+    return 0.0f;
+  mp_ui_id id = mp_ui_id_of(ui, key, index);
+  bool created;
+  uint64_t *start = mp_ui__state_get(ui, mp_ui__hash_bytes(id, "loop", 4), sizeof(uint64_t), &created);
+  if (!start)
+    return 0.0f;
+  if (created || !*start)
+    *start = ui->now_us ? ui->now_us : 1;
+  if (!period_ms || ui->reduced_motion || ui->animations == MP_UI_ANIMATIONS_OFF) {
+    *start = 0; /* standing still: start over when it runs again */
+    return 0.0f;
+  }
+  if (!ui->ambient && ui->ambient_next_us <= ui->now_us)
+    ui->ambient_next_us = ui->now_us + (uint64_t)mp_ui__ambient_frame_us(ui);
+  ui->ambient = true;
+  uint64_t t = ui->now_us > *start ? ui->now_us - *start : 0;
+  uint64_t period_us = (uint64_t)period_ms * 1000u;
+  return (float)((double)(t % period_us) / (double)period_us);
+}

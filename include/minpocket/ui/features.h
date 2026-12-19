@@ -77,6 +77,7 @@ typedef enum mp_ui_feature {
   MP_UI_FEATURE_TEXT_CUT = 52,            /* 2.15.0: MP_UI_LAYOUT_TEXT_CUT */
   MP_UI_FEATURE_SHELF_ICON = 53,          /* 2.17.0: mp_ui_shelf_card_props icon, icon_tone and label */
   MP_UI_FEATURE_USAGE_ROW = 54,           /* 2.19.0: mp_ui_usage_row() */
+  MP_UI_FEATURE_MOTION_ENGINE = 55,       /* 2.20.0: motion.h curves, mp_ui_tween(), mp_ui_loop(), Animations setting */
 } mp_ui_feature;
 
 /* Returns true when the loaded library implements the feature. Safe to call

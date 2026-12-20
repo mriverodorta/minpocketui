@@ -1,6 +1,6 @@
 # Proposal 0018: one motion engine for the whole system (2.20.0 and later)
 
-Status: accepted by the owner 2026-12-19 ("Accept, start M1"), with the decisions under "Owner decisions". M1 (engine core) in 2.20.0; M2 onwards not started.
+Status: accepted by the owner 2026-12-19 ("Accept, start M1"), with the decisions under "Owner decisions". M1 (engine core) in 2.20.0; M2 (motion pictures) in progress. The renderer rule (CPU or GPU per frame) was added by the owner on 2026-12-19 after the device measurements below.
 
 Owner brief (2026-12-19): an animation engine in the SDK for every subtle animation in the system, not only the Home
 selector. It must cover:
@@ -30,15 +30,19 @@ buffer on the CPU at 30 fps:
 - Tuned version: about 2.9 ms per frame, for one small selector only, and outside the presenter.
 
 Every screen that wants motion would repeat that work and that mistake. The engine makes motion a declared property
-that the presenter runs on the GPU. Screens never paint frames themselves.
+that the presenter runs. Screens never paint frames themselves, and the engine, not the screen, decides whether the
+CPU or the GPU draws a frame's motion (see "Where motion is drawn").
 
 ## Principles (the standards this follows)
 
-1. **Animate what the compositor can do.** Opacity, position, scale and clip of a level or a picture, and palette
-   and shader parameters of a picture, are applied by the GPU at compose time. They never repaint a pixel on the CPU.
+1. **Animate what the compositor can do.** Opacity, position, scale and clip of a level or a picture are applied by
+   the GPU at compose time. They never repaint a pixel on the CPU.
    - This is the same rule as the web's "animate transform and opacity only" and Android's and Core Animation's
      render-thread properties.
-   - A CPU repaint per frame is a bug (0014 already says so for `mp_ui_invalidate`).
+   - A CPU repaint of the UI level per frame is a bug (0014 already says so for `mp_ui_invalidate`).
+   - Motion pictures (palette cycling and the effects) are the one exception with a choice: the engine draws them on
+     the CPU or the GPU per frame by the rule in "Where motion is drawn". Either path draws only the motion
+     pictures' own pixels; the UI level is not repainted.
 2. **Time, not frames.** Every animation is a function of a monotonic time given to `mp_ui_step()`:
    - a dropped frame never slows the motion down;
    - a clock change never breaks it (owner rule: monotonic waits);
@@ -68,9 +72,10 @@ that the presenter runs on the GPU. Screens never paint frames themselves.
 8. **Budgeted and measured.**
    - Each animation kind has a CPU and GPU budget checked by the host bench and on the device.
    - Power is measured against the CPU baseline of T167. The proposal is judged by the watts, not by the looks alone.
-9. **CPU fallback is "still".** Where there is no GPU (recovery, early boot, the CPU path of the presenter),
-   ambient loops show their still frame and only the functional motion of today's engine runs. No CPU path for
-   ambient animation is kept.
+9. **The cheaper renderer draws.** A small amount of motion costs less on the CPU, a large amount less on the GPU
+   (measured, "Where motion is drawn"). The engine picks per frame; both paths give the same picture. Where there is
+   no GPU (recovery, early boot), motion within the CPU budget still runs on the CPU and the rest shows its still
+   frame.
 
 ## What the engine provides
 
@@ -150,6 +155,40 @@ small JSON range file. The T167 generators become the first users. The format is
   buffer on an overlay plane, so the display controller composes it and the full 960x720 compose stops. The overlay
   plane carries the tray and HUD today. This is only an experiment, kept if it saves measurable power.
 
+## Where motion is drawn (owner, 2026-12-19)
+
+**Rule.** For each frame the engine adds up the pixels of every motion picture that is moving (its on-screen box):
+- **Up to 90,000 px** (about two 300x150 selectors, or four Home sidebar items of 288x68): the **CPU** draws them,
+  only the pixels that change, straight into the frame. The GPU does no motion work, so it can sleep.
+- **Above 90,000 px**, or when the CPU motion work of the last second averaged over **8 ms per frame**: the **GPU**
+  draws them, all in the frame's one GPU job, through the presenter's partial frames.
+- **Hysteresis:** the engine switches only when the area crosses the line by 20 % (CPU to GPU above 90,000 px, back
+  to the CPU below 72,000 px), and at most once a second, so a list scrolling past the line does not flip back and
+  forth.
+- **GPU clock while motion runs: 400 MHz at most.** The OS caps the Mali at its 400 MHz operating point while
+  ambient motion is on the GPU and restores the normal 800 MHz ceiling when it stops (games, RetroArch, video and
+  screen transitions lift the cap while they run). The 400 MHz floor the launcher already sets stays.
+- Screens and themes never choose; the rule lives in the engine and the presenter. Both paths render the same
+  picture (the device check compares them pixel by pixel), so a switch is invisible.
+
+**Why: measured on the MP1** (Mali-G52 at 400 MHz floor, battery only, brightness 11, 30 fps vsync, every run
+1,800 frames on time; power is above the still screen of the same run):
+
+| Scene | Animated px | CPU | GPU |
+|---|---|---|---|
+| One selector (geode, grove, marquee) | 45,000 | +27 to +36 mW | +52 to +90 mW |
+| 8 sidebar items at once | 156,672 | +127 mW, 48 % of one core (15.5 ms per frame) | +181 mW uncapped (GPU ramped to ~613 MHz); **+150 mW capped at 400 MHz** (13.6 ms per frame, CPU idle) |
+
+- A GPU job costs about 2 ms however little it draws (profiled: a plain fill alone 2.1 ms, the colour
+  cycling 2.6-3.1 ms, an empty flush 0.01 ms). One draw per job instead of four, a one-pass shader and an overlay
+  plane did not lower it. So a small picture is cheaper on the CPU.
+- CPU work grows with the animated area: at 8 sidebar items it already takes half of one core (15.5 of every 33 ms)
+  and would miss 30 fps at about twice that. The GPU's cost hardly grows with more motion and leaves the CPU free
+  for Home, input, audio and game launches.
+- The line sits between the two measured points: well below the 8-item load where the CPU is near its frame budget,
+  and above one selector where the CPU is clearly cheaper. It is re-measured when the motion kinds or the renderer
+  change.
+
 ## Measuring it
 
 The T167 CPU stand-in run is the baseline:
@@ -171,7 +210,7 @@ power is at or below the CPU baseline. The report gives both numbers per scene.
 | 4 | Selection art on lists, rails and cards everywhere | Layout check 0 issues; budgets in the bench |
 | 5 | GPU transforms of levels and pictures; push, cross-fade and shared-element transitions | Screen change at 30 fps with no CPU repaint frames; first frame no slower than today |
 | 6 | Flipbook, parametric effects, layer transform loops; Storybook timeline | Stories play; budgets in the bench |
-| 7 | Optional: overlay-plane experiment | Kept only with a measured power gain and owner yes |
+| 7 | Optional: overlay-plane experiment | Done 2026-12-19: no power gain, not kept |
 
 Each milestone ends with a device measurement and the owner's review. New public API goes into new map nodes, and
 features are announced with `mp_ui_has()`.
@@ -184,6 +223,8 @@ features are announced with `mp_ui_has()`.
 3. Ambient loops drop to 10 fps after 1 minute without input.
 4. Palette cycling blends between steps for smooth 30 fps.
 5. The Home sidebar comes first after the engine core.
+6. Motion is drawn by the cheaper renderer: the CPU up to 90,000 animated px, the GPU above, with the GPU capped at
+   400 MHz while ambient motion runs ("Where motion is drawn").
 
 Still open: the default on a new device (On proposed).
 
@@ -192,4 +233,4 @@ Still open: the default on a new device (On proposed).
 - No app-supplied shaders and no scripting: effects come from the engine's reviewed list.
 - No GPU text: text stays on the CPU, as decided in 0014.
 - No video-style animations (decoded clips) in UI pictures. A clip is a media item for the media path, not motion.
-- No CPU animation fallback: without a GPU, motion is still.
+- No CPU repaint of the UI level for motion: only motion pictures' own pixels are drawn, by the rule above.

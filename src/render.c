@@ -1123,6 +1123,7 @@ static void run_declare(mp_ui *ui, mp_ui_declare_fn declare, void *user) {
     ui->declare_changed = false;
     ui->animating_declare = false;
     ui->ambient = false;
+    ui->ambient_pictures = false;
     ui->watch_count = 0;
     ui->declaring = true;
     declare(ui, user);
@@ -1279,7 +1280,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
     if (frame_us < next_due)
       next_due = frame_us;
   }
-  if (ui->ambient) { /* ambient loops: 30 fps, 10 fps after the idle time without input */
+  if (ui->ambient || ui->ambient_pictures) { /* ambient motion: 30 fps, 10 fps after the idle time without input */
     if (now_us >= ui->ambient_next_us)
       ui->ambient_next_us = now_us + (uint64_t)mp_ui__ambient_frame_us(ui);
     int64_t due = (int64_t)(ui->ambient_next_us - now_us);

@@ -37,6 +37,63 @@ static void declare(mp_ui *ui, void *user) {
 
 static int64_t step(mp_ui *ui, model *m, uint64_t t_ms) { return mp_ui_step(ui, declare, m, 1000000u + t_ms * 1000u); }
 
+/* Motion pictures (MP_UI_FEATURE_MOTION_PICTURES) */
+static uint32_t still_px[16 * 8];
+static bool show_picture = true;
+static void declare_picture(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+    if (show_picture) {
+      mp_ui_image still = {.pixels = still_px, .width = 16, .height = 8, .stride = 16, .opaque = true};
+      mp_ui_picture_props props = {.size = sizeof props, .image = &still, .handle = 7, .motion = MP_UI_MOTION_LOOP};
+      mp_ui_picture(ui, "sel", &props, &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_PX(16), .h = MP_UI_PX(8)});
+    }
+  }
+}
+static int64_t pstep(mp_ui *ui, uint64_t t_ms) { return mp_ui_step(ui, declare_picture, NULL, 1000000u + t_ms * 1000u); }
+static uint32_t declares(mp_ui *ui) { mp_ui_stats st = {.size = sizeof st}; mp_ui_stats_get(ui, &st); return st.declares; }
+
+static int motion_pictures(void) {
+  CHECK(mp_ui_has(MP_UI_FEATURE_MOTION_PICTURES));
+  mp_ui_config cfg = {.size = sizeof cfg, .width = 160, .height = 120};
+  mp_ui *ui = mp_ui_create(&cfg);
+  CHECK(ui);
+  mp_ui_set_external(ui, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_LEVELS);
+  CHECK(pstep(ui, 0) == 33333);
+  CHECK(mp_ui_motion_pictures(ui));
+  mp_ui_placed_picture pic[4] = {{0}};
+  CHECK(mp_ui_level_pictures(ui, 0, pic, 4) == 1 && pic[0].handle == 7);
+  uint32_t ms = 99;
+  CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == 1 && ms == 0);
+  uint32_t d0 = declares(ui);
+  CHECK(pstep(ui, 34) == 33333); /* a frame without declaring */
+  CHECK(pstep(ui, 1000) == 33333);
+  CHECK(declares(ui) == d0);
+  CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == 1 && ms == 1000);
+  CHECK(pstep(ui, 61000) == 100000); /* no input for a minute: 10 fps */
+  mp_ui_input(ui, MP_UI_ACT_UP, true, 1000000u + 61010u * 1000u);
+  mp_ui_input(ui, MP_UI_ACT_UP, false, 1000000u + 61020u * 1000u);
+  CHECK(pstep(ui, 61100) == 33333);
+  /* Animations Off: still frame, no frames */
+  mp_ui_set_animations(ui, MP_UI_ANIMATIONS_OFF);
+  CHECK(pstep(ui, 62000) == MP_UI_IDLE);
+  CHECK(!mp_ui_motion_pictures(ui));
+  CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == 0 && ms == 0);
+  mp_ui_set_animations(ui, MP_UI_ANIMATIONS_ON); /* starts over */
+  CHECK(pstep(ui, 63000) == 33333);
+  CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == 1 && ms == 0);
+  CHECK(pstep(ui, 63500) == 33333 && mp_ui_picture_motion(ui, pic[0].id, &ms) == 1 && ms == 500);
+  /* gone: no frames, unknown id */
+  show_picture = false;
+  mp_ui_invalidate(ui);
+  CHECK(pstep(ui, 64000) == MP_UI_IDLE);
+  CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == -1 && ms == 0);
+  CHECK(mp_ui_picture_motion(NULL, 1, &ms) == -1);
+  CHECK(!mp_ui_motion_pictures(NULL));
+  mp_ui_destroy(ui);
+  return 0;
+}
+
 int main(void) {
   CHECK(mp_ui_has(MP_UI_FEATURE_MOTION_ENGINE));
   CHECK(mp_ui_has(MP_UI_FEATURE_MOTION));
@@ -178,6 +235,8 @@ int main(void) {
   CHECK(mp_ui_loop(ui, "x", 0, 100) == 0.0f);
 
   mp_ui_destroy(ui);
+  if (motion_pictures())
+    return 1;
   puts("motion engine: ok");
   return 0;
 }

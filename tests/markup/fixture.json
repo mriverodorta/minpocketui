@@ -14,7 +14,7 @@
          "background": "panel", "padding": [8, 8, 16, 16], "gap": 8, "clip": true,
          "navigation": {"right": {"target": "games", "return": true}, "up": "none", "down": "none"}, "on": {"accept": "screen:menu"},
          "children": [
-           {"type": "image", "id": "brand", "bind": "asset:logo", "width": 32, "height": 32, "fit": "contain"},
+           {"type": "image", "id": "brand", "bind": "asset:logo", "width": 32, "height": 32, "fit": "contain", "motion": "loop"},
            {"type": "text", "id": "railLabel", "text": "Menu", "font": 14, "lines": 1, "visible": "focus:rail"}]},
         {"type": "column", "id": "details", "x": 70, "y": 24, "width": 540, "height": 200, "gap": 6, "children": [
           {"type": "text", "id": "title", "bind": "home.selected.title", "font": 21, "color": "title", "lines": 1},

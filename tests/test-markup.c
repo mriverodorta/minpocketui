@@ -123,7 +123,9 @@ int main(int argc, char **argv) {
   bool art = false, logo = false, card0 = false;
   for (int i = 0; i < count; ++i) {
     art |= pics[i].handle == 1 && pics[i].mask == MP_UI_MASK_CURVE && pics[i].mask_left == 25;
-    logo |= pics[i].handle == 2;
+    uint32_t ms = 1;
+    logo |= pics[i].handle == 2 && mp_ui_picture_motion(ui, pics[i].id, &ms) == 1; /* 2.20.0: "motion": "loop" */
+    CHECK(pics[i].handle == 2 || mp_ui_picture_motion(ui, pics[i].id, &ms) == 0);
     card0 |= pics[i].handle == 100;
   }
   CHECK(art && logo && card0);

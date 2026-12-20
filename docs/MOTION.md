@@ -67,5 +67,5 @@ declared and Animations are On. Design its phase-0 frame as the still frame: tha
 ## What comes next (proposal 0018)
 
 M1 (2.20.0) is the engine core above. Ambient loops still declare the screen again on each ambient frame. Motion
-pictures (palette cycling and effects drawn by the GPU, M2) change only GPU parameters per frame and need no
+pictures (palette cycling and effects, M2; the engine draws them on the CPU or the GPU by the rule in proposal 0018, "Where motion is drawn") change only GPU parameters per frame and need no
 declaration.

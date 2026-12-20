@@ -43,12 +43,13 @@ FIELDS = {
     'border', 'border_width', 'text_align', 'empty', 'fade_left', 'fade_right', 'fade_top', 'fade_bottom', 'opacity',
     'children', 'item_width', 'item_height', 'item_spacing', 'transition_ms', 'focus_percent', 'anchor',
     'border_when', 'mask', 'opacity_from', 'layer', 'overflow', 'anchor_y', 'background_opacity', 'border_position',
-    'reserve_lines', 'fit_rows', 'icon_fit'}
+    'reserve_lines', 'fit_rows', 'icon_fit', 'motion'}
 # flags word
 F_FOCUSABLE, F_WRAP, F_ABSOLUTE, F_CLIP, F_EDIT, F_FOLLOW, F_UNLESS, F_ITEM = 1, 2, 4, 8, 16, 32, 64, 128
 F_LAST_LINE, F_FOCUS_BORDER, F_CURVED, F_OPACITY_BIND, F_SENTENCE, F_LAYER, F_TEXT_CLIP = 256, 512, 1024, 2048, 4096, 8192, 16384
 F_BOTTOM, F_BG_ALPHA, F_BORDER_OUTSIDE, F_RESERVE_LINES, F_FIT_ROWS = 32768, 65536, 131072, 262144, 524288
 F_ICON_FIT = 1048576
+F_MOTION = 2097152
 
 
 class MarkupError(ValueError):
@@ -303,6 +304,11 @@ class Compiler:
             fail('icon_fit belongs on icons, as true or false')
         if m.get('icon_fit'):
             flags |= F_ICON_FIT
+        # `motion` (2.20.0): an image that keeps moving (a motion picture, mp_ui_picture_props.motion).
+        if m.get('motion', 'none') not in ('none', 'loop') or (m.get('motion', 'none') != 'none' and kind != 'image'):
+            fail('motion belongs on images, as "none" or "loop"')
+        if m.get('motion') == 'loop':
+            flags |= F_MOTION
         if not isinstance(m.get('fit_rows', False), bool):
             fail('Invalid fit_rows')
         if m.get('fit_rows'):

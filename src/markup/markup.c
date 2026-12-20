@@ -33,8 +33,8 @@ enum {
   F_FOCUSABLE = 1, F_WRAP = 2, F_ABSOLUTE = 4, F_CLIP = 8, F_EDIT = 16, F_FOLLOW = 32, F_UNLESS = 64, F_ITEM = 128,
   F_LAST_LINE = 256, F_FOCUS_BORDER = 512, F_CURVED = 1024, F_OPACITY_BIND = 2048, F_SENTENCE = 4096,
   F_LAYER = 8192, F_TEXT_CLIP = 16384, F_BOTTOM = 32768, F_BG_ALPHA = 65536, F_BORDER_OUTSIDE = 131072,
-  F_RESERVE_LINES = 262144, F_FIT_ROWS = 524288, F_ICON_FIT = 1048576,
-  F_ALL = 2097151
+  F_RESERVE_LINES = 262144, F_FIT_ROWS = 524288, F_ICON_FIT = 1048576, F_MOTION = 2097152,
+  F_ALL = 4194303
 };
 enum { M_FIXED, M_GROW, M_FIT, M_PERCENT };
 #define NONE 0xffffffffu
@@ -198,6 +198,8 @@ static bool graph_valid(mp_ui_markup *m) {
                                       m->node[i + 1][W_H_MODE] != M_FIXED || !m->node[i + 1][W_H]))
       return false;
     if ((p[W_FLAGS] & F_CURVED) && (kind != K_IMAGE || p[W_FADE_L] > 90 || p[W_FADE_B] > 40))
+      return false;
+    if ((p[W_FLAGS] & F_MOTION) && kind != K_IMAGE) /* 2.20.0: a motion picture */
       return false;
     if ((p[W_FLAGS] & F_OPACITY_BIND) && !string_ok(m, p[W_EMPTY], 95))
       return false;
@@ -986,6 +988,8 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
     pic.handle = value.picture;
     static const uint8_t fits[4] = {MP_UI_FIT_COVER, MP_UI_FIT_CONTAIN, MP_UI_FIT_STRETCH, MP_UI_FIT_COVER};
     pic.fit = kind == K_ICON ? MP_UI_FIT_CONTAIN : fits[p[W_FIT] & 3];
+    if (p[W_FLAGS] & F_MOTION)
+      pic.motion = MP_UI_MOTION_LOOP;
     if (p[W_FLAGS] & F_CURVED) {
       pic.mask = MP_UI_MASK_CURVE;
       pic.mask_left = (uint8_t)p[W_FADE_L];

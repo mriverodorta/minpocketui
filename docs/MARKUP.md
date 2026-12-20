@@ -84,6 +84,7 @@ Sizes and offsets are pixels of the 960x720 design (logical pixels of the engine
 | `focus` | boolean | focusable (default for collections, shelves, carousels, buttons and controls) |
 | `focus_width`, `focus_height`, `transition_ms` | pixels, ms | the fixed size eases to this size while the node holds focus |
 | `fit`, `mask`, `fade_left/right/top/bottom` | `cover`, `contain`, `stretch`, `cover-pixels`; `edges`, `curved`; 0-100 % | picture fit, mask and fades |
+| `motion` (2.20.0) | `none`, `loop` (images only) | `loop`: a motion picture (`mp_ui_picture_props.motion`, [MOTION.md](MOTION.md)); the host gives its colour cycling, Animations Off shows its still frame |
 | `scroll` | `page`, `follow`, `focus-start` | collection paging; `focus-start`: `MP_UI_SCROLL_Y_START`, the focused child at the column's top |
 | `wrap`, `edit` | boolean | moves wrap around; Left/Right send `$edit.left`/`$edit.right` |
 | `navigation` | `{"up": "id" \| "auto" \| "none" \| {"target": "id", "when": "always", "return": true}}` | explicit moves; `auto` is the engine's spatial move (since 2.0.0-pre.21 a collection, shelf or carousel never leaves by it on Up/Down: a collection wraps, a shelf stays; declare a target to leave); `return` (2.0.0-pre.20) goes back to the node focus came from when it is still there, else to `target` |

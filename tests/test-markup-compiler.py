@@ -80,6 +80,17 @@ node(d, 'home', 'brand')['type'] = 'icon'
 node(d, 'home', 'brand')['icon_fit'] = True
 expect('icon_fit on icon', not rejected(d, 'icon_fit'))
 
+# motion (2.20.0): "loop" on images only.
+d = copy.deepcopy(fixture)
+node(d, 'home', 'title')['motion'] = 'loop'
+expect('motion on text', rejected(d, 'motion belongs on images'))
+d = copy.deepcopy(fixture)
+node(d, 'home', 'brand')['motion'] = 'spin'
+expect('unknown motion', rejected(d, 'motion belongs on images'))
+d = copy.deepcopy(fixture)
+node(d, 'home', 'brand')['motion'] = 'loop'
+expect('motion on image', not rejected(d, 'motion'))
+
 # Unreachable focus: the rail is reached only by the shelf's explicit Left. Without it (and with every other way
 # shut), it cannot be reached; a host action on the shelf, or an auto direction, may reach it again.
 d = copy.deepcopy(fixture)

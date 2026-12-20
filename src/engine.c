@@ -300,7 +300,40 @@ void mp_ui_picture(mp_ui *ui, const char *key, const mp_ui_picture_props *props,
   n->picture.mask = p.mask == MP_UI_MASK_CURVE ? MP_UI_MASK_CURVE : MP_UI_MASK_NONE;
   n->picture.mask_left = p.mask_left > 99 ? 99 : p.mask_left;
   n->picture.mask_inset = p.mask_inset > 49 ? 49 : p.mask_inset;
+  if (p.motion == MP_UI_MOTION_LOOP) {
+    bool created;
+    uint64_t *start = mp_ui__state_get(ui, mp_ui__hash_bytes(n->id, "motion", 6), sizeof(uint64_t), &created);
+    bool moving = !ui->reduced_motion && ui->animations != MP_UI_ANIMATIONS_OFF;
+    if (start && (created || !*start || !moving))
+      *start = moving ? (ui->now_us ? ui->now_us : 1) : 0;
+    n->picture.motion = MP_UI_MOTION_LOOP;
+    n->picture.motion_start_us = start ? *start : 0;
+    if (moving && start) {
+      if (!ui->ambient && !ui->ambient_pictures && ui->ambient_next_us <= ui->now_us)
+        ui->ambient_next_us = ui->now_us + (uint64_t)mp_ui__ambient_frame_us(ui);
+      ui->ambient_pictures = true;
+    }
+  }
 }
+
+int mp_ui_picture_motion(const mp_ui *ui, mp_ui_id id, uint32_t *time_ms) {
+  if (time_ms)
+    *time_ms = 0;
+  if (!ui)
+    return -1;
+  int32_t i = mp_ui__find_node(ui, id);
+  if (i < 0)
+    return -1;
+  const mp_ui__picture *p = &ui->nodes[i].picture;
+  if (p->motion != MP_UI_MOTION_LOOP || !p->motion_start_us || ui->reduced_motion ||
+      ui->animations == MP_UI_ANIMATIONS_OFF)
+    return 0;
+  if (time_ms)
+    *time_ms = ui->now_us > p->motion_start_us ? (uint32_t)((ui->now_us - p->motion_start_us) / 1000u) : 0;
+  return 1;
+}
+
+bool mp_ui_motion_pictures(const mp_ui *ui) { return ui && ui->ambient_pictures; }
 
 void mp_ui_set_external_pictures(mp_ui *ui, bool external) {
   if (ui)

@@ -12,6 +12,10 @@ were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
   default). The Animations setting (`mp_ui_set_animations()`, `mp_ui_get_animations()`): Off stands ambient loops
   still on their phase-0 frame while functional motion keeps running. `mp_ui_time_ms()`. Nothing asks for frames once
   motion has settled. Test motion-engine (values at fixed instants), docs/MOTION.md.
+- Motion pictures (milestone 2, `MP_UI_FEATURE_MOTION_PICTURES` = 56): `mp_ui_picture_props.motion`
+  (`MP_UI_MOTION_LOOP`), `mp_ui_picture_motion()` and `mp_ui_motion_pictures()`: a picture the host keeps moving
+  (colour cycling on its GPU or CPU) with no declaration per frame; Animations Off and reduced motion show its still
+  frame. Markup images take `"motion": "loop"` (tools/mp-ui-markup.py, docs/MARKUP.md).
 
 ## 2.19.0 (2026-12-19)
 

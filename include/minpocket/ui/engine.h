@@ -120,11 +120,25 @@ typedef struct mp_ui_picture_props {
   uint8_t mask;               /* mp_ui_picture_mask */
   uint8_t mask_left;          /* MP_UI_MASK_CURVE: percent of the width left clear of the ellipse, 0-99 */
   uint8_t mask_inset;         /* MP_UI_MASK_CURVE: percent of the height inset at the top and bottom, 0-49 */
+  uint8_t motion;             /* 2.20.0 (MP_UI_FEATURE_MOTION_PICTURES): mp_ui_motion */
 } mp_ui_picture_props;
+/* 2.20.0 (MP_UI_FEATURE_MOTION_PICTURES): a motion picture keeps moving on the host's GPU (proposal 0018): colour
+ * cycling and effects whose pixels the host computes from the picture's time. The engine declares nothing per frame:
+ * while a moving motion picture is declared, mp_ui_step() asks for frames at the ambient rate (motion.h: 30 fps, 10
+ * fps after the ambient idle time) and the host composes each one with mp_ui_picture_motion()'s time. With Animations
+ * Off, reduced motion, or drawn by the CPU (image), it shows its still frame: the image, time 0. */
+typedef enum mp_ui_motion { MP_UI_MOTION_NONE = 0, MP_UI_MOTION_LOOP = 1 } mp_ui_motion;
 /* A FIT size uses the image's own size times the scale, as mp_ui_image_element() does. */
 MP_UI_API void mp_ui_picture(mp_ui *ui, const char *key, const mp_ui_picture_props *props, const mp_ui_style *style);
 /* Off by default. Takes effect from the next layout (call mp_ui_invalidate() to lay out now). */
 MP_UI_API void mp_ui_set_external_pictures(mp_ui *ui, bool external);
+/* 2.20.0: a motion picture's time (id from mp_ui_placed_picture): 1 while it moves, with *time_ms since its motion
+ * started; 0 when it shows its still frame (*time_ms = 0: not a motion picture, Animations Off, reduced motion);
+ * -1 when no element has that id. */
+MP_UI_API int mp_ui_picture_motion(const mp_ui *ui, mp_ui_id id, uint32_t *time_ms);
+/* 2.20.0: true while a moving motion picture is declared: the host composes a frame at each time mp_ui_step()
+ * returns, even when nothing was damaged. */
+MP_UI_API bool mp_ui_motion_pictures(const mp_ui *ui);
 /* A picture of the last layout, for the host's compositor. Boxes and clips are in output pixels (as
  * mp_ui_element_box()); turn them with mp_ui_target_rect() for an oriented target. */
 typedef struct mp_ui_placed_picture {

@@ -213,6 +213,8 @@ MINPOCKET_UI_2.20 {
     mp_ui_curve_at;
     mp_ui_get_animations;
     mp_ui_loop;
+    mp_ui_motion_pictures;
+    mp_ui_picture_motion;
     mp_ui_set_ambient_idle;
     mp_ui_set_animations;
     mp_ui_time_ms;

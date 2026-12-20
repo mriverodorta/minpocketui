@@ -59,6 +59,7 @@ bool mp_ui_has(uint32_t feature) {
   case MP_UI_FEATURE_SHELF_ICON:
   case MP_UI_FEATURE_USAGE_ROW:
   case MP_UI_FEATURE_MOTION_ENGINE:
+  case MP_UI_FEATURE_MOTION_PICTURES:
     return true;
   default:
     return false;

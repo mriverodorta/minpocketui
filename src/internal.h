@@ -38,6 +38,8 @@ typedef struct mp_ui__picture {
   uint8_t on, external, want;
   uint8_t mask, mask_left, mask_inset;
   uint8_t fade[4];
+  uint8_t motion;           /* 2.20.0: mp_ui_motion */
+  uint64_t motion_start_us; /* 2.20.0: when its motion started (engine time) */
 } mp_ui__picture;
 
 typedef struct mp_ui__node {
@@ -296,6 +298,7 @@ struct mp_ui {
   /* 2.20.0 motion engine core */
   uint8_t animations;        /* mp_ui_animations */
   bool ambient;              /* an mp_ui_loop() was declared in the last declaration */
+  bool ambient_pictures;     /* a moving motion picture was declared in the last declaration */
   uint32_t ambient_idle_ms;  /* 30 -> 10 fps after this long without input (0: never) */
   uint64_t ambient_next_us;  /* when the next ambient frame is due */
   uint64_t first_us;         /* now_us of the first step (engine time 0) */

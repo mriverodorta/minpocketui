@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.21.0 (unreleased)
+## 2.21.0 (2026-12-20)
 
 - Selection motion (proposal 0018 milestone 4, `MP_UI_FEATURE_SELECTION_MOTION` = 57, symbol node `MINPOCKET_UI_2.21`):
   `mp_ui_set_selection_motion()` / `mp_ui_get_selection_motion()`. `MP_UI_SELECTION_COMETS` makes the selected item's

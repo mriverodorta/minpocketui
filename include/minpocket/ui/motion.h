@@ -62,6 +62,17 @@ MP_UI_API mp_ui_animations mp_ui_get_animations(const mp_ui *ui);
  * them back. Default 60000; 0 keeps 30 fps. */
 MP_UI_API void mp_ui_set_ambient_idle(mp_ui *ui, uint32_t idle_ms);
 
+/* 2.21.0 (MP_UI_FEATURE_SELECTION_MOTION): how the selected item's highlight moves (proposal 0018 M4). PLAIN (default):
+ * the flat focus fill. COMETS: the highlight breathes between a deeper and a lighter tint of its colour with a soft
+ * light drifting across it, and two comets run along its own edge, a lap every 4 s; everything is drawn under the
+ * item's text. It applies to every element filled with MP_UI_C_FOCUS_BG and to frames theme markup shows on focus
+ * ("border_when": "focused"). With Animations Off or reduced motion the highlight is the plain one. While a moving
+ * highlight is on screen the engine asks for ambient frames (30 fps, 10 fps after the idle time). */
+typedef enum mp_ui_selection_motion { MP_UI_SELECTION_PLAIN = 0, MP_UI_SELECTION_COMETS = 1 } mp_ui_selection_motion;
+
+MP_UI_API void mp_ui_set_selection_motion(mp_ui *ui, mp_ui_selection_motion motion);
+MP_UI_API mp_ui_selection_motion mp_ui_get_selection_motion(const mp_ui *ui);
+
 /* The curve's value at progress t: 0 at t <= 0, 1 at t >= 1. */
 MP_UI_API float mp_ui_curve_at(mp_ui_curve curve, float t);
 

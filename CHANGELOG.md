@@ -3,6 +3,18 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.21.0 (unreleased)
+
+- Selection motion (proposal 0018 milestone 4, `MP_UI_FEATURE_SELECTION_MOTION` = 57, symbol node `MINPOCKET_UI_2.21`):
+  `mp_ui_set_selection_motion()` / `mp_ui_get_selection_motion()`. `MP_UI_SELECTION_COMETS` makes the selected item's
+  highlight breathe between two tints of its colour with a drifting light while two comets run along its edge, under
+  the item's text; every `MP_UI_C_FOCUS_BG` fill and every markup focus frame takes it with no screen change. Ambient
+  frames while it shows; Animations Off and reduced motion keep the plain fill (`MP_UI_SELECTION_PLAIN`, the
+  default). Markup elements with `focus_background` take it while active, and with host levels a moving highlight
+  under a picture is drawn by UI 2, never lifted as a flat host fill. Tests motion-engine (pixels at fixed instants,
+  letter insides, damage repaint equals a full paint, no lifted highlight under a picture), story
+  `mp_ui_setting_row/comets`, docs/MOTION.md.
+
 ## 2.20.0 (2026-12-19)
 
 - Motion engine core (proposal 0018 milestone 1, `MP_UI_FEATURE_MOTION_ENGINE` = 55, symbol node

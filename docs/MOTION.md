@@ -64,6 +64,22 @@ float phase = mp_ui_loop(ui, "glow", 0, 6000); /* 0 <= phase < 1, a 6 s loop */
 The loop counts from the step it was first declared and wraps at its period. It costs frames only while it is
 declared and Animations are On. Design its phase-0 frame as the still frame: that is what Animations Off shows.
 
+## The selected item's highlight (2.21.0)
+
+```c
+mp_ui_set_selection_motion(ui, MP_UI_SELECTION_COMETS); /* MP_UI_FEATURE_SELECTION_MOTION */
+```
+
+With COMETS the highlight of the selected item moves (proposal 0018 M4): its colour breathes between a deeper and a
+lighter tint every 2 s, a soft light drifts across it, and two comets run along its own edge, a lap every 4 s, their
+tails fading into the highlight. Light highlights get deep blue comets, frames and dark ones white comets. It applies
+to every element filled with `MP_UI_C_FOCUS_BG` (rows, list items, cards, keys, buttons) and to frames theme markup
+shows on focus (`"border_when": "focused"`), with no change to screens. It is the highlight's own drawing, so the
+item's text and icons stay on top, the insides of letters included. Each instant has fixed pixels (`mp_ui_time_ms()`
+modulo 4 s), so goldens render any time. While one is on screen the engine asks for ambient frames: 30 fps, 10 fps
+after the idle time; only the highlight's box is repainted. Animations Off and reduced motion show the plain fill.
+PLAIN (the default) keeps the flat fill.
+
 ## What comes next (proposal 0018)
 
 M1 (2.20.0) is the engine core above. Ambient loops still declare the screen again on each ambient frame. Motion

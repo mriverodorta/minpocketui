@@ -96,3 +96,21 @@ MP_STORY(mp_ui_setting_row, too_long, 960, 200, "Values longer than the row (a 3
                                      .value_text = "a-device-name-of-sixty-three-letters-digits-and-hyphens-x12345"});
   }
 }
+
+/* 2.21.0: the comets highlight (mp_ui_set_selection_motion). The script stops half a second in, mid-breath. */
+MP_STORY(mp_ui_setting_row, comets, 960, 300, "The focused row with the comets highlight: a breathing fill, a drifting light and two comets on its edge, under the text") {
+  mp_ui_set_selection_motion(ui, mp_story_choice("motion", 0, "comets|plain") == 0 ? MP_UI_SELECTION_COMETS
+                                                                                     : MP_UI_SELECTION_PLAIN);
+  MP_STORY_FRAME(ui) {
+    boxed(ui, "brightness", "Brightness",
+          &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_SLIDER,
+                                     .focused = true, .value = 38, .minimum = 0, .maximum = 100});
+    boxed(ui, "rate", "Refresh rate",
+          &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_VALUE,
+                                     .value_text = "60 Hz"});
+    boxed(ui, "off", "Screen off",
+          &(mp_ui_setting_row_props){.size = sizeof(mp_ui_setting_row_props), .kind = MP_UI_SETTING_ROW_SELECT,
+                                     .value_text = "Never"});
+  }
+}
+MP_STORY_SCRIPT(mp_ui_setting_row, comets) { mp_story_wait(story, 500); }

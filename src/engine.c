@@ -194,6 +194,8 @@ static mp_ui__node *add_node(mp_ui *ui, uint8_t kind, const char *key, unsigned 
   n->index = index;
   n->kind = kind;
   copy_sized(&n->style, sizeof(n->style), style, style ? style->size : 0, STYLE_BASE_SIZE);
+  if (n->style.bg == MP_UI_C_FOCUS_BG && !(n->style.bg_argb >> 24))
+    n->selection = MP_UI__SEL_FILL; /* 2.21.0: the focus fill is the selected item's highlight */
   /* Inherited text props. */
   const mp_ui__node *p = parent >= 0 ? &ui->nodes[parent] : NULL;
   n->fg = n->style.fg ? n->style.fg : (p ? p->fg : MP_UI_C_FG);

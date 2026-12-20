@@ -789,6 +789,16 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
         cmd->layer = 0;
         cmd->fade = 0;
       }
+      /* 2.21.0: the selected item's highlight moves with the selection motion (comets), unless motion is off */
+      if (n->selection && (cmd->type == MP_UI__CMD_FILL || cmd->type == MP_UI__CMD_BORDER) && !cmd->picture.external &&
+          ui->selection_motion == MP_UI_SELECTION_COMETS && !ui->reduced_motion &&
+          ui->animations != MP_UI_ANIMATIONS_OFF) {
+        cmd->selection = cmd->type == MP_UI__CMD_FILL ? MP_UI__SEL_FILL : MP_UI__SEL_FRAME;
+        cmd->sel_step = (uint8_t)(mp_ui_time_ms(ui) % 4000u * 120u / 4000u);
+        if (!ui->ambient && !ui->ambient_pictures && !ui->ambient_selection && ui->ambient_next_us <= ui->now_us)
+          ui->ambient_next_us = ui->now_us + (uint64_t)mp_ui__ambient_frame_us(ui);
+        ui->ambient_selection = true;
+      }
       cmd->box = box;
       cmd->clip = mp_ui__rect_intersect(clip, mp_ui__rect_intersect(screen, box));
       /* 2.0.0-pre.20: an element placed with x/y escapes every Clay clip (an outside focus frame reaches past its

@@ -1015,6 +1015,10 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
   } else {
     mp_ui_open(ui, key, 0, &st);
   }
+  if (border && !outline && (p[W_FLAGS] & F_FOCUS_BORDER) && ui->last_node >= 0 && kind != K_TEXT && kind != K_ICON)
+    ui->nodes[ui->last_node].selection = MP_UI__SEL_FRAME; /* 2.21.0: the focus frame is the highlight */
+  else if (active && p[W_FOCUS_BG] != NONE && ui->last_node >= 0 && kind != K_TEXT && kind != K_ICON)
+    ui->nodes[ui->last_node].selection = MP_UI__SEL_FILL; /* 2.21.0: the focus background is the highlight */
   if (screen_level) {
     m->ids[n] = mp_ui_last_id(ui);
     m->seen[n] = m->serial;
@@ -1085,6 +1089,8 @@ static void emit(ctx *c, unsigned n, const char *source, unsigned index, bool it
       f.border_color = edge.token;
       f.border_argb = edge.argb;
       mp_ui_open(ui, "outline", 0, &f);
+      if (ui->last_node >= 0 && (p[W_FLAGS] & F_FOCUS_BORDER))
+        ui->nodes[ui->last_node].selection = MP_UI__SEL_FRAME; /* 2.21.0: the focus frame is the highlight */
       mp_ui_close(ui);
     }
     mp_ui_close(ui);

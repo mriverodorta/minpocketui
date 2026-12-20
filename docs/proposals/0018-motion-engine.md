@@ -207,7 +207,7 @@ power is at or below the CPU baseline. The report gives both numbers per scene.
 | 1 | Engine core (library): one clock, curves and springs, sequence and stagger, the On/Off Animations setting, 30 → 10 fps after 1 min idle, idle when settled | Checks pass (glibc, static, musl, ABI, audit); goldens at fixed instants; no CPU regression in the bench |
 | 2 | Motion pictures: palette cycling with smooth blends and the mask effect; motion asset format and C compiler; presenter and GPU worker side | The 24 T167 scenes on the GPU: 30 fps, power vs the CPU baseline per scene |
 | 3 | Home sidebar first (owner): selection art on the rail, one animation per sidebar menu; Settings switch in the OS; low battery forces Off | Owner look on the MP1; Off shows the designed still frames; layout check 0 issues |
-| 4 | Selection art on lists, rails and cards everywhere | Layout check 0 issues; budgets in the bench |
+| 4 | Selection art on lists, rails and cards everywhere (2.21.0: `mp_ui_set_selection_motion()`, the comets highlight the owner picked: breathing fill + edge comets) | Layout check 0 issues; budgets in the bench |
 | 5 | GPU transforms of levels and pictures; push, cross-fade and shared-element transitions | Screen change at 30 fps with no CPU repaint frames; first frame no slower than today |
 | 6 | Flipbook, parametric effects, layer transform loops; Storybook timeline | Stories play; budgets in the bench |
 | 7 | Optional: overlay-plane experiment | Done 2026-12-19: no power gain, not kept |

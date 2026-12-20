@@ -66,7 +66,11 @@ typedef struct mp_ui__node {
   /* 2.17.0: set by the layout when a text limited to style.lines lines without an ellipsis had more lines, which
    * were dropped (the layout check reports it as cut text) */
   bool lines_cut;
+  /* 2.21.0: the element is the selected item's highlight (MP_UI__SEL_*): its fill or its frame moves with the
+   * selection motion */
+  uint8_t selection;
 } mp_ui__node;
+enum { MP_UI__SEL_NONE = 0, MP_UI__SEL_FILL = 1, MP_UI__SEL_FRAME = 2 };
 
 /* 2.11.0 (check.c): the MP_UI_LAYOUT_CHECK mode of a value (NULL, "" or "0" off; "abort" 2; anything else 1), and
  * the check after a layout: logs the issues to stderr when they change, and aborts in mode 2 when there are any. */
@@ -126,6 +130,8 @@ typedef struct mp_ui__cmd {
   uint8_t fade;
   int16_t layer_index; /* index in the list's layer table, -1 = none */
   uint8_t level;       /* 2.8.0: composition level (MP_UI_EXTERNAL_LEVELS), else 0 */
+  uint8_t selection;   /* 2.21.0: MP_UI__SEL_* of a moving highlight (FILL or BORDER), drawn at sel_step */
+  uint8_t sel_step;    /* 0..119: the instant in the 4 s selection loop */
   uint32_t solid;      /* 2.8.0: a FILL the host composes (picture.external = 2): its colour, opaque, as a 1x1 image */
 } mp_ui__cmd;
 
@@ -299,6 +305,8 @@ struct mp_ui {
   uint8_t animations;        /* mp_ui_animations */
   bool ambient;              /* an mp_ui_loop() was declared in the last declaration */
   bool ambient_pictures;     /* a moving motion picture was declared in the last declaration */
+  bool ambient_selection;    /* 2.21.0: the last layout drew a moving highlight */
+  uint8_t selection_motion;  /* 2.21.0: mp_ui_selection_motion */
   uint32_t ambient_idle_ms;  /* 30 -> 10 fps after this long without input (0: never) */
   uint64_t ambient_next_us;  /* when the next ambient frame is due */
   uint64_t first_us;         /* now_us of the first step (engine time 0) */

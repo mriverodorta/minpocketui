@@ -232,6 +232,18 @@ uint64_t mp_ui_time_ms(const mp_ui *ui) {
   return (ui->now_us - ui->first_us) / 1000u;
 }
 
+void mp_ui_set_selection_motion(mp_ui *ui, mp_ui_selection_motion motion) {
+  uint8_t m = motion == MP_UI_SELECTION_COMETS ? MP_UI_SELECTION_COMETS : MP_UI_SELECTION_PLAIN;
+  if (ui && ui->selection_motion != m) {
+    ui->selection_motion = m;
+    ui->invalidated = true;
+  }
+}
+
+mp_ui_selection_motion mp_ui_get_selection_motion(const mp_ui *ui) {
+  return ui && ui->selection_motion == MP_UI_SELECTION_COMETS ? MP_UI_SELECTION_COMETS : MP_UI_SELECTION_PLAIN;
+}
+
 int64_t mp_ui__ambient_frame_us(const mp_ui *ui) {
   uint64_t since = ui->last_input_us ? ui->last_input_us : ui->first_us;
   bool idle = ui->ambient_idle_ms && ui->now_us >= since && ui->now_us - since >= (uint64_t)ui->ambient_idle_ms * 1000u;

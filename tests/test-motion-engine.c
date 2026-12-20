@@ -9,6 +9,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(cond)                                                                                                    \
   do {                                                                                                                 \
@@ -90,6 +91,129 @@ static int motion_pictures(void) {
   CHECK(mp_ui_picture_motion(ui, pic[0].id, &ms) == -1 && ms == 0);
   CHECK(mp_ui_picture_motion(NULL, 1, &ms) == -1);
   CHECK(!mp_ui_motion_pictures(NULL));
+  mp_ui_destroy(ui);
+  return 0;
+}
+
+/* The comets highlight (MP_UI_FEATURE_SELECTION_MOTION, 2.21.0) */
+enum { SW = 160, SH = 120 };
+static uint32_t full_px[SW * SH], kept_px[SW * SH];
+static void declare_row(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    MP_UI_ROW(ui, "row", .w = MP_UI_PX(140), .h = MP_UI_PX(30), .bg = MP_UI_C_FOCUS_BG, .fg = MP_UI_C_FOCUS_FG) {
+      mp_ui_text(ui, "label", "Good dog", &(mp_ui_style){.size = sizeof(mp_ui_style)});
+    }
+  }
+}
+static int64_t rstep(mp_ui *ui, uint64_t t_ms) { return mp_ui_step(ui, declare_row, NULL, 1000000u + t_ms * 1000u); }
+static void render_full(mp_ui *ui) {
+  mp_ui_target t = {.size = sizeof t, .pixels = full_px, .width = SW, .height = SH};
+  mp_ui_render(ui, &t, NULL, 0);
+}
+/* Pixels of the row (0,0)-(140,30) that are neither the text's colour nor `not`: -1 when the text's colour is missing */
+static int row_count(uint32_t fill, uint32_t ink, bool equal) {
+  int n = 0, ink_seen = 0;
+  for (int y = 0; y < 30; ++y)
+    for (int x = 0; x < 140; ++x) {
+      uint32_t c = full_px[y * SW + x] | 0xff000000u;
+      if (c == (ink | 0xff000000u)) {
+        ink_seen++;
+        continue;
+      }
+      n += equal ? c == (fill | 0xff000000u) : c != (fill | 0xff000000u);
+    }
+  return ink_seen ? n : -1;
+}
+
+/* A picture on a highlight with host levels: the highlight stays a UI drawing, never a lifted flat fill */
+static uint32_t art_px[8 * 8];
+static void declare_tile(mp_ui *ui, void *user) {
+  (void)user;
+  MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .bg = MP_UI_C_BG) {
+    MP_UI_COL(ui, "tile", .w = MP_UI_PX(60), .h = MP_UI_PX(60), .p = MP_UI_SP_2, .bg = MP_UI_C_FOCUS_BG) {
+      mp_ui_image art = {.pixels = art_px, .width = 8, .height = 8, .stride = 8, .opaque = true};
+      mp_ui_picture_props props = {.size = sizeof props, .image = &art, .handle = 9};
+      mp_ui_picture(ui, "art", &props, &(mp_ui_style){.size = sizeof(mp_ui_style), .w = MP_UI_PX(40), .h = MP_UI_PX(40)});
+    }
+  }
+}
+static int lifted_fills(mp_ui *ui) {
+  int n = 0;
+  for (int level = 0; level < mp_ui_levels(ui); ++level) {
+    mp_ui_placed_picture pic[8];
+    int count = mp_ui_level_pictures(ui, level, pic, 8);
+    for (int i = 0; i < count && i < 8; ++i)
+      n += pic[i].image.width == 1 && pic[i].image.height == 1;
+  }
+  return n;
+}
+static int selection_levels(void) {
+  mp_ui_config cfg = {.size = sizeof cfg, .width = SW, .height = SH};
+  mp_ui *ui = mp_ui_create(&cfg);
+  CHECK(ui);
+  mp_ui_set_external(ui, MP_UI_EXTERNAL_PICTURES | MP_UI_EXTERNAL_IMAGES | MP_UI_EXTERNAL_LEVELS);
+  CHECK(mp_ui_step(ui, declare_tile, NULL, 1000000u) == MP_UI_IDLE);
+  render_full(ui);
+  int plain = lifted_fills(ui);
+  mp_ui_set_selection_motion(ui, MP_UI_SELECTION_COMETS);
+  CHECK(mp_ui_step(ui, declare_tile, NULL, 1500000u) == 33333);
+  render_full(ui);
+  CHECK(lifted_fills(ui) == 0);
+  CHECK(plain == 2); /* plain: the screen's and the tile's fills under the picture are lifted to the host */
+  mp_ui_destroy(ui);
+  return 0;
+}
+
+static int selection_motion(void) {
+  CHECK(mp_ui_has(MP_UI_FEATURE_SELECTION_MOTION));
+  mp_ui_config cfg = {.size = sizeof cfg, .width = SW, .height = SH};
+  mp_ui *ui = mp_ui_create(&cfg);
+  CHECK(ui);
+  const mp_ui_theme *th = mp_ui_theme_default();
+  uint32_t fill = mp_ui_theme_color(th, MP_UI_C_FOCUS_BG), ink = mp_ui_theme_color(th, MP_UI_C_FOCUS_FG);
+  /* plain (default): the flat focus fill, no frames */
+  CHECK(mp_ui_get_selection_motion(ui) == MP_UI_SELECTION_PLAIN);
+  CHECK(rstep(ui, 0) == MP_UI_IDLE);
+  render_full(ui);
+  CHECK(row_count(fill, ink, false) == 0);
+  /* comets: frames at the ambient rate; at 500 ms (mid-breath) no pixel of the row keeps the flat colour, the
+   * insides of o, d and the letters' gaps included, and the text keeps its colour over it */
+  mp_ui_set_selection_motion(ui, MP_UI_SELECTION_COMETS);
+  CHECK(mp_ui_get_selection_motion(ui) == MP_UI_SELECTION_COMETS);
+  CHECK(rstep(ui, 0) == 33333);
+  CHECK(rstep(ui, 500) == 33333);
+  render_full(ui);
+  CHECK(row_count(fill, ink, true) == 0);
+  static uint32_t at500[SW * SH];
+  memcpy(at500, full_px, sizeof at500);
+  /* it moves: another instant differs, and a kept buffer repainted from its damage equals a full paint */
+  mp_ui_target kept = {.size = sizeof kept, .pixels = kept_px, .width = SW, .height = SH, .age = 0};
+  mp_ui_render(ui, &kept, NULL, 0);
+  CHECK(rstep(ui, 1300) == 33333);
+  kept.age = 1;
+  mp_ui_rect dmg[8];
+  int n = mp_ui_render(ui, &kept, dmg, 8);
+  CHECK(n >= 1);
+  render_full(ui);
+  CHECK(memcmp(full_px, at500, sizeof at500) != 0);
+  CHECK(memcmp(full_px, kept_px, sizeof kept_px) == 0);
+  /* the same instant gives the same pixels (a golden can render any time) */
+  CHECK(rstep(ui, 4500) == 33333); /* 4500 ms = 500 ms in the 4 s loop */
+  render_full(ui);
+  CHECK(memcmp(full_px, at500, sizeof at500) == 0);
+  /* idle for a minute: 10 fps */
+  CHECK(rstep(ui, 61000) == 100000);
+  /* Animations Off: the plain fill, no frames */
+  mp_ui_set_animations(ui, MP_UI_ANIMATIONS_OFF);
+  CHECK(rstep(ui, 62000) == MP_UI_IDLE);
+  render_full(ui);
+  CHECK(row_count(fill, ink, false) == 0);
+  mp_ui_set_animations(ui, MP_UI_ANIMATIONS_ON);
+  mp_ui_set_selection_motion(ui, MP_UI_SELECTION_PLAIN);
+  CHECK(rstep(ui, 63000) == MP_UI_IDLE);
+  CHECK(mp_ui_get_selection_motion(NULL) == MP_UI_SELECTION_PLAIN);
+  mp_ui_set_selection_motion(NULL, MP_UI_SELECTION_COMETS);
   mp_ui_destroy(ui);
   return 0;
 }
@@ -236,6 +360,10 @@ int main(void) {
 
   mp_ui_destroy(ui);
   if (motion_pictures())
+    return 1;
+  if (selection_motion())
+    return 1;
+  if (selection_levels())
     return 1;
   puts("motion engine: ok");
   return 0;

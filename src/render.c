@@ -86,6 +86,10 @@ void mp_ui__cmd_finish(mp_ui__cmd *cmd) {
     return;
   }
   HASH_FIELD(h, cmd->fit);
+  if (cmd->selection) { /* 2.21.0: a moving highlight's pixels change with its step */
+    HASH_FIELD(h, cmd->selection);
+    HASH_FIELD(h, cmd->sel_step);
+  }
   HASH_FIELD(h, cmd->border);
   HASH_FIELD(h, cmd->box);
   HASH_FIELD(h, cmd->clip);
@@ -353,8 +357,115 @@ static int draw_icon_source(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   return 1;
 }
 
+/* ---- 2.21.0: the comets highlight (proposal 0018 M4, the owner's sketch) ----
+ * The highlight's own colour breathes between a deeper and a lighter tint every 2 s, a soft light a quarter of its
+ * width drifts across it, and two comets half a lap apart run along its edge, a lap every 4 s, their tails fading
+ * into what lies under them. Light highlights (the focus fill) get deep blue comets, others white ones. All of it is
+ * the highlight's own command, so the item's text is drawn over it. */
+static uint32_t sel_mix(uint32_t a, uint32_t b, int t256) {
+  uint32_t out = a & 0xff000000u;
+  for (int sh = 0; sh < 24; sh += 8) {
+    int ca = (int)(a >> sh & 255), cb = (int)(b >> sh & 255);
+    out |= (uint32_t)(ca + (cb - ca) * t256 / 256) << sh;
+  }
+  return out;
+}
+
+static int sel_light(uint32_t c) {
+  return (int)(c >> 16 & 255) * 3 + (int)(c >> 8 & 255) * 6 + (int)(c & 255) > 1400;
+}
+
+/* 256 * (0.5 - 0.5 cos(2 pi i / 60)), the breath over 2 s in 60 steps */
+static const uint8_t sel_breath[60] = {
+      0,   1,   3,   6,  11,  17,  24,  33,  42,  53,  64,  76,  88, 101, 115, 128, 141, 155, 168, 180,
+    192, 203, 214, 223, 232, 239, 245, 250, 253, 255, 255, 255, 253, 250, 245, 239, 232, 223, 214, 203,
+    192, 180, 168, 155, 141, 128, 115, 101,  88,  76,  64,  53,  42,  33,  24,  17,  11,   6,   3,   1};
+
+static uint32_t sel_tint(uint32_t c, bool frame, int x, const mp_ui_rect *r, int step) {
+  uint32_t a = c & 0xff000000u, lo, hi, glow;
+  if (frame) {                            /* a focus frame: deeper and brighter tints of its colour */
+    lo = sel_mix(c, a | 0x143c96u, 102);
+    hi = sel_mix(c, a | 0xffffffu, 179);
+    glow = a | 0xf0fcffu;
+  } else if (sel_light(c)) {
+    lo = sel_mix(c, a | 0x3c50c8u, 77);  /* toward deep blue, 30 % */
+    hi = sel_mix(c, a | 0xffffffu, 154); /* toward white, 60 % */
+    glow = a | 0xffffffu;
+  } else {
+    lo = c;
+    hi = sel_mix(c, a | 0x8296f0u, 77);
+    glow = a | 0xf0fcffu;
+  }
+  uint32_t base = sel_mix(lo, hi, sel_breath[step % 60]);
+  /* the drifting light: a triangle a quarter of the width wide, centred at step / 120 of the width */
+  int w = r->w > 0 ? r->w : 1;
+  int d = ((x - r->x) * 120 / w - step + 180) % 120 - 60; /* -60..59, 0 = the light's centre */
+  int g = 256 - (d < 0 ? -d : d) * 256 / 15;            /* 15 steps of 120 = an eighth on each side */
+  return g > 0 ? sel_mix(base, glow, g * 90 / 256) : base;
+}
+
+/* The point at distance p (0..perimeter) along the inner edge of r, clockwise from the top-left corner. */
+static void sel_point(const mp_ui_rect *r, int t, int p, int *x, int *y) {
+  int w = r->w - t, h = r->h - t;
+  if (p < w) { *x = r->x + p; *y = r->y; return; }
+  p -= w;
+  if (p < h) { *x = r->x + r->w - t; *y = r->y + p; return; }
+  p -= h;
+  if (p < w) { *x = r->x + r->w - t - p; *y = r->y + r->h - t; return; }
+  p -= w;
+  *x = r->x;
+  *y = r->y + r->h - t - p;
+}
+
+static void paint_selection(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
+  const mp_ui_rect b = cmd->box;
+  int step = cmd->sel_step;
+  bool frame = cmd->selection == MP_UI__SEL_FRAME;
+  int t; /* the comets' thickness: the frame's width, or 3 pixels of the fill (a quarter of a short box at most) */
+  if (cmd->selection == MP_UI__SEL_FRAME) {
+    int l = cmd->border[0], r = cmd->border[1], tp = cmd->border[2], bo = cmd->border[3];
+    for (int x = b.x; x < b.x + b.w; ++x) {
+      uint32_t c = sel_tint(cmd->color, frame, x, &b, step);
+      mp_ui__fill_rect(canvas, x, b.y, 1, tp, c);
+      mp_ui__fill_rect(canvas, x, b.y + b.h - bo, 1, bo, c);
+      if (x < b.x + l || x >= b.x + b.w - r)
+        mp_ui__fill_rect(canvas, x, b.y + tp, 1, b.h - tp - bo, c);
+    }
+    t = tp > 0 ? tp : 1;
+  } else {
+    for (int x = b.x; x < b.x + b.w; ++x)
+      mp_ui__fill_rect(canvas, x, b.y, 1, b.h, sel_tint(cmd->color, frame, x, &b, step));
+    t = 3;
+    if (t * 4 > b.h)
+      t = b.h / 4 > 0 ? b.h / 4 : 1;
+  }
+  int per = 2 * (b.w - t) + 2 * (b.h - t);
+  if (b.w <= 2 * t || b.h <= 2 * t || per <= 0)
+    return;
+  uint32_t a = cmd->color & 0xff000000u;
+  bool light = !frame && sel_light(cmd->color);
+  uint32_t head = a | (light ? 0x1c3496u : 0xffffffu), tail = a | (light ? 0x466edcu : 0xebfaffu);
+  int len = per * 16 / 100;
+  for (int k = 0; k < 2; ++k) {
+    int h0 = (int)(((int64_t)step * per / 120 + (int64_t)k * per / 2) % per);
+    for (int j = len - 1; j >= 0; --j) { /* tail first, head last */
+      int x, y;
+      sel_point(&b, t, ((h0 - j) % per + per) % per, &x, &y);
+      uint32_t under = sel_tint(cmd->color, frame, x, &b, step);
+      int f = j * 256 / len;            /* 0 at the head, 256 at the tail's end */
+      f = f * f / 256;                  /* the tail fades faster near its end */
+      uint32_t c = j < 3 ? head : sel_mix(tail, under, f);
+      mp_ui__fill_rect(canvas, x, y, t, t, c);
+    }
+  }
+}
+
 static void paint_cmd(mp_ui__canvas *canvas, const mp_ui__cmd *cmd) {
   const mp_ui_rect b = cmd->box;
+  if (cmd->selection && !cmd->picture.external) {
+    paint_selection(canvas, cmd);
+    return;
+  }
   switch (cmd->type) {
   case MP_UI__CMD_FILL:
     if (!cmd->picture.external)
@@ -521,7 +632,8 @@ void mp_ui__list_levels(const mp_ui *ui, mp_ui__list *list) {
       cmd->picture.external = 0;
     }
     if (levels && draws_ui(cmd)) {
-      bool lift = cmd->type == MP_UI__CMD_FILL && !cmd->layer && !cmd->fade;
+      /* 2.21.0: a moving highlight is drawn by the UI, never lifted as a flat host fill */
+      bool lift = cmd->type == MP_UI__CMD_FILL && !cmd->layer && !cmd->fade && !cmd->selection;
       for (int k = 0; k < under_count && lift; ++k)
         lift = under[k].lift || rect_empty(mp_ui__rect_intersect(under[k].rect, cmd->clip));
       if (under_count == UNDER) {
@@ -1150,6 +1262,7 @@ static void layout_and_diff(mp_ui *ui, mp_ui__damage *damage, uint64_t *layout_u
   for (int k = 0; k < 3; ++k) {
     mp_ui__list_reset(&ui->lists[next]);
     ui->animating_paint = false;
+    ui->ambient_selection = false; /* set again by the layout while a moving highlight is drawn */
     mp_layout__run(ui->layout, ui, &ui->lists[next]);
     if (!scroll_fixup(ui))
       break;
@@ -1184,7 +1297,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
     ui->first_us = now_us ? now_us : 1;
   int out_w = ui->width * ui->scale, out_h = ui->height * ui->scale;
   int64_t next_due = MP_UI_IDLE;
-  if (ui->ambient && now_us >= ui->ambient_next_us) /* an ambient frame is due: declare again */
+  if ((ui->ambient || ui->ambient_selection) && now_us >= ui->ambient_next_us) /* an ambient frame is due: declare again */
     ui->invalidated = true;
   if (ui->wake_us && now_us >= ui->wake_us) { /* a timer a declaration asked for */
     ui->wake_us = 0;
@@ -1280,7 +1393,7 @@ int64_t mp_ui_step(mp_ui *ui, mp_ui_declare_fn declare, void *user, uint64_t now
     if (frame_us < next_due)
       next_due = frame_us;
   }
-  if (ui->ambient || ui->ambient_pictures) { /* ambient motion: 30 fps, 10 fps after the idle time without input */
+  if (ui->ambient || ui->ambient_pictures || ui->ambient_selection) { /* ambient: 30 fps, 10 fps after the idle time */
     if (now_us >= ui->ambient_next_us)
       ui->ambient_next_us = now_us + (uint64_t)mp_ui__ambient_frame_us(ui);
     int64_t due = (int64_t)(ui->ambient_next_us - now_us);

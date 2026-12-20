@@ -3,7 +3,7 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
-## 2.20.0 (unreleased)
+## 2.20.0 (2026-12-19)
 
 - Motion engine core (proposal 0018 milestone 1, `MP_UI_FEATURE_MOTION_ENGINE` = 55, symbol node
   `MINPOCKET_UI_2.20`). Standard curves (`mp_ui_curve`, `mp_ui_curve_at()`). `mp_ui_tween()`: a value that moves to

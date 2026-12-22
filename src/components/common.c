@@ -79,3 +79,63 @@ uint8_t mp_ui__row_value_color(bool lit, const mp_ui_row_props *props) {
     return MP_UI_C_BORDER_STRONG;
   return lit ? MP_UI_C_FOCUS_FG : MP_UI_C_FG_SUBTLE;
 }
+
+/* A piece's width as the layout counts it: whole advances (2.18.1; the ink width is a pixel per scale shorter, so a
+ * piece that just fitted by ink wrapped again in the layout and left a blank line). */
+static int piece_px(const mp_ui *ui, const char *piece, uint8_t type) {
+  int px = mp_ui__text_px(ui, piece, type);
+  return px && !mp_ui__face_of(ui) ? px + mp_ui_theme_type_scale(ui->theme, type) : px;
+}
+
+/* 2.15.0: text with a line break inside every word wider than width (logical pixels), after the last letter that
+ * fits, so a path or a code without spaces wraps like the rest; text itself when no word needs one (or it is longer
+ * than out holds). */
+const char *mp_ui__break_long_words(const mp_ui *ui, const char *text, int width, uint8_t type, char *out, size_t size) {
+  size_t len = text ? strlen(text) : 0;
+  if (width <= 0 || !len || 2 * len + 1 > size)
+    return text;
+  char piece[256];
+  bool changed = false;
+  size_t o = 0;
+  for (const char *s = text; *s;) {
+    if (*s == ' ' || *s == '\n') {
+      out[o++] = *s++;
+      continue;
+    }
+    size_t word = strcspn(s, " \n");
+    bool wide = word >= sizeof piece;
+    if (!wide) {
+      memcpy(piece, s, word);
+      piece[word] = '\0';
+      wide = piece_px(ui, piece, type) > width;
+    }
+    for (size_t start = 0; start < word;) {
+      size_t fit = word;
+      if (wide) { /* the longest run of whole code points from start that fits (at least one) */
+        fit = start;
+        for (size_t next = start; next < word;) {
+          size_t after = next + 1;
+          while (after < word && ((unsigned char)s[after] & 0xc0) == 0x80)
+            ++after;
+          if (after - start >= sizeof piece)
+            break;
+          memcpy(piece, s + start, after - start);
+          piece[after - start] = '\0';
+          if (fit > start && piece_px(ui, piece, type) > width)
+            break;
+          fit = next = after;
+        }
+      }
+      memcpy(out + o, s + start, fit - start);
+      o += fit - start;
+      start = fit;
+      if (start < word) {
+        out[o++] = '\n';
+        changed = true;
+      }
+    }
+    s += word;
+  }
+  out[o] = '\0';
+  return changed ? out : text;
+}

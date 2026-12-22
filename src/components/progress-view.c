@@ -53,7 +53,8 @@ bool mp_ui_progress_view(mp_ui *ui, const char *key, const mp_ui_progress_view_p
       }
       centred(ui, "hint", p.hint, MP_UI_T_SM, MP_UI_C_FG_MUTED, 2);
     } else {
-      centred(ui, "message", p.message, MP_UI_T_SM,
+      char broken[1024]; /* 2.21.1: a path or a code wider than the column breaks between letters */
+      centred(ui, "message", mp_ui__break_long_words(ui, p.message, MIDDLE_W, MP_UI_T_SM, broken, sizeof broken), MP_UI_T_SM,
               p.state == MP_UI_PROGRESS_FAILED ? MP_UI_C_DANGER : MP_UI_C_FG, 6); /* 2.17.0: 6 lines (was 3), then "..." */
       if (p.action && *p.action) {
         mp_ui_open(ui, "space", 0, ST(.h = MP_UI_PX(8)));

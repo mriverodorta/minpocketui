@@ -121,7 +121,7 @@ if (mp_ui_progress_view(ui, "restore", &(mp_ui_progress_view_props){
 The middle of a screen for a long task, centred in the space it is given (proposal 0011): the picture at its own
 size, the title at type `lg`, the subtitle muted; then, while running, the Progress bar in a 560-pixel column, the
 percentage at `2xl` (none for a busy bar, `percent < 0`) and the hint; when done or failed, the message (in the danger
-colour when failed) and a Button. While running the view holds focus and takes no buttons, so Back and the rest go to
+colour when failed; a word wider than the column, such as a path, breaks between letters since 2.21.1) and a Button. While running the view holds focus and takes no buttons, so Back and the rest go to
 the screen (a task that cannot be stopped declares nothing for them). When the state changes, focus moves once: to the
 button when there is one, otherwise to the view, so a dialog opened over it keeps its focus. The screen keeps its
 tray, its legend bar and its own Back ("Done"). The host changes `state` and `percent` outside a declaration, so it
@@ -168,7 +168,8 @@ lines at `sm` in the info colour and a tag at `sm` (each one line with an ellips
 text in the subtle colour and is never focused. The row is one focusable element that keeps `*focused`, as the List:
 Left/Right move between the enabled cards and stop at the ends, Up/Down are the engine's spatial move, Accept
 (legend `props.accept`, default "Choose") returns `true`. Since 2.11.0 the cards are flexible: they share the row's
-width equally (a gap between) and are as tall as their content; `props.edge` > 0 still gives squares of that side.
+width equally (a gap between) and are as tall as their content, all as tall as the tallest since 2.21.1 (their
+content starts at the top, so pictures and titles line up); `props.edge` > 0 still gives squares of that side.
 (2.10.0 measured a square side from the last layout, which in a scrolling body kept the frame before's size.) More
 than four choices belong in a list.
 

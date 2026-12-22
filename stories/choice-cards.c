@@ -53,3 +53,14 @@ MP_STORY(mp_ui_choice_cards, disabled_card, 960, 480, "Three cards, the middle o
   }
 }
 MP_STORY_SCRIPT(mp_ui_choice_cards, disabled_card) { mp_story_press(story, MP_UI_ACT_RIGHT); }
+
+MP_STORY(mp_ui_choice_cards, uneven_lines, 960, 480, "Cards with different lines share the tallest one's height") {
+  static const mp_ui_choice_card cards[] = {
+      {.icon = MP_UI_ICON_SD_CARD, .title = "Run from card", .lines = {"Stay on the SD card", "Install unfinished"}},
+      {.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Finish the install", "Backup kept"},
+       .tag = "Continue"}};
+  static unsigned focused;
+  MP_STORY_FRAME(ui) {
+    mp_ui_choice_cards(ui, "cards", cards, 2, &focused, NULL);
+  }
+}

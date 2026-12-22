@@ -51,7 +51,8 @@ bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice_card *car
     any |= enabled(cards, i);
 
   /* 2.11.0: flexible by default: the cards share the row's width (a gap between) and are as tall as their content;
-   * props.edge > 0 still gives squares of that side. 2.10.0 measured a square side from the last layout, which in a
+   * props.edge > 0 still gives squares of that side. 2.21.1: every card takes the tallest one's height, its content
+   * from the top so pictures and titles stay on one line across the row. 2.10.0 measured a square side from the last layout, which in a
    * scrolling body kept the size of the frame before and overflowed. */
   mp_ui_id id = mp_ui_id_of(ui, key, 0);
   int edge = p.edge;
@@ -78,9 +79,9 @@ bool mp_ui_choice_cards(mp_ui *ui, const char *key, const mp_ui_choice_card *car
     uint8_t fg = on ? MP_UI_C_FOCUS_FG : c->disabled ? MP_UI_C_FG_SUBTLE : MP_UI_C_FG;
     uint8_t sub = on ? MP_UI_C_FOCUS_FG : c->disabled ? MP_UI_C_FG_SUBTLE : MP_UI_C_INFO;
     mp_ui_open(ui, "card", i,
-               ST(.dir = MP_UI_DIR_COL, .w = edge ? MP_UI_PX(edge) : MP_UI_GROW(1), .h = edge ? MP_UI_PX(edge) : MP_UI_FIT,
+               ST(.dir = MP_UI_DIR_COL, .w = edge ? MP_UI_PX(edge) : MP_UI_GROW(1), .h = edge ? MP_UI_PX(edge) : MP_UI_GROW(1),
                   .align = MP_UI_ALIGN_CENTER,
-                  .justify = MP_UI_ALIGN_CENTER, .gap = MP_UI_SP_3, .p = MP_UI_SP_4,
+                  .justify = edge ? MP_UI_ALIGN_CENTER : MP_UI_ALIGN_START, .gap = MP_UI_SP_3, .p = MP_UI_SP_4,
                   .bg = on ? MP_UI_C_FOCUS_BG : MP_UI_C_SURFACE, .fg = fg, .transition = MP_UI__FOCUS_SPRING));
     const mp_ui_image *image = on && c->image_focused ? c->image_focused : c->image;
     if (image)

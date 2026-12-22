@@ -25,6 +25,7 @@ static mp_ui_id row_id[ROWS];
 
 static bool keys = true;
 static int text_mode; /* scene 5: 0 cut without an ellipsis, 1 with one, 2 clipped on purpose */
+static uint8_t text_side; /* scene 7: the text's alignment */
 static unsigned zone_focus = 12;
 static void zone_row(mp_ui *ui, unsigned index, void *user) {
   (void)user;
@@ -97,6 +98,14 @@ static void declare(mp_ui *ui, void *user) {
                    &(mp_ui_style){.size = sizeof(mp_ui_style), .lines = 2,
                                   .overflow = text_mode == 1 ? MP_UI_OVERFLOW_ELLIPSIS : MP_UI_OVERFLOW_CLIP,
                                   .clip = text_mode == 2});
+      }
+    }
+  } else if (scene == 7) { /* 2.21.1: wrapped text with a word wider than its box, at each alignment */
+    MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1)) {
+      MP_UI_COL(ui, "box", .w = MP_UI_PX(560), .align = (uint8_t)text_side) {
+        mp_ui_text(ui, "t", "Put the folder MinPocket-Backup/20261221-182214 back",
+                   &(mp_ui_style){.size = sizeof(mp_ui_style), .type = MP_UI_T_SM, .lines = 6, .text_align = text_side,
+                                  .overflow = text_mode ? MP_UI_OVERFLOW_ELLIPSIS : MP_UI_OVERFLOW_CLIP});
       }
     }
   } else if (scene == 6) { /* 2.17.0: a drawer of twenty facts, nothing in it takes focus */
@@ -287,6 +296,19 @@ int main(void) {
   CHECK(mp_ui_element_box(ui, mp_ui_id_child(content, "field", 0), &first) == 0 && first.y == first0.y);
   CHECK(issues(ui, "drawer") == 0);
   mp_ui_destroy(ui);
+  /* 2.21.1: a word wider than the box: cut without an ellipsis it is reported whatever the alignment (centred lines
+   * lost their first letters unseen), and with one nothing is */
+  scene = 7;
+  for (text_side = 0; text_side < 3; ++text_side)
+    for (text_mode = 0; text_mode < 2; ++text_mode) {
+      ui = mp_ui_create(&(mp_ui_config){.size = sizeof(mp_ui_config), .width = 960, .height = 720});
+      step(ui, &now);
+      n = mp_ui_layout_issues(ui, list, 4);
+      if (n != !text_mode)
+        fprintf(stderr, "wide word: align %u ellipsis %d: %d issues\n", text_side, text_mode, n);
+      CHECK(n == !text_mode && (text_mode || list[0].kind == MP_UI_LAYOUT_TEXT_CUT));
+      mp_ui_destroy(ui);
+    }
   puts("layout-check ok");
   return 0;
 }

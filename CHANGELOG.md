@@ -3,6 +3,16 @@
 All notable changes are listed here. The project follows [Semantic Versioning](https://semver.org). Breaking changes
 were allowed during `2.0.0-pre.N`; from 2.0.0 the 2.x releases only add.
 
+## 2.21.1 (2026-12-21)
+
+- Choice cards: flexible cards all take the tallest card's height, whatever lines and tag each has; the content starts
+  at the top, so pictures and titles stay on one line across the row. Squares (`props.edge`) are unchanged. Story
+  `mp_ui_choice_cards/uneven_lines`.
+- Wrapped text, centred or end-aligned, with a word wider than its box lost the word's first letters, and the layout
+  check did not see it. Such a line now starts at the box and ends in "..."; with `overflow` clip the check reports it.
+- Progress view: a message word wider than the column (a path, a code) breaks between letters, as in the info field.
+- No API or ABI change; the symbols are identical to 2.21.0.
+
 ## 2.21.0 (2026-12-20)
 
 - Selection motion (proposal 0018 milestone 4, `MP_UI_FEATURE_SELECTION_MOTION` = 57, symbol node `MINPOCKET_UI_2.21`):

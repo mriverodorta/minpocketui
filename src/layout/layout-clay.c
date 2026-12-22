@@ -675,7 +675,10 @@ int mp_layout__run(mp_layout *layout, mp_ui *ui, mp_ui__list *list) {
           --ink;
         int ink_w = face ? mp_ui__face_width(face, text, ink, td->fontSize)
                          : count_codepoints(text, ink) * GLYPH_ADVANCE * td->fontSize;
-        if (mp_layout__element_box(layout, n->id, &own) == 0 && box.x + ink_w > own.x + own.w) {
+        bool have_own = mp_layout__element_box(layout, n->id, &own) == 0;
+        if (have_own && ink_w > own.w && box.x < own.x)
+          box.x = own.x; /* 2.21.1: a centred or end-aligned line too wide starts at the box: its first letters were lost */
+        if (have_own && box.x + ink_w > own.x + own.w) {
           if (n->style.overflow == MP_UI_OVERFLOW_CLIP)
             ui->nodes[node_index].lines_cut = true;
           else if (text != buffer) {

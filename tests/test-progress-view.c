@@ -17,6 +17,7 @@
 static uint8_t state;
 static int percent = 40, pressed, backs;
 static const char *action = "Restart now";
+static const char *message = "Restart to use it.";
 static mp_ui_id view;
 
 static void declare(mp_ui *ui, void *user) {
@@ -30,7 +31,7 @@ static void declare(mp_ui *ui, void *user) {
                             &(mp_ui_progress_view_props){.size = sizeof(mp_ui_progress_view_props), .state = state,
                                                          .title = "Writing system", .subtitle = "Version 0.1.0",
                                                          .percent = percent, .hint = "Keep the device on.",
-                                                         .message = "Restart to use it.", .action = action}))
+                                                         .message = message, .action = action}))
       pressed++;
   }
 }
@@ -81,6 +82,15 @@ int main(void) {
   CHECK(mp_ui_focused(ui) == view);
   press(ui, MP_UI_ACT_ACCEPT, &now);
   CHECK(pressed == 1);
+  /* 2.21.1: a word wider than the column (a path) breaks inside it: one line more, in the column, nothing cut */
+  mp_ui_rect one, two, column;
+  mp_ui_id middle = mp_ui_id_child(view, "middle", 0), text = mp_ui_id_child(middle, "message", 0);
+  CHECK(mp_ui_element_box(ui, text, &one) == 0);
+  message = "MinPocket-Backup/20261221-182214";
+  settle(ui, &now);
+  CHECK(mp_ui_element_box(ui, text, &two) == 0 && mp_ui_element_box(ui, middle, &column) == 0);
+  CHECK(two.h == 2 * one.h && two.x >= column.x && two.x + two.w <= column.x + column.w);
+  CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
   mp_ui_destroy(ui);
   return 0;
 }

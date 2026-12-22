@@ -20,6 +20,8 @@ bool *mp_ui__flag(mp_ui *ui, mp_ui_id id, const char *what);
 /* Width of one line of text at a type token, in logical pixels: the advance
  * of every code point but the last, plus the last one's ink. */
 int mp_ui__text_px(const mp_ui *ui, const char *text, uint8_t type);
+/* text with a line break inside every word wider than width logical pixels (in out), or text itself when none is. */
+const char *mp_ui__break_long_words(const mp_ui *ui, const char *text, int width, uint8_t type, char *out, size_t size);
 
 /* A settings row, in this order:
  *   lit = mp_ui__row_begin()  opens the focusable row; lit while it or its dialog has focus

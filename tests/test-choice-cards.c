@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-only */
 /* Copyright (C) 2026 Maikel Dorta */
 /* Choice cards (2.10.0, MP_UI_FEATURE_CHOICE_CARDS, proposal 0017): flexible cards (2.11.0) that share the row's
- * width equally and are as tall as their content, Left/Right between enabled cards without wrapping, Accept on the focused card, a disabled card never
+ * width equally and are all as tall as the tallest (2.21.1), Left/Right between enabled cards without wrapping, Accept on the focused card, a disabled card never
  * focused, a row with no enabled card not focusable, and the focused card drawn as the light block. */
 #include <minpocket/ui/ui.h>
 
@@ -20,13 +20,15 @@ static mp_ui_choice_card cards[3] = {{.icon = MP_UI_ICON_SD_CARD, .title = "Card
                                      {.icon = MP_UI_ICON_WIFI, .title = "Network"}};
 static unsigned count = 2, at;
 static int chosen;
+static unsigned edge;
 static mp_ui_id row;
 
 static void declare(mp_ui *ui, void *user) {
   (void)user;
   MP_UI_COL(ui, "root", .w = MP_UI_GROW(1), .h = MP_UI_GROW(1), .p = MP_UI_SP_12) {
     row = mp_ui_id_of(ui, "cards", 0);
-    if (mp_ui_choice_cards(ui, "cards", cards, count, &at, NULL))
+    if (mp_ui_choice_cards(ui, "cards", cards, count, &at,
+                           &(mp_ui_choice_cards_props){.size = sizeof(mp_ui_choice_cards_props), .edge = (uint16_t)edge}))
       chosen++;
   }
 }
@@ -103,6 +105,38 @@ int main(void) {
   CHECK(mp_ui_focused(ui) != row);
   press(ui, MP_UI_ACT_ACCEPT, &now);
   CHECK(chosen == 1);
+  /* 2.21.1: cards with 0, 1 and 3 lines under the title share the tallest one's height and one title line; the row is
+   * no taller than that card, and squares keep their side */
+  cards[0] = (mp_ui_choice_card){.icon = MP_UI_ICON_SD_CARD, .title = "Card", .lines = {"Stay", "Same"}, .tag = "Best"};
+  cards[1] = (mp_ui_choice_card){.icon = MP_UI_ICON_HANDHELD, .title = "Install", .lines = {"Copy", NULL}};
+  cards[2] = (mp_ui_choice_card){.title = "Network"};
+  for (unsigned i = 0; i < 3; ++i) { /* the full card in each place */
+    mp_ui_choice_card full = cards[0];
+    cards[0] = cards[i];
+    cards[i] = full;
+    mp_ui_rect c, all;
+    mp_ui_invalidate(ui);
+    step(ui, &now);
+    step(ui, &now);
+    CHECK(card_box(ui, 0, &a) == 0 && card_box(ui, 1, &b) == 0 && card_box(ui, 2, &c) == 0);
+    CHECK(mp_ui_element_box(ui, row, &all) == 0);
+    CHECK(a.h == b.h && b.h == c.h && a.y == b.y && b.y == c.y && all.h == a.h && a.h > 200 && a.h < 320);
+    CHECK(mp_ui_layout_issues(ui, NULL, 0) == 0);
+    cards[i] = cards[0];
+    cards[0] = full;
+  }
+  mp_ui_rect ta, tb;
+  mp_ui_invalidate(ui);
+  step(ui, &now);
+  step(ui, &now);
+  mp_ui_id card0 = mp_ui_id_child(row, "card", 0), card1 = mp_ui_id_child(row, "card", 1);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(card0, "title", 0), &ta) == 0);
+  CHECK(mp_ui_element_box(ui, mp_ui_id_child(card1, "title", 0), &tb) == 0 && ta.y == tb.y);
+  edge = 270;
+  mp_ui_invalidate(ui);
+  step(ui, &now);
+  step(ui, &now);
+  CHECK(card_box(ui, 0, &a) == 0 && card_box(ui, 1, &b) == 0 && a.w == 270 && a.h == 270 && b.h == 270);
   mp_ui_destroy(ui);
   return 0;
 }

@@ -626,7 +626,7 @@ typedef struct mp_ui_choice_card {
 typedef struct mp_ui_choice_cards_props {
   uint32_t size;      /* sizeof(mp_ui_choice_cards_props); 0 is accepted for literals */
   const char *accept; /* Accept's legend on a card; NULL = "Choose" */
-  uint16_t edge;      /* a card's side in logical pixels (squares); 0 = flexible (2.11.0): the cards share the row's width and are as tall as their content */
+  uint16_t edge;      /* a card's side in logical pixels (squares); 0 = flexible (2.11.0): the cards share the row's width and the tallest one's height */
 } mp_ui_choice_cards_props;
 
 /* count is 1 to 4 (more are not shown). *focused is the focused card, kept on an enabled one (the screen keeps it
